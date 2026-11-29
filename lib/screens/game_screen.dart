@@ -1,4 +1,6 @@
+import 'package:flame/components.dart';
 import 'package:flame/game.dart';
+import 'package:flame/text.dart';
 import 'package:material_ui/material_ui.dart';
 
 class GameScreen extends StatefulWidget {
@@ -14,7 +16,7 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void initState() {
     super.initState();
-    game = FlameGame();
+    game = InitialGameScene();
   }
 
   @override
@@ -41,6 +43,48 @@ class _GameScreenState extends State<GameScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class InitialGameScene extends FlameGame {
+  InitialGameScene();
+
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad(); 
+    
+    add(
+      RectangleComponent(
+        size: size,
+        paint: Paint()..color = const Color(0xFF173A28),
+      ),
+    );
+
+    add(
+      TextComponent(
+        text: 'The Tiger, Kid, and Elephant',
+        textRenderer: TextPaint(
+          style: const TextStyle(
+            fontSize: 32,
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        anchor: Anchor.center,
+        position: size / 2,
+      ),
+    );
+
+    add(
+      TextComponent(
+        text: 'Initial Flame Game Scene',
+        textRenderer: TextPaint(
+          style: const TextStyle(fontSize: 20, color: Colors.white70),
+        ),
+        anchor: Anchor.center,
+        position: Vector2(size.x / 2, size.y / 2 + 60),
       ),
     );
   }
