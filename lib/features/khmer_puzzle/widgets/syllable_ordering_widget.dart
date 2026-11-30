@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/puzzle.dart';
 import '../models/puzzle_result.dart';
@@ -179,6 +179,7 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
       return PuzzleErrorView(
         message: widget.errorMessage!,
         onRetry: widget.onRetry,
+        onClose: widget.onClose,
       );
     }
 
@@ -187,6 +188,7 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
       return PuzzleErrorView(
         message: 'No Syllable Ordering puzzle is available.',
         onRetry: widget.onRetry,
+        onClose: widget.onClose,
       );
     }
 

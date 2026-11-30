@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'angkor_puzzle_theme.dart';
 
 /// Signature allowing M4 to supply custom vocabulary image rendering.
-typedef VocabularyImageBuilder =
-    Widget Function(BuildContext context, String imagePath);
+typedef VocabularyImageBuilder = Widget Function(
+  BuildContext context,
+  String imagePath,
+);
 
 /// Shared loading placeholder for puzzle widgets.
 class PuzzleLoadingView extends StatelessWidget {
@@ -29,9 +31,8 @@ class PuzzleLoadingView extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: angkor.mutedInk),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: angkor.mutedInk),
             ),
           ],
         ),
@@ -42,10 +43,16 @@ class PuzzleLoadingView extends StatelessWidget {
 
 /// Shared error placeholder with optional retry action for puzzle widgets.
 class PuzzleErrorView extends StatelessWidget {
-  const PuzzleErrorView({super.key, required this.message, this.onRetry});
+  const PuzzleErrorView({
+    super.key,
+    required this.message,
+    this.onRetry,
+    this.onClose,
+  });
 
   final String message;
   final VoidCallback? onRetry;
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +84,8 @@ class PuzzleErrorView extends StatelessWidget {
                 label: const Text('Retry'),
               ),
             ],
+            if (onClose != null)
+              TextButton(onPressed: onClose, child: const Text('Close')),
           ],
         ),
       ),
@@ -174,9 +183,8 @@ class VocabularyImageFrame extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'Image unavailable',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: angkor.mutedInk),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: angkor.mutedInk),
             ),
           ],
         ),

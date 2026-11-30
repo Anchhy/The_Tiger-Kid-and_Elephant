@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../integration/puzzle_completion_event.dart';
 import '../integration/puzzle_integration_adapter.dart';
@@ -333,33 +333,29 @@ class _PuzzleIntegrationExampleScreenState
                     const SizedBox(height: 10),
                     SelectableText(
                       encoder(_lastCompletionEvent!.toJson()),
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(fontFamily: 'monospace'),
                     ),
                     const SizedBox(height: 10),
                   ],
                   if (_activeRequest != null) ...[
                     Text(
                       'Last PuzzleRequest JSON',
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 4),
                     SelectableText(
                       encoder(_activeRequest!.toJson()),
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(fontFamily: 'monospace'),
                     ),
                     const SizedBox(height: 10),
                   ],
                   Text(
                     'Answer & Hint Feedback Feed',
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 6),
                   if (_feedbackLog.isEmpty)
@@ -476,9 +472,8 @@ class _CheckpointTriggerCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               subtitle,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: palette.mutedInk),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: palette.mutedInk),
             ),
           ],
         ),

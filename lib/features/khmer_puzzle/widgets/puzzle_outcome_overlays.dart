@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/puzzle_result.dart';
 import '../utils/khmer_puzzle_assets.dart';
@@ -179,8 +179,7 @@ class PuzzleGameOverView extends StatelessWidget {
   const PuzzleGameOverView({
     super.key,
     this.title = 'កុំបោះបង់! Keep Going!',
-    this.message =
-        'You ran out of tries on this temple stele. Take a breath and try a fresh word!',
+    this.message = 'You ran out of tries on this temple stele. Take a breath and try a fresh word!',
     this.onRetry,
     this.onBack,
   });

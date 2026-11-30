@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../models/puzzle.dart';
 import '../models/puzzle_enums.dart';
 import '../models/puzzle_result.dart';
@@ -82,14 +84,15 @@ class PuzzleIntegrationAdapter {
   Future<PuzzleLoadOutcome> loadPuzzleFromJson(
     Map<String, dynamic> levelConfig,
   ) async {
+    final PuzzleRequest request;
     try {
-      final request = PuzzleRequest.fromJson(levelConfig);
-      return loadPuzzle(request);
+      request = PuzzleRequest.fromJson(levelConfig);
     } on PuzzleRequestException catch (e) {
       return PuzzleLoadOutcome.failure(
         PuzzleIntegrationError(code: e.code, message: e.message),
       );
     }
+    return loadPuzzle(request);
   }
 
   /// Validates [request] and generates a puzzle with structured error handling.
@@ -124,6 +127,13 @@ class PuzzleIntegrationAdapter {
         PuzzleIntegrationError(
           code: 'VOCABULARY_LOAD_ERROR',
           message: e.message,
+        ),
+      );
+    } on FlutterError {
+      return const PuzzleLoadOutcome.failure(
+        PuzzleIntegrationError(
+          code: 'VOCABULARY_LOAD_ERROR',
+          message: 'The bundled Khmer vocabulary could not be loaded.',
         ),
       );
     } on Exception catch (e) {
