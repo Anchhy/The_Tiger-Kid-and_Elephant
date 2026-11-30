@@ -66,50 +66,44 @@ void main() {
   });
 
   group('LivesManager', () {
-    test(
-      'tracks initial lives, decrements only on wrong answers, and triggers game over at 0',
-      () {
-        final lives = LivesManager(initialLives: 3, maxLives: 3);
-        expect(lives.remainingLives, 3);
-        expect(lives.isGameOver, isFalse);
+    test('tracks initial lives, decrements only on wrong answers, and triggers game over at 0', () {
+      final lives = LivesManager(initialLives: 3, maxLives: 3);
+      expect(lives.remainingLives, 3);
+      expect(lives.isGameOver, isFalse);
 
-        expect(lives.recordCorrectAnswer(), 3);
-        expect(lives.recordHintUsed(), 3);
+      expect(lives.recordCorrectAnswer(), 3);
+      expect(lives.recordHintUsed(), 3);
 
-        expect(lives.recordIncorrectAnswer(), 2);
-        expect(lives.recordIncorrectAnswer(), 1);
-        expect(lives.isGameOver, isFalse);
+      expect(lives.recordIncorrectAnswer(), 2);
+      expect(lives.recordIncorrectAnswer(), 1);
+      expect(lives.isGameOver, isFalse);
 
-        expect(lives.recordIncorrectAnswer(), 0);
-        expect(lives.isGameOver, isTrue);
+      expect(lives.recordIncorrectAnswer(), 0);
+      expect(lives.isGameOver, isTrue);
 
-        // Does not fall below zero or exceed maxLives.
-        expect(lives.recordIncorrectAnswer(), 0);
-        expect(lives.restoreLife(10), 3);
-      },
-    );
+      // Does not fall below zero or exceed maxLives.
+      expect(lives.recordIncorrectAnswer(), 0);
+      expect(lives.restoreLife(10), 3);
+    });
   });
 
   group('KhmerTextUtils normalization & accepted answers', () {
-    test(
-      'normalizes whitespace while preserving Khmer Unicode and checks accepted meanings',
-      () {
-        const kid = VocabularyItem(
-          id: 'kid',
-          khmerWord: 'កូនក្មេង',
-          syllables: ['កូន', 'ក្មេង'],
-          englishMeaning: 'Kid / Child',
-          acceptedAnswers: ['Kid', 'Child'],
-          difficulty: PuzzleDifficulty.easy,
-        );
+    test('normalizes whitespace while preserving Khmer Unicode and checks accepted meanings', () {
+      const kid = VocabularyItem(
+        id: 'kid',
+        khmerWord: 'កូនក្មេង',
+        syllables: ['កូន', 'ក្មេង'],
+        englishMeaning: 'Kid / Child',
+        acceptedAnswers: ['Kid', 'Child'],
+        difficulty: PuzzleDifficulty.easy,
+      );
 
-        expect(KhmerTextUtils.normalizeKhmerText('  កូនក្មេង   '), 'កូនក្មេង');
-        expect(KhmerTextUtils.matchesAcceptedAnswer('  kid ', kid), isTrue);
-        expect(KhmerTextUtils.matchesAcceptedAnswer('Child', kid), isTrue);
-        expect(KhmerTextUtils.matchesAcceptedAnswer('កូនក្មេង', kid), isTrue);
-        expect(KhmerTextUtils.matchesAcceptedAnswer('Tiger', kid), isFalse);
-      },
-    );
+      expect(KhmerTextUtils.normalizeKhmerText('  កូនក្មេង   '), 'កូនក្មេង');
+      expect(KhmerTextUtils.matchesAcceptedAnswer('  kid ', kid), isTrue);
+      expect(KhmerTextUtils.matchesAcceptedAnswer('Child', kid), isTrue);
+      expect(KhmerTextUtils.matchesAcceptedAnswer('កូនក្មេង', kid), isTrue);
+      expect(KhmerTextUtils.matchesAcceptedAnswer('Tiger', kid), isFalse);
+    });
   });
 
   group('GameSessionManager', () {
@@ -148,83 +142,77 @@ void main() {
       );
     }
 
-    test(
-      'runs full 10-question Picture Matching session with non-repeating pool and accurate GameResult',
-      () async {
-        final manager = createSessionManager(7);
-        await manager.startSession(
-          const GameConfig(
-            questionsPerSession: 10,
-            initialLives: 3,
-            difficulty: PuzzleDifficulty.easy,
-            puzzleType: PuzzleType.pictureMatching,
-          ),
-        );
+    test('runs full 10-question Picture Matching session with non-repeating pool and accurate GameResult', () async {
+      final manager = createSessionManager(7);
+      await manager.startSession(
+        const GameConfig(
+          questionsPerSession: 10,
+          initialLives: 3,
+          difficulty: PuzzleDifficulty.easy,
+          puzzleType: PuzzleType.pictureMatching,
+        ),
+      );
 
-        expect(manager.status, GameSessionStatus.ready);
-        manager.beginPlaying();
-        expect(manager.status, GameSessionStatus.playing);
+      expect(manager.status, GameSessionStatus.ready);
+      manager.beginPlaying();
+      expect(manager.status, GameSessionStatus.playing);
 
-        final firstCycleTargets = <String>[];
+      final firstCycleTargets = <String>[];
 
-        for (var q = 0; q < 10; q++) {
-          final puzzle = manager.currentQuestion!;
-          if (q < 5) {
-            firstCycleTargets.add(puzzle.targetVocabulary.id);
-          }
-
-          // Empty submission yields invalidInput without costing a life or advancing.
-          final invalid = manager.submitAnswer(selectedOptionId: '');
-          expect(
-            invalid?.validationStatus,
-            AnswerValidationStatus.invalidInput,
-          );
-          expect(manager.remainingLives, 3);
-          expect(manager.status, GameSessionStatus.playing);
-
-          // Request 1 hint on first question cleanly.
-          if (q == 0) {
-            final hint = manager.requestHint();
-            expect(hint?.hasHint, isTrue);
-          }
-
-          final submitted = manager.submitAnswer(
-            selectedOptionId: puzzle.answerKey.correctOptionId,
-          );
-          expect(submitted?.isSolved, isTrue);
-          expect(manager.status, GameSessionStatus.answerFeedback);
-
-          // Duplicate submission while in answerFeedback is rejected.
-          expect(
-            manager.submitAnswer(
-              selectedOptionId: puzzle.answerKey.correctOptionId,
-            ),
-            isNull,
-          );
-
-          final hasNext = await manager.nextQuestion();
-          expect(hasNext, q < 9);
+      for (var q = 0; q < 10; q++) {
+        final puzzle = manager.currentQuestion!;
+        if (q < 5) {
+          firstCycleTargets.add(puzzle.targetVocabulary.id);
         }
 
-        // First 5 questions cover all 5 distinct pool items before cycling!
-        expect(firstCycleTargets.toSet().length, 5);
-        expect(manager.status, GameSessionStatus.completed);
+        // Empty submission yields invalidInput without costing a life or advancing.
+        final invalid = manager.submitAnswer(selectedOptionId: '');
+        expect(invalid?.validationStatus, AnswerValidationStatus.invalidInput);
+        expect(manager.remainingLives, 3);
+        expect(manager.status, GameSessionStatus.playing);
 
-        final result = manager.buildResult();
-        expect(result.questionsAttempted, 10);
-        expect(result.correctAnswers, 10);
-        expect(result.incorrectAnswers, 0);
-        expect(result.accuracyPercentage, 100.0);
-        expect(result.starRating, 3);
-        expect(result.hintsUsed, 1);
-        expect(result.livesRemaining, 3);
-        expect(result.completionStatus, GameSessionStatus.completed);
+        // Request 1 hint on first question cleanly.
+        if (q == 0) {
+          final hint = manager.requestHint();
+          expect(hint?.hasHint, isTrue);
+        }
 
-        final roundTrip = GameResult.fromJson(result.toJson());
-        expect(roundTrip.totalScore, result.totalScore);
-        expect(roundTrip.starRating, 3);
-      },
-    );
+        final submitted = manager.submitAnswer(
+          selectedOptionId: puzzle.answerKey.correctOptionId,
+        );
+        expect(submitted?.isSolved, isTrue);
+        expect(manager.status, GameSessionStatus.answerFeedback);
+
+        // Duplicate submission while in answerFeedback is rejected.
+        expect(
+          manager.submitAnswer(
+            selectedOptionId: puzzle.answerKey.correctOptionId,
+          ),
+          isNull,
+        );
+
+        final hasNext = await manager.nextQuestion();
+        expect(hasNext, q < 9);
+      }
+
+      // First 5 questions cover all 5 distinct pool items before cycling!
+      expect(firstCycleTargets.toSet().length, 5);
+      expect(manager.status, GameSessionStatus.completed);
+
+      final result = manager.buildResult();
+      expect(result.questionsAttempted, 10);
+      expect(result.correctAnswers, 10);
+      expect(result.incorrectAnswers, 0);
+      expect(result.accuracyPercentage, 100.0);
+      expect(result.starRating, 3);
+      expect(result.hintsUsed, 1);
+      expect(result.livesRemaining, 3);
+      expect(result.completionStatus, GameSessionStatus.completed);
+
+      final roundTrip = GameResult.fromJson(result.toJson());
+      expect(roundTrip.totalScore, result.totalScore);
+      expect(roundTrip.starRating, 3);
+    });
 
     test(
       'supports pause/resume and transitions to gameOver after 3 wrong answers',
@@ -275,43 +263,37 @@ void main() {
       },
     );
 
-    test(
-      'computes star ratings accurately and handles zero-attempt division safety',
-      () {
-        expect(
-          GameResult.calculateAccuracy(
-            correctAnswers: 0,
-            questionsAttempted: 0,
-          ),
-          0.0,
-        );
+    test('computes star ratings accurately and handles zero-attempt division safety', () {
+      expect(
+        GameResult.calculateAccuracy(correctAnswers: 0, questionsAttempted: 0),
+        0.0,
+      );
 
-        const twoStar = GameResult(
-          totalScore: 80,
-          correctAnswers: 7,
-          incorrectAnswers: 3,
-          questionsAttempted: 10,
-          accuracyPercentage: 70.0,
-          hintsUsed: 0,
-          maxStreak: 4,
-          livesRemaining: 1,
-          completionStatus: GameSessionStatus.completed,
-        );
-        expect(twoStar.starRating, 2);
+      const twoStar = GameResult(
+        totalScore: 80,
+        correctAnswers: 7,
+        incorrectAnswers: 3,
+        questionsAttempted: 10,
+        accuracyPercentage: 70.0,
+        hintsUsed: 0,
+        maxStreak: 4,
+        livesRemaining: 1,
+        completionStatus: GameSessionStatus.completed,
+      );
+      expect(twoStar.starRating, 2);
 
-        const oneStar = GameResult(
-          totalScore: 50,
-          correctAnswers: 5,
-          incorrectAnswers: 5,
-          questionsAttempted: 10,
-          accuracyPercentage: 50.0,
-          hintsUsed: 2,
-          maxStreak: 2,
-          livesRemaining: 1,
-          completionStatus: GameSessionStatus.completed,
-        );
-        expect(oneStar.starRating, 1);
-      },
-    );
+      const oneStar = GameResult(
+        totalScore: 50,
+        correctAnswers: 5,
+        incorrectAnswers: 5,
+        questionsAttempted: 10,
+        accuracyPercentage: 50.0,
+        hintsUsed: 2,
+        maxStreak: 2,
+        livesRemaining: 1,
+        completionStatus: GameSessionStatus.completed,
+      );
+      expect(oneStar.starRating, 1);
+    });
   });
 }

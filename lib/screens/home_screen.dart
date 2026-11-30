@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'game_screen.dart';
+import 'level_selection_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -29,9 +29,10 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 24),
               ElevatedButton(
                 onPressed: () {
+                  if (ModalRoute.of(context)?.isCurrent != true) return;
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (BuildContext context) => const GameScreen(),
+                      builder: (_) => const LevelSelectionScreen(),
                     ),
                   );
                 },

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../utils/khmer_text_utils.dart';
 import 'angkor_puzzle_theme.dart';
@@ -70,9 +70,8 @@ class PuzzleFeedbackBanner extends StatelessWidget {
                     Text(
                       educationalNote,
                       style: KhmerTextUtils.khmerTextStyle(
-                        Theme.of(
-                          context,
-                        ).textTheme.bodySmall?.copyWith(color: angkor.mutedInk),
+                        Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: angkor.mutedInk),
                       ),
                     ),
                   ],
