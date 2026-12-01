@@ -1,10 +1,12 @@
 import 'dart:io';
 
+import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_game_factory.dart';
+import 'package:tiger_kid_elephant/features/gameplay/level_outcome_events.dart';
 import 'package:tiger_kid_elephant/features/khmer_puzzle/khmer_puzzle.dart';
 import 'package:tiger_kid_elephant/screens/game_screen.dart';
 
@@ -40,6 +42,14 @@ class _MissingLevelGame extends FlameGame {
     throw const FormatException('Missing level_01.json');
   }
 }
+
+class _OutcomeGame extends FlameGame with LevelOutcomeEvents {}
+
+PuzzleIntegrationAdapter _vocabularyAdapter() => PuzzleIntegrationAdapter(
+  repository: KhmerPuzzleRepository(
+    loader: KhmerVocabularyLoader(assetBundle: _VocabularyFixtureBundle()),
+  ),
+);
 
 Future<PuzzleLauncher> _mountGame(
   WidgetTester tester,
@@ -86,22 +96,132 @@ Future<void> _finishRouteTransition(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('moving onto the preview checkpoint opens the Flutter puzzle', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      for (final image in [
+        'characters/kid_idle_map.png',
+        'characters/kid_walk_map.png',
+        'characters/kid_run.png',
+        'levels/level_stele_checkpoint.png',
+      ]) {
+        await Sprite.load(image);
+      }
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(
+          levelId: _levelId,
+          puzzleAdapter: _vocabularyAdapter(),
+        ),
+      ),
+    );
+    await _finishRouteTransition(tester);
+    final game = tester
+        .widget<GameWidget<FlameGame>>(find.byType(GameWidget<FlameGame>))
+        .game!;
+
+    Future<void> walk(LogicalKeyboardKey key, Duration duration) async {
+      await tester.sendKeyDownEvent(key);
+      await tester.pump();
+      await tester.pump(duration);
+      await tester.sendKeyUpEvent(key);
+    }
+
+    await walk(LogicalKeyboardKey.keyD, const Duration(milliseconds: 1100));
+    await _finishRouteTransition(tester);
+    expect(find.byType(KhmerPuzzleScreen), findsOneWidget);
+    expect(game.paused, isTrue);
+
+    await tester.binding.handlePopRoute();
+    await _finishRouteTransition(tester);
+    expect(game.paused, isFalse);
+    expect(find.byType(KhmerPuzzleScreen), findsNothing);
+
+    const shortWalk = Duration(milliseconds: 350);
+    await walk(LogicalKeyboardKey.keyA, shortWalk);
+    await walk(LogicalKeyboardKey.keyD, shortWalk);
+    await _finishRouteTransition(tester);
+    expect(find.byType(KhmerPuzzleScreen), findsOneWidget);
+    await _submitAnswer(tester, 'ខ្លា');
+    await tester.binding.handlePopRoute();
+    await _finishRouteTransition(tester);
+    expect(game.paused, isFalse);
+    expect(find.text('Puzzle solved'), findsOneWidget);
+
+    await walk(LogicalKeyboardKey.keyA, shortWalk);
+    await walk(LogicalKeyboardKey.keyD, shortWalk);
+    await _finishRouteTransition(tester);
+    expect(find.byType(KhmerPuzzleScreen), findsNothing);
+  });
+
+  for (final outcome in LevelOutcome.values) {
+    testWidgets('Flutter shows ${outcome.name} and stops gameplay', (
+      tester,
+    ) async {
+      final game = _OutcomeGame();
+      final launchPuzzle = await _mountGame(tester, game);
+      final competingPuzzle = launchPuzzle(_request);
+      game.reportOutcome(outcome);
+      for (final otherOutcome in LevelOutcome.values.where(
+        (it) => it != outcome,
+      )) {
+        game.reportOutcome(otherOutcome);
+      }
+      await tester.pump();
+
+      expect(await competingPuzzle, isNull);
+      expect(game.paused, isTrue);
+      expect(find.byType(KhmerPuzzleScreen), findsNothing);
+      final (status, otherStatus) = switch (outcome) {
+        LevelOutcome.tigerCaughtKid => (
+          'The tiger caught the Kid',
+          'The Kid reached the elephant',
+        ),
+        LevelOutcome.elephantReached => (
+          'The Kid reached the elephant',
+          'The tiger caught the Kid',
+        ),
+      };
+      expect(find.text(status), findsOneWidget);
+      expect(find.text(otherStatus), findsNothing);
+    });
+  }
+
+  testWidgets('dismissing a puzzle cannot resume a finished level', (
+    tester,
+  ) async {
+    final game = _OutcomeGame();
+    final launchPuzzle = await _mountGame(
+      tester,
+      game,
+      adapter: _vocabularyAdapter(),
+    );
+    final puzzle = launchPuzzle(_request);
+    await _finishRouteTransition(tester);
+    expect(find.byType(KhmerPuzzleScreen), findsOneWidget);
+
+    game.reportOutcome(LevelOutcome.elephantReached);
+    await tester.binding.handlePopRoute();
+    await _finishRouteTransition(tester);
+
+    expect(await puzzle, isNull);
+    expect(game.paused, isTrue);
+    expect(find.text('The Kid reached the elephant'), findsOneWidget);
+  });
+
   for (final solve in [true, false]) {
     testWidgets(
       solve
           ? 'game receives a solved puzzle'
           : 'game receives exhausted attempts',
       (tester) async {
-        final repository = KhmerPuzzleRepository(
-          loader: KhmerVocabularyLoader(
-            assetBundle: _VocabularyFixtureBundle(),
-          ),
-        );
         final game = FlameGame();
         final launchPuzzle = await _mountGame(
           tester,
           game,
-          adapter: PuzzleIntegrationAdapter(repository: repository),
+          adapter: _vocabularyAdapter(),
         );
 
         final completions = <PuzzleCompletionEvent?>[];
@@ -148,6 +268,10 @@ void main() {
         expect(event?.attempts, solve ? 2 : maxAttempts);
         expect(game.paused, isFalse);
         expect(find.byType(KhmerPuzzleScreen), findsNothing);
+        expect(
+          find.text(solve ? 'Puzzle solved' : 'Puzzle attempts exhausted'),
+          findsOneWidget,
+        );
       },
     );
   }
