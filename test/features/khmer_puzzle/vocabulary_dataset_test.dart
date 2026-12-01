@@ -24,36 +24,33 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Khmer vocabulary dataset', () {
-    test(
-      'loads valid Khmer Unicode words and verified syllable segments',
-      () async {
-        final loader = KhmerVocabularyLoader();
-        final items = await loader.loadVocabulary();
+    test('loads valid Khmer Unicode words and verified syllable segments', () async {
+      final loader = KhmerVocabularyLoader();
+      final items = await loader.loadVocabulary();
 
-        expect(items, isNotEmpty);
+      expect(items, isNotEmpty);
 
-        final ids = <String>{};
-        for (final item in items) {
-          expect(ids.add(item.id), isTrue, reason: 'Duplicate id: ${item.id}');
-          expect(item.englishMeaning.trim(), isNotEmpty);
-          expect(item.imagePath, startsWith('assets/images/vocabulary/'));
-          expect(
-            KhmerTextUtils.containsKhmer(item.khmerWord),
-            isTrue,
-            reason: '${item.id} must contain Khmer Unicode characters',
-          );
-          expect(
-            KhmerTextUtils.hasValidSyllableSegments(
-              item.khmerWord,
-              item.syllables,
-            ),
-            isTrue,
-            reason:
-                '${item.id} syllables ${item.syllables} do not join to ${item.khmerWord}',
-          );
-        }
-      },
-    );
+      final ids = <String>{};
+      for (final item in items) {
+        expect(ids.add(item.id), isTrue, reason: 'Duplicate id: ${item.id}');
+        expect(item.englishMeaning.trim(), isNotEmpty);
+        expect(item.imagePath, startsWith('assets/images/vocabulary/'));
+        expect(
+          KhmerTextUtils.containsKhmer(item.khmerWord),
+          isTrue,
+          reason: '${item.id} must contain Khmer Unicode characters',
+        );
+        expect(
+          KhmerTextUtils.hasValidSyllableSegments(
+            item.khmerWord,
+            item.syllables,
+          ),
+          isTrue,
+          reason:
+              '${item.id} syllables ${item.syllables} do not join to ${item.khmerWord}',
+        );
+      }
+    });
 
     test('includes enough items across all difficulty levels', () async {
       final loader = KhmerVocabularyLoader();
@@ -89,32 +86,29 @@ void main() {
       }
     });
 
-    test(
-      'all extracted character, UI, reward, level, and categorized assets load cleanly',
-      () async {
-        expect(
-          KhmerPuzzleAssets.categorizedVocabularyPath('tiger'),
-          'assets/images/vocabulary/animals/tiger.png',
-        );
-        expect(
-          KhmerPuzzleAssets.categorizedVocabularyPath('boat'),
-          'assets/images/vocabulary/transportation/boat.png',
-        );
-        expect(
-          KhmerPuzzleAssets.vocabularyPath('school'),
-          'assets/images/vocabulary/school.png',
-        );
+    test('all extracted character, UI, reward, level, and categorized assets load cleanly', () async {
+      expect(
+        KhmerPuzzleAssets.categorizedVocabularyPath('tiger'),
+        'assets/images/vocabulary/animals/tiger.png',
+      );
+      expect(
+        KhmerPuzzleAssets.categorizedVocabularyPath('boat'),
+        'assets/images/vocabulary/transportation/boat.png',
+      );
+      expect(
+        KhmerPuzzleAssets.vocabularyPath('school'),
+        'assets/images/vocabulary/school.png',
+      );
 
-        for (final assetPath in KhmerPuzzleAssets.allRegisteredImageAssets) {
-          final bytes = await rootBundle.load(assetPath);
-          expect(
-            bytes.lengthInBytes,
-            greaterThan(0),
-            reason: 'Registered asset $assetPath must exist and be non-empty',
-          );
-        }
-      },
-    );
+      for (final assetPath in KhmerPuzzleAssets.allRegisteredImageAssets) {
+        final bytes = await rootBundle.load(assetPath);
+        expect(
+          bytes.lengthInBytes,
+          greaterThan(0),
+          reason: 'Registered asset $assetPath must exist and be non-empty',
+        );
+      }
+    });
 
     test('preserves Khmer Unicode on JSON round-trip and alias keys', () {
       final item = VocabularyItem.fromJson({
