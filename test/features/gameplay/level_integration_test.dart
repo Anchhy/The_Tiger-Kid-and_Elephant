@@ -89,6 +89,22 @@ Future<void> _submitAnswer(WidgetTester tester, String label) async {
   await tester.pump();
 }
 
+Future<void> _matchWordPair(
+  WidgetTester tester, {
+  required String khmerWord,
+  required String englishMeaning,
+}) async {
+  final khmer = find.text(khmerWord);
+  await tester.ensureVisible(khmer);
+  await tester.tap(khmer);
+  await tester.pump();
+
+  final english = find.text(englishMeaning);
+  await tester.ensureVisible(english);
+  await tester.tap(english);
+  await tester.pump();
+}
+
 Future<void> _finishRouteTransition(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
@@ -132,6 +148,7 @@ void main() {
     await walk(LogicalKeyboardKey.keyD, const Duration(milliseconds: 1100));
     await _finishRouteTransition(tester);
     expect(find.byType(KhmerPuzzleScreen), findsOneWidget);
+    expect(find.byType(WordMatchingWidget), findsOneWidget);
     expect(game.paused, isTrue);
 
     await tester.binding.handlePopRoute();
@@ -144,7 +161,22 @@ void main() {
     await walk(LogicalKeyboardKey.keyD, shortWalk);
     await _finishRouteTransition(tester);
     expect(find.byType(KhmerPuzzleScreen), findsOneWidget);
-    await _submitAnswer(tester, 'ខ្លា');
+    final puzzle = tester
+        .widget<WordMatchingWidget>(find.byType(WordMatchingWidget))
+        .puzzle!;
+    for (final entry in puzzle.answerKey.expectedPairs.entries) {
+      final khmerWord = puzzle.prompt.options
+          .singleWhere((option) => option.id == entry.key)
+          .label;
+      final englishMeaning = puzzle.prompt.rightOptions
+          .singleWhere((option) => option.id == entry.value)
+          .label;
+      await _matchWordPair(
+        tester,
+        khmerWord: khmerWord,
+        englishMeaning: englishMeaning,
+      );
+    }
     await tester.binding.handlePopRoute();
     await _finishRouteTransition(tester);
     expect(game.paused, isFalse);

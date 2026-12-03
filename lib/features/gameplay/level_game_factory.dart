@@ -41,10 +41,9 @@ class LevelPreviewGame extends KidMovementGame with LevelOutcomeEvents {
 
   PuzzleRequest get _previewPuzzle => PuzzleRequest(
     levelId: levelId,
-    puzzleType: PuzzleType.pictureMatching,
+    puzzleType: PuzzleType.wordMatching,
     difficulty: PuzzleDifficulty.easy,
     category: 'animals',
-    configuration: const PuzzleRequestConfig(targetVocabularyId: 'tiger'),
   );
 
   @override

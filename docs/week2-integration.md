@@ -16,7 +16,7 @@ Gameplay calls the provided `PuzzleLauncher` with a `PuzzleRequest` for the acti
 
 Early incorrect answers keep the puzzle open. A correct answer or exhausted attempts produces a single `PuzzleCompletionEvent`. When the puzzle closes, the awaiting game receives that event and can branch on `event.isCorrect`. Dismissing an unfinished puzzle or requesting one while the game already has a puzzle open returns `null`. The game resumes after the route closes if the puzzle host paused it.
 
-In the movement preview, move the Kid onto the stone marker to open an easy tiger picture-matching round. If you close the puzzle early or use all your attempts, step off the marker and back on to retry. A correct answer clears the marker. **Puzzle Demo (Dev)** is a debug shortcut to the same checkpoint. The maze can pass its own checkpoint requests through the same `PuzzleLauncher`.
+In the movement preview, move the Kid onto the stone marker to open an easy three-pair animal word-matching round. If you close the puzzle early or use all your attempts, step off the marker and back on to retry. Matching all pairs clears the marker. **Puzzle Demo (Dev)** is a debug shortcut to the same checkpoint. The maze can pass its own checkpoint requests through the same `PuzzleLauncher`.
 
 ## Team handoff
 
