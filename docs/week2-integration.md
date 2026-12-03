@@ -16,11 +16,12 @@ Gameplay calls the provided `PuzzleLauncher` with a `PuzzleRequest` for the acti
 
 Early incorrect answers keep the puzzle open. A correct answer or exhausted attempts produces a single `PuzzleCompletionEvent`. When the puzzle closes, the awaiting game receives that event and can branch on `event.isCorrect`. Dismissing an unfinished puzzle or requesting one while the game already has a puzzle open returns `null`. The game resumes after the route closes if the puzzle host paused it.
 
-In a debug run, **Puzzle Demo (Dev)** opens an easy tiger picture-matching round and displays the outcome when the player returns. The demo is available in the movement preview. Actual checkpoint triggers will come from the maze.
+In the movement preview, move the Kid onto the stone marker to open an easy three-pair animal word-matching round. If you close the puzzle early or use all your attempts, step off the marker and back on to retry. Matching all pairs clears the marker. **Puzzle Demo (Dev)** is a debug shortcut to the same checkpoint. The maze can pass its own checkpoint requests through the same `PuzzleLauncher`.
 
 ## Team handoff
 
 - **Rin Nairith** can supply the maze game's constructor in `createLevelGame` or inject `gameFactory` on `GameScreen`. Pass `levelId` and retain the `PuzzleLauncher` callback. At a checkpoint, await `requestPuzzle(request)`, unlock the gate if the event is correct, and keep retry behavior for exhausted attempts. Check whether the game is still mounted after awaiting the result before changing the world.
+- Add `LevelOutcomeEvents` to the maze game and call `reportOutcome(LevelOutcome.tigerCaughtKid)` or `reportOutcome(LevelOutcome.elephantReached)` when the corresponding detection fires. `GameScreen` pauses Flame and displays the first outcome.
 - **Seng Chaokhun** can replace the temporary selector and add the gameplay HUD. Keep the selector's navigation contract of opening `GameScreen(levelId: selectedLevelId)` for unlocked levels and preserving back navigation. Use the actual level catalog and progress state once available.
 - **Noy Chhanun** needs to provide the bundled Level 1 maze configuration, its asset path and schema, and checkpoint puzzle settings. Align its level identifier with `level_01` or update the selector and factory together.
 - **Sek Thorn** already supplied the puzzle module and request and result contracts used here. The remaining coordination is to confirm the puzzle type, difficulty, and vocabulary settings for each Level 1 checkpoint when the maze JSON is ready.

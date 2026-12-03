@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/gameplay/level_game_factory.dart';
+import '../features/gameplay/level_outcome_events.dart';
 import '../features/khmer_puzzle/khmer_puzzle.dart';
 
 class GameScreen extends StatefulWidget {
@@ -23,21 +26,42 @@ class GameScreen extends StatefulWidget {
 
 class _GameScreenState extends State<GameScreen> {
   late final FlameGame _game;
+  LevelOutcomeEvents? _outcomeEvents;
+  StreamSubscription<LevelOutcome>? _outcomeSubscription;
+  LevelOutcome? _levelOutcome;
   bool _puzzleOpen = false;
-  PuzzleCompletionEvent? _demoResult;
+  PuzzleCompletionEvent? _puzzleResult;
 
   @override
   void initState() {
     super.initState();
-    _game = widget.gameFactory(widget.levelId, _requestPuzzle);
+    final game = _game = widget.gameFactory(widget.levelId, _requestPuzzle);
+    if (game is LevelOutcomeEvents) {
+      _outcomeEvents = game;
+      _outcomeSubscription = game.outcomes.listen(_showOutcome);
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_outcomeSubscription?.cancel());
+    super.dispose();
+  }
+
+  void _showOutcome(LevelOutcome outcome) {
+    if (!mounted || ModalRoute.of(context)?.isActive != true) return;
+    _game.pauseEngine();
+    setState(() => _levelOutcome = outcome);
   }
 
   Future<PuzzleCompletionEvent?> _requestPuzzle(PuzzleRequest request) async {
     // A Flame update can run while the GameWidget is still building.
     await Future<void>.value();
-    if (!mounted || _puzzleOpen || ModalRoute.of(context)?.isCurrent != true) {
+    if (!mounted || _puzzleOpen || _outcomeEvents?.outcome != null) {
       return null;
     }
+    final gameRoute = ModalRoute.of(context);
+    if (gameRoute?.isCurrent != true) return null;
 
     try {
       request.validate();
@@ -71,10 +95,15 @@ class _GameScreenState extends State<GameScreen> {
       );
       await Navigator.of(context).push(route);
       await route.completed;
+      if (!mounted || gameRoute?.isActive != true) return null;
+      setState(() => _puzzleResult = completion);
       return completion;
     } finally {
       _puzzleOpen = false;
-      if (mounted && shouldResume) {
+      if (mounted &&
+          gameRoute?.isActive == true &&
+          shouldResume &&
+          _outcomeEvents?.outcome == null) {
         _game.resumeEngine();
         final appState = WidgetsBinding.instance.lifecycleState;
         if (appState != null) _game.lifecycleStateChange(appState);
@@ -82,34 +111,31 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
-  Future<void> _openPuzzleDemo() async {
-    final result = await _requestPuzzle(
-      PuzzleRequest(
-        levelId: widget.levelId,
-        puzzleType: PuzzleType.pictureMatching,
-        difficulty: PuzzleDifficulty.easy,
-        category: 'animals',
-        configuration: const PuzzleRequestConfig(targetVocabularyId: 'tiger'),
-      ),
-    );
-    if (mounted && result != null) {
-      setState(() => _demoResult = result);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final levelNumber = int.tryParse(widget.levelId.split('_').last);
-    final demoResult = _demoResult;
+    final game = _game;
+    final puzzleResult = _puzzleResult;
+    final previewCheckpointAvailable =
+        _levelOutcome == null && puzzleResult?.isCorrect != true;
+    final status = switch (_levelOutcome) {
+      LevelOutcome.tigerCaughtKid => 'The tiger caught the Kid',
+      LevelOutcome.elephantReached => 'The Kid reached the elephant',
+      null when puzzleResult != null =>
+        puzzleResult.isCorrect ? 'Puzzle solved' : 'Puzzle attempts exhausted',
+      null => null,
+    };
     return Scaffold(
       appBar: AppBar(
         title: Text(
           levelNumber == null ? widget.levelId : 'Level $levelNumber',
         ),
         actions: [
-          if (kDebugMode && _game is LevelPreviewGame)
+          if (kDebugMode && game is LevelPreviewGame)
             TextButton(
-              onPressed: _openPuzzleDemo,
+              onPressed: previewCheckpointAvailable
+                  ? game.openCheckpoint
+                  : null,
               child: const Text('Puzzle Demo (Dev)'),
             ),
         ],
@@ -127,29 +153,41 @@ class _GameScreenState extends State<GameScreen> {
                 ),
               ),
             ),
-            if (_game is LevelPreviewGame)
-              const Align(
+            if (game is LevelPreviewGame)
+              Align(
                 alignment: Alignment.topCenter,
                 child: IgnorePointer(
                   child: Padding(
-                    padding: EdgeInsets.all(12),
-                    child: Text(
-                      'Movement preview · Maze layout pending',
-                      style: TextStyle(color: Colors.white),
+                    padding: const EdgeInsets.all(12),
+                    child: DefaultTextStyle.merge(
+                      style: const TextStyle(color: Colors.white),
+                      textAlign: TextAlign.center,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('Movement preview · Maze layout pending'),
+                          if (previewCheckpointAvailable)
+                            const Text(
+                              'Move onto the stone marker to open a puzzle.',
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            if (demoResult != null)
+            if (status != null)
               Align(
                 alignment: Alignment.bottomCenter,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
-                  child: Text(
-                    demoResult.isCorrect
-                        ? 'Puzzle solved'
-                        : 'Puzzle attempts exhausted',
-                    style: const TextStyle(color: Colors.white),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      status,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white),
+                    ),
                   ),
                 ),
               ),
