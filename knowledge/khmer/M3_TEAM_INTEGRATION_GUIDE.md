@@ -101,6 +101,33 @@ if (event != null && event.isCorrect) {
 
 You can also run `PuzzleIntegrationExampleScreen` to test M1 checkpoint JSON triggers, live `onAnswerFeedback`/`onHintRequested` logs, and `PuzzleCompletionEvent` emission end-to-end.
 
+### Word Matching Overlay Drop-In (`T57` → `T64`)
+
+For `lib/screens/game_screen.dart`, Word Matching checkpoints or overlays can be launched directly with `WordMatchingScreen.showAsOverlay` (or embedded/pushed via `WordMatchingScreen.fromRequest`), with live per-pair progress forwarded through `onPairMatched`:
+
+```dart
+game.pauseEngine();
+final event = await WordMatchingScreen.showAsOverlay(
+  context,
+  request: PuzzleRequest(
+    levelId: widget.levelId,
+    puzzleType: PuzzleType.wordMatching,
+    difficulty: PuzzleDifficulty.easy,
+    category: 'food',
+  ),
+  onPairMatched: (result) {
+    // Live per-pair match feedback while overlay stays open
+  },
+  onAnswerFeedback: (result) {
+    // Live match / mismatch cue
+  },
+  onHintRequested: (hint) {
+    // Live hint telemetry or sound cue
+  },
+);
+game.resumeEngine();
+```
+
 ### Option B: Screen-Level Navigation (`KhmerPuzzleScreen.fromRequest`)
 
 ```dart
