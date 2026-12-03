@@ -39,6 +39,7 @@ class KhmerPuzzleScreen extends StatefulWidget {
     this.onCompleted,
     this.onCompletionEvent,
     this.onAnswerFeedback,
+    this.onPairMatched,
     this.onHintRequested,
     this.onLoadError,
     this.onClose,
@@ -55,6 +56,7 @@ class KhmerPuzzleScreen extends StatefulWidget {
     this.onCompleted,
     this.onCompletionEvent,
     this.onAnswerFeedback,
+    this.onPairMatched,
     this.onHintRequested,
     this.onLoadError,
     this.onClose,
@@ -85,6 +87,7 @@ class KhmerPuzzleScreen extends StatefulWidget {
   final ValueChanged<PuzzleResult>? onCompleted;
   final ValueChanged<PuzzleCompletionEvent>? onCompletionEvent;
   final ValueChanged<PuzzleResult>? onAnswerFeedback;
+  final ValueChanged<PuzzleResult>? onPairMatched;
   final ValueChanged<HintResponse>? onHintRequested;
   final ValueChanged<PuzzleIntegrationError>? onLoadError;
   final VoidCallback? onClose;
@@ -116,6 +119,7 @@ class KhmerPuzzleScreen extends StatefulWidget {
     PuzzleScoreCalculator? scoreCalculator,
     ValueChanged<PuzzleCompletionEvent>? onCompletionEvent,
     ValueChanged<PuzzleResult>? onAnswerFeedback,
+    ValueChanged<PuzzleResult>? onPairMatched,
     ValueChanged<HintResponse>? onHintRequested,
     ValueChanged<PuzzleIntegrationError>? onLoadError,
     VocabularyImageBuilder? imageBuilder,
@@ -152,6 +156,7 @@ class KhmerPuzzleScreen extends StatefulWidget {
                   onCompletionEvent?.call(event);
                 },
                 onAnswerFeedback: onAnswerFeedback,
+                onPairMatched: onPairMatched,
                 onHintRequested: onHintRequested,
                 onLoadError: onLoadError,
                 imageBuilder: imageBuilder,
@@ -300,6 +305,7 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
         onClose: _closeScreen,
         onCompleted: _handleCompleted,
         onAnswerFeedback: widget.onAnswerFeedback,
+        onPairMatched: widget.onPairMatched,
         onHintRequested: widget.onHintRequested,
         validator: validator,
         hintService: hintService,
