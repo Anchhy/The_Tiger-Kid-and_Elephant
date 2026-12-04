@@ -265,6 +265,11 @@ void main() {
     );
   }
 
+  int defaultScore(PuzzleResult result) {
+    final raw = 100 - (result.attempts - 1) * 20 - result.hintsUsed * 10;
+    return raw.clamp(10, 100);
+  }
+
   PuzzleIntegrationAdapter createDeterministicAdapter(
     KhmerPuzzleRepository repo, {
     PuzzleScoreCalculator? scoreCalculator,
@@ -272,10 +277,7 @@ void main() {
     return PuzzleIntegrationAdapter(
       repository: repo,
       generator: PuzzleGenerator(repository: repo, random: Random(7)),
-      scoreCalculator:
-          scoreCalculator ??
-          (result) => (100 - (result.attempts - 1) * 20 - result.hintsUsed * 10)
-              .clamp(10, 100),
+      scoreCalculator: scoreCalculator ?? defaultScore,
     );
   }
 
@@ -287,442 +289,423 @@ void main() {
   }
 
   group('T59 — PuzzleCompletionEvent & PuzzleResult verification', () {
-    test(
-      'PuzzleCompletionEvent fromResult, getters, and JSON round-trip preserve Khmer Unicode',
-      () {
-        const solvedResult = PuzzleResult(
-          puzzleId: 'syl_elephant_1',
-          puzzleType: PuzzleType.syllableOrdering,
-          difficulty: PuzzleDifficulty.medium,
-          vocabularyId: 'elephant',
-          isSolved: true,
-          attempts: 1,
-          hintsUsed: 1,
-          feedbackMessage: 'ល្អណាស់! Correct word: ដំរី',
-          educationalNote: 'ដំរី (damrei) means elephant.',
+    test('round-trips completion event JSON with Khmer Unicode', () {
+      const solvedResult = PuzzleResult(
+        puzzleId: 'syl_elephant_1',
+        puzzleType: PuzzleType.syllableOrdering,
+        difficulty: PuzzleDifficulty.medium,
+        vocabularyId: 'elephant',
+        isSolved: true,
+        attempts: 1,
+        hintsUsed: 1,
+        feedbackMessage: 'ល្អណាស់! Correct word: ដំរី',
+        educationalNote: 'ដំរី (damrei) means elephant.',
+      );
+
+      final passedEvent = PuzzleCompletionEvent.fromResult(
+        levelId: 'level_03',
+        result: solvedResult,
+        isCompleted: true,
+        score: 90,
+      );
+
+      expect(passedEvent.isPassed, isTrue);
+      expect(passedEvent.isFailed, isFalse);
+
+      final serialized = passedEvent.toJson();
+      final restored = PuzzleCompletionEvent.fromJson(serialized);
+      expect(restored.levelId, 'level_03');
+      expect(restored.puzzleId, 'syl_elephant_1');
+      expect(restored.puzzleType, PuzzleType.syllableOrdering);
+      expect(restored.difficulty, PuzzleDifficulty.medium);
+      expect(restored.vocabularyId, 'elephant');
+      expect(restored.isCompleted, isTrue);
+      expect(restored.isCorrect, isTrue);
+      expect(restored.isPassed, isTrue);
+      expect(restored.isFailed, isFalse);
+      expect(restored.attempts, 1);
+      expect(restored.hintsUsed, 1);
+      expect(restored.score, 90);
+      expect(restored.feedbackMessage, contains('ដំរី'));
+      expect(restored.educationalNote, contains('ដំរី'));
+
+      const failedResult = PuzzleResult(
+        puzzleId: 'pic_tiger_1',
+        puzzleType: PuzzleType.pictureMatching,
+        difficulty: PuzzleDifficulty.hard,
+        vocabularyId: 'tiger',
+        isSolved: false,
+        attempts: 2,
+        hintsUsed: 0,
+        feedbackMessage: 'Out of attempts.',
+        validationStatus: AnswerValidationStatus.incorrect,
+      );
+      final failedEvent = PuzzleCompletionEvent.fromResult(
+        levelId: 'level_05',
+        result: failedResult,
+        isCompleted: true,
+        score: null,
+      );
+      expect(failedEvent.isPassed, isFalse);
+      expect(failedEvent.isFailed, isTrue);
+
+      final restoredFailed = PuzzleCompletionEvent.fromJson({
+        ...failedEvent.toJson(),
+        'puzzleType': 'picture_matching',
+      });
+      expect(restoredFailed.puzzleType, PuzzleType.pictureMatching);
+      expect(restoredFailed.score, isNull);
+      expect(restoredFailed.isFailed, isTrue);
+
+      expect(
+        () => PuzzleCompletionEvent.fromJson({'levelId': ''}),
+        throwsFormatException,
+      );
+
+      const invalidResult = PuzzleResult(
+        puzzleType: PuzzleType.wordMatching,
+        difficulty: PuzzleDifficulty.easy,
+        vocabularyId: 'water',
+        isSolved: false,
+        validationStatus: AnswerValidationStatus.invalidInput,
+      );
+      expect(
+        invalidResult.validationStatus,
+        AnswerValidationStatus.invalidInput,
+      );
+    });
+
+    test('emits adapter events across modes and difficulties', () async {
+      final repo = createRepository();
+      final adapter = createDeterministicAdapter(repo);
+
+      // 1. Picture Matching across Easy/Medium/Hard maxAttempts exhaustion vs solve.
+      for (final difficulty in PuzzleDifficulty.values) {
+        const requestType = PuzzleType.pictureMatching;
+        final request = PuzzleRequest(
+          levelId: 'level_${difficulty.name}',
+          puzzleType: requestType,
+          difficulty: difficulty,
         );
+        final load = await adapter.loadPuzzle(request);
+        expect(load.isSuccess, isTrue);
+        final puzzle = load.puzzle!;
+        final wrongId = puzzle.prompt.options
+            .firstWhere((o) => o.id != puzzle.answerKey.correctOptionId)
+            .id;
 
-        final passedEvent = PuzzleCompletionEvent.fromResult(
-          levelId: 'level_03',
-          result: solvedResult,
-          isCompleted: true,
-          score: 90,
-        );
-
-        expect(passedEvent.isPassed, isTrue);
-        expect(passedEvent.isFailed, isFalse);
-
-        final serialized = passedEvent.toJson();
-        final restored = PuzzleCompletionEvent.fromJson(serialized);
-        expect(restored.levelId, 'level_03');
-        expect(restored.puzzleId, 'syl_elephant_1');
-        expect(restored.puzzleType, PuzzleType.syllableOrdering);
-        expect(restored.difficulty, PuzzleDifficulty.medium);
-        expect(restored.vocabularyId, 'elephant');
-        expect(restored.isCompleted, isTrue);
-        expect(restored.isCorrect, isTrue);
-        expect(restored.isPassed, isTrue);
-        expect(restored.isFailed, isFalse);
-        expect(restored.attempts, 1);
-        expect(restored.hintsUsed, 1);
-        expect(restored.score, 90);
-        expect(restored.feedbackMessage, contains('ដំរី'));
-        expect(restored.educationalNote, contains('ដំរី'));
-
-        const failedResult = PuzzleResult(
-          puzzleId: 'pic_tiger_1',
-          puzzleType: PuzzleType.pictureMatching,
-          difficulty: PuzzleDifficulty.hard,
-          vocabularyId: 'tiger',
-          isSolved: false,
-          attempts: 2,
-          hintsUsed: 0,
-          feedbackMessage: 'Out of attempts.',
-          validationStatus: AnswerValidationStatus.incorrect,
-        );
-        final failedEvent = PuzzleCompletionEvent.fromResult(
-          levelId: 'level_05',
-          result: failedResult,
-          isCompleted: true,
-          score: null,
-        );
-        expect(failedEvent.isPassed, isFalse);
-        expect(failedEvent.isFailed, isTrue);
-
-        final restoredFailed = PuzzleCompletionEvent.fromJson({
-          ...failedEvent.toJson(),
-          'puzzleType': 'picture_matching',
-        });
-        expect(restoredFailed.puzzleType, PuzzleType.pictureMatching);
-        expect(restoredFailed.score, isNull);
-        expect(restoredFailed.isFailed, isTrue);
-
-        expect(
-          () => PuzzleCompletionEvent.fromJson({'levelId': ''}),
-          throwsFormatException,
-        );
-
-        const invalidResult = PuzzleResult(
-          puzzleType: PuzzleType.wordMatching,
-          difficulty: PuzzleDifficulty.easy,
-          vocabularyId: 'water',
-          isSolved: false,
-          validationStatus: AnswerValidationStatus.invalidInput,
-        );
-        expect(
-          invalidResult.validationStatus,
-          AnswerValidationStatus.invalidInput,
-        );
-      },
-    );
-
-    test(
-      'Adapter completion events behave deterministically across all modes, difficulties, and duplicates',
-      () async {
-        final repo = createRepository();
-        final adapter = createDeterministicAdapter(repo);
-
-        // 1. Picture Matching across Easy/Medium/Hard maxAttempts exhaustion vs solve.
-        for (final difficulty in PuzzleDifficulty.values) {
-          const requestType = PuzzleType.pictureMatching;
-          final request = PuzzleRequest(
-            levelId: 'level_${difficulty.name}',
-            puzzleType: requestType,
-            difficulty: difficulty,
-          );
-          final load = await adapter.loadPuzzle(request);
-          expect(load.isSuccess, isTrue);
-          final puzzle = load.puzzle!;
-          final wrongId = puzzle.prompt.options
-              .firstWhere((o) => o.id != puzzle.answerKey.correctOptionId)
-              .id;
-
-          for (
-            var attempt = 1;
-            attempt < puzzle.prompt.maxAttempts;
-            attempt++
-          ) {
-            final mid = adapter.submitAnswer(
-              request: request,
-              puzzle: puzzle,
-              selectedOptionId: wrongId,
-              attempts: attempt,
-            );
-            expect(mid.result?.isSolved, isFalse);
-            expect(mid.completionEvent, isNull);
-          }
-
-          final failOutcome = adapter.submitAnswer(
+        final maxAttempts = puzzle.prompt.maxAttempts;
+        for (var attempt = 1; attempt < maxAttempts; attempt++) {
+          final mid = adapter.submitAnswer(
             request: request,
             puzzle: puzzle,
             selectedOptionId: wrongId,
-            attempts: puzzle.prompt.maxAttempts,
+            attempts: attempt,
           );
-          expect(failOutcome.completionEvent?.isFailed, isTrue);
-          expect(failOutcome.completionEvent?.score, isNull);
-
-          final passOutcome = adapter.submitAnswer(
-            request: request,
-            puzzle: puzzle,
-            selectedOptionId: puzzle.answerKey.correctOptionId,
-            attempts: 1,
-          );
-          expect(passOutcome.completionEvent?.isPassed, isTrue);
-          expect(passOutcome.completionEvent?.score, 100);
-
-          final duplicateOutcome = adapter.submitAnswer(
-            request: request,
-            puzzle: puzzle,
-            selectedOptionId: puzzle.answerKey.correctOptionId,
-            alreadyCompleted: true,
-          );
-          expect(duplicateOutcome.result?.isDuplicate, isTrue);
-          expect(duplicateOutcome.completionEvent, isNull);
+          expect(mid.result?.isSolved, isFalse);
+          expect(mid.completionEvent, isNull);
         }
 
-        // 2. Syllable Ordering preserves exact syllable reconstruction and UNKNOWN_PUZZLE_ID guard.
-        const sylRequest = PuzzleRequest(
-          levelId: 'level_05',
-          puzzleType: PuzzleType.syllableOrdering,
-          difficulty: PuzzleDifficulty.hard,
-          category: 'education',
-          configuration: PuzzleRequestConfig(targetVocabularyId: 'school'),
+        final failOutcome = adapter.submitAnswer(
+          request: request,
+          puzzle: puzzle,
+          selectedOptionId: wrongId,
+          attempts: puzzle.prompt.maxAttempts,
         );
-        final sylLoad = await adapter.loadPuzzle(sylRequest);
-        expect(sylLoad.isSuccess, isTrue);
-        final sylPuzzle = sylLoad.puzzle!;
+        expect(failOutcome.completionEvent?.isFailed, isTrue);
+        expect(failOutcome.completionEvent?.score, isNull);
 
-        final wrongSyl = adapter.submitAnswer(
-          request: sylRequest,
-          puzzle: sylPuzzle,
-          selectedSyllables: const ['រៀន', 'លា', 'សា'],
+        final passOutcome = adapter.submitAnswer(
+          request: request,
+          puzzle: puzzle,
+          selectedOptionId: puzzle.answerKey.correctOptionId,
           attempts: 1,
         );
-        expect(wrongSyl.result?.isSolved, isFalse);
-        expect(wrongSyl.completionEvent, isNull);
+        expect(passOutcome.completionEvent?.isPassed, isTrue);
+        expect(passOutcome.completionEvent?.score, 100);
 
-        final rightSyl = adapter.submitAnswer(
-          request: sylRequest,
-          puzzle: sylPuzzle,
-          selectedSyllables: const ['សា', 'លា', 'រៀន'],
-          attempts: 2,
-          hintsUsed: 1,
+        final duplicateOutcome = adapter.submitAnswer(
+          request: request,
+          puzzle: puzzle,
+          selectedOptionId: puzzle.answerKey.correctOptionId,
+          alreadyCompleted: true,
         );
-        expect(rightSyl.completionEvent?.isPassed, isTrue);
-        expect(rightSyl.completionEvent?.score, 70);
+        expect(duplicateOutcome.result?.isDuplicate, isTrue);
+        expect(duplicateOutcome.completionEvent, isNull);
+      }
 
-        final unknownIdPuzzle = Puzzle(
-          targetVocabulary: sylPuzzle.targetVocabulary,
-          prompt: PuzzlePrompt(
-            puzzleId: '   ',
-            type: PuzzleType.pictureMatching,
-            difficulty: PuzzleDifficulty.easy,
-            instruction: sylPuzzle.prompt.instruction,
+      // 2. Syllable Ordering preserves exact syllable reconstruction and UNKNOWN_PUZZLE_ID guard.
+      const sylRequest = PuzzleRequest(
+        levelId: 'level_05',
+        puzzleType: PuzzleType.syllableOrdering,
+        difficulty: PuzzleDifficulty.hard,
+        category: 'education',
+        configuration: PuzzleRequestConfig(targetVocabularyId: 'school'),
+      );
+      final sylLoad = await adapter.loadPuzzle(sylRequest);
+      expect(sylLoad.isSuccess, isTrue);
+      final sylPuzzle = sylLoad.puzzle!;
+
+      final wrongSyl = adapter.submitAnswer(
+        request: sylRequest,
+        puzzle: sylPuzzle,
+        selectedSyllables: const ['រៀន', 'លា', 'សា'],
+        attempts: 1,
+      );
+      expect(wrongSyl.result?.isSolved, isFalse);
+      expect(wrongSyl.completionEvent, isNull);
+
+      final rightSyl = adapter.submitAnswer(
+        request: sylRequest,
+        puzzle: sylPuzzle,
+        selectedSyllables: const ['សា', 'លា', 'រៀន'],
+        attempts: 2,
+        hintsUsed: 1,
+      );
+      expect(rightSyl.completionEvent?.isPassed, isTrue);
+      expect(rightSyl.completionEvent?.score, 70);
+
+      final unknownIdPuzzle = Puzzle(
+        targetVocabulary: sylPuzzle.targetVocabulary,
+        prompt: PuzzlePrompt(
+          puzzleId: '   ',
+          type: PuzzleType.pictureMatching,
+          difficulty: PuzzleDifficulty.easy,
+          instruction: sylPuzzle.prompt.instruction,
+        ),
+        answerKey: sylPuzzle.answerKey,
+      );
+      final unknownIdOutcome = adapter.submitAnswer(
+        request: sylRequest,
+        puzzle: unknownIdPuzzle,
+        selectedSyllables: const ['សា', 'លា', 'រៀន'],
+      );
+      expect(unknownIdOutcome.isSuccess, isFalse);
+      expect(unknownIdOutcome.error?.code, 'UNKNOWN_PUZZLE_ID');
+      expect(unknownIdOutcome.completionEvent, isNull);
+    });
+
+    testWidgets('dialog cancels cleanly and emits once', (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1024, 600));
+
+      final repo = createRepository();
+      final adapter = createDeterministicAdapter(repo);
+      const placeholderEvent = PuzzleCompletionEvent(
+        levelId: 'placeholder',
+        puzzleId: 'placeholder',
+        puzzleType: PuzzleType.pictureMatching,
+        difficulty: PuzzleDifficulty.easy,
+        vocabularyId: 'tiger',
+        isCompleted: false,
+        isCorrect: false,
+        attempts: 0,
+        hintsUsed: 0,
+      );
+      const dialogRequest = PuzzleRequest(
+        levelId: 'level_01',
+        puzzleType: PuzzleType.pictureMatching,
+        difficulty: PuzzleDifficulty.easy,
+        category: 'animals',
+        configuration: PuzzleRequestConfig(targetVocabularyId: 'tiger'),
+      );
+      PuzzleCompletionEvent? canceledDialogResult = placeholderEvent;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () async {
+                    final event = await KhmerPuzzleScreen.showAsDialog(
+                      context,
+                      request: dialogRequest,
+                      repository: repo,
+                      adapter: adapter,
+                    );
+                    canceledDialogResult = event;
+                  },
+                  child: const Text('Launch Dialog'),
+                ),
+              ),
+            ),
           ),
-          answerKey: sylPuzzle.answerKey,
-        );
-        final unknownIdOutcome = adapter.submitAnswer(
-          request: sylRequest,
-          puzzle: unknownIdPuzzle,
-          selectedSyllables: const ['សា', 'លា', 'រៀន'],
-        );
-        expect(unknownIdOutcome.isSuccess, isFalse);
-        expect(unknownIdOutcome.error?.code, 'UNKNOWN_PUZZLE_ID');
-        expect(unknownIdOutcome.completionEvent, isNull);
-      },
-    );
+        ),
+      );
 
-    testWidgets(
-      'KhmerPuzzleScreen.showAsDialog returns null when closed before completing and emits completion event at most once',
-      (tester) async {
-        addTearDown(() => tester.binding.setSurfaceSize(null));
-        await tester.binding.setSurfaceSize(const Size(1024, 600));
+      await tester.tap(find.text('Launch Dialog'));
+      await tester.pumpAndSettle();
 
-        final repo = createRepository();
-        final adapter = createDeterministicAdapter(repo);
-        PuzzleCompletionEvent? canceledDialogResult =
-            const PuzzleCompletionEvent(
-              levelId: 'placeholder',
-              puzzleId: 'placeholder',
+      final closeButton = find.byTooltip('Close');
+      await tester.ensureVisible(closeButton);
+      await tester.tap(closeButton);
+      await tester.pumpAndSettle();
+
+      expect(canceledDialogResult, isNull);
+
+      // Now verify single completion event emission on KhmerPuzzleScreen.fromRequest.
+      final completedResults = <PuzzleResult>[];
+      final completionEvents = <PuzzleCompletionEvent>[];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AngkorPuzzleTheme.storybookThemeData(),
+          home: KhmerPuzzleScreen.fromRequest(
+            request: const PuzzleRequest(
+              levelId: 'level_01',
               puzzleType: PuzzleType.pictureMatching,
               difficulty: PuzzleDifficulty.easy,
-              vocabularyId: 'tiger',
-              isCompleted: false,
-              isCorrect: false,
-              attempts: 0,
-              hintsUsed: 0,
-            );
+              category: 'animals',
+              configuration: PuzzleRequestConfig(targetVocabularyId: 'tiger'),
+            ),
+            repository: repo,
+            adapter: adapter,
+            onCompleted: completedResults.add,
+            onCompletionEvent: completionEvents.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Builder(
-              builder: (context) => Scaffold(
-                body: Center(
-                  child: ElevatedButton(
-                    onPressed: () async {
-                      canceledDialogResult =
-                          await KhmerPuzzleScreen.showAsDialog(
-                            context,
-                            request: const PuzzleRequest(
-                              levelId: 'level_01',
-                              puzzleType: PuzzleType.pictureMatching,
-                              difficulty: PuzzleDifficulty.easy,
-                              category: 'animals',
-                              configuration: PuzzleRequestConfig(
-                                targetVocabularyId: 'tiger',
-                              ),
-                            ),
-                            repository: repo,
-                            adapter: adapter,
-                          );
-                    },
-                    child: const Text('Launch Dialog'),
-                  ),
+      await tapText(tester, 'ខ្លា');
+      await tapText(tester, 'Submit Answer');
+      await tapText(tester, 'Submit Answer');
+
+      expect(completedResults, hasLength(1));
+      expect(completionEvents, hasLength(1));
+      expect(completionEvents.single.isPassed, isTrue);
+    });
+
+    testWidgets('level_03 overlay emits 4-pair event', (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1024, 600));
+
+      final repo = createRepository();
+      final adapter = createDeterministicAdapter(repo);
+      final request = const PuzzleDifficultyService().buildRequestForLevel(
+        levelId: 'level_03',
+        puzzleType: PuzzleType.wordMatching,
+      );
+
+      PuzzleCompletionEvent? returnedEvent;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () async {
+                    returnedEvent = await WordMatchingScreen.showAsOverlay(
+                      context,
+                      request: request,
+                      repository: repo,
+                      adapter: adapter,
+                    );
+                  },
+                  child: const Text('Open Level 3 Word Overlay'),
                 ),
               ),
             ),
           ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Level 3 Word Overlay'));
+      await tester.pumpAndSettle();
+
+      final widget = tester.widget<WordMatchingWidget>(
+        find.byType(WordMatchingWidget),
+      );
+      expect(widget.puzzle!.prompt.options, hasLength(4));
+
+      for (final option in widget.puzzle!.prompt.options) {
+        await tapText(tester, option.label);
+        await tapText(tester, pairMeanings[option.label]!);
+      }
+
+      final closeButton = find.byTooltip('Close');
+      await tester.ensureVisible(closeButton);
+      await tester.tap(closeButton);
+      await tester.pumpAndSettle();
+
+      expect(returnedEvent, isNotNull);
+      expect(returnedEvent!.levelId, 'level_03');
+      expect(returnedEvent!.difficulty, PuzzleDifficulty.medium);
+      expect(returnedEvent!.isPassed, isTrue);
+      expect(returnedEvent!.score, 100);
+    });
+
+    test('builds completed and gameOver GameResult summaries', () async {
+      final repo = createRepository();
+
+      // Completed multi-question session.
+      final completedManager = GameSessionManager(
+        repository: repo,
+        generator: PuzzleGenerator(repository: repo, random: Random(7)),
+      );
+      await completedManager.startSession(
+        const GameConfig(
+          questionsPerSession: 2,
+          initialLives: 3,
+          difficulty: PuzzleDifficulty.easy,
+          puzzleType: PuzzleType.pictureMatching,
+          category: 'animals',
+          requireImage: false,
+        ),
+      );
+      completedManager.beginPlaying();
+
+      for (var i = 0; i < 2; i++) {
+        final q = completedManager.currentQuestion!;
+        completedManager.submitAnswer(
+          selectedOptionId: q.answerKey.correctOptionId,
         );
+        await completedManager.nextQuestion();
+      }
 
-        await tester.tap(find.text('Launch Dialog'));
-        await tester.pumpAndSettle();
+      expect(completedManager.status, GameSessionStatus.completed);
+      final completedSummary = completedManager.buildResult();
+      expect(completedSummary.correctAnswers, 2);
+      expect(completedSummary.incorrectAnswers, 0);
+      expect(completedSummary.accuracyPercentage, 100.0);
+      expect(completedSummary.starRating, 3);
+      expect(completedSummary.maxStreak, 2);
 
-        final closeButton = find.byTooltip('Close');
-        await tester.ensureVisible(closeButton);
-        await tester.tap(closeButton);
-        await tester.pumpAndSettle();
+      final restoredSummary = GameResult.fromJson(completedSummary.toJson());
+      expect(restoredSummary.totalScore, completedSummary.totalScore);
+      expect(restoredSummary.starRating, 3);
+      expect(restoredSummary.completionStatus, GameSessionStatus.completed);
 
-        expect(canceledDialogResult, isNull);
+      // Game-over session when initial life is exhausted.
+      final gameOverManager = GameSessionManager(
+        repository: repo,
+        generator: PuzzleGenerator(repository: repo, random: Random(7)),
+      );
+      await gameOverManager.startSession(
+        const GameConfig(
+          questionsPerSession: 2,
+          initialLives: 1,
+          difficulty: PuzzleDifficulty.easy,
+          puzzleType: PuzzleType.pictureMatching,
+          category: 'animals',
+          requireImage: false,
+        ),
+      );
+      gameOverManager.beginPlaying();
+      final q = gameOverManager.currentQuestion!;
+      final wrongId = q.prompt.options
+          .firstWhere((o) => o.id != q.answerKey.correctOptionId)
+          .id;
+      gameOverManager.submitAnswer(selectedOptionId: wrongId);
 
-        // Now verify single completion event emission on KhmerPuzzleScreen.fromRequest.
-        final completedResults = <PuzzleResult>[];
-        final completionEvents = <PuzzleCompletionEvent>[];
-
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: AngkorPuzzleTheme.storybookThemeData(),
-            home: KhmerPuzzleScreen.fromRequest(
-              request: const PuzzleRequest(
-                levelId: 'level_01',
-                puzzleType: PuzzleType.pictureMatching,
-                difficulty: PuzzleDifficulty.easy,
-                category: 'animals',
-                configuration: PuzzleRequestConfig(targetVocabularyId: 'tiger'),
-              ),
-              repository: repo,
-              adapter: adapter,
-              onCompleted: completedResults.add,
-              onCompletionEvent: completionEvents.add,
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        await tapText(tester, 'ខ្លា');
-        await tapText(tester, 'Submit Answer');
-        await tapText(tester, 'Submit Answer');
-
-        expect(completedResults, hasLength(1));
-        expect(completionEvents, hasLength(1));
-        expect(completionEvents.single.isPassed, isTrue);
-      },
-    );
-
-    testWidgets(
-      'WordMatchingScreen.showAsOverlay with level_03 medium profile emits 4-pair PuzzleCompletionEvent',
-      (tester) async {
-        addTearDown(() => tester.binding.setSurfaceSize(null));
-        await tester.binding.setSurfaceSize(const Size(1024, 600));
-
-        final repo = createRepository();
-        final adapter = createDeterministicAdapter(repo);
-        final request = const PuzzleDifficultyService().buildRequestForLevel(
-          levelId: 'level_03',
-          puzzleType: PuzzleType.wordMatching,
-        );
-
-        PuzzleCompletionEvent? returnedEvent;
-
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Builder(
-              builder: (context) => Scaffold(
-                body: Center(
-                  child: ElevatedButton(
-                    onPressed: () async {
-                      returnedEvent = await WordMatchingScreen.showAsOverlay(
-                        context,
-                        request: request,
-                        repository: repo,
-                        adapter: adapter,
-                      );
-                    },
-                    child: const Text('Open Level 3 Word Overlay'),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-
-        await tester.tap(find.text('Open Level 3 Word Overlay'));
-        await tester.pumpAndSettle();
-
-        final widget = tester.widget<WordMatchingWidget>(
-          find.byType(WordMatchingWidget),
-        );
-        expect(widget.puzzle!.prompt.options, hasLength(4));
-
-        for (final option in widget.puzzle!.prompt.options) {
-          await tapText(tester, option.label);
-          await tapText(tester, pairMeanings[option.label]!);
-        }
-
-        final closeButton = find.byTooltip('Close');
-        await tester.ensureVisible(closeButton);
-        await tester.tap(closeButton);
-        await tester.pumpAndSettle();
-
-        expect(returnedEvent, isNotNull);
-        expect(returnedEvent!.levelId, 'level_03');
-        expect(returnedEvent!.difficulty, PuzzleDifficulty.medium);
-        expect(returnedEvent!.isPassed, isTrue);
-        expect(returnedEvent!.score, 100);
-      },
-    );
-
-    test(
-      'GameSessionManager produces completed and gameOver GameResult summaries with JSON persistence',
-      () async {
-        final repo = createRepository();
-
-        // Completed multi-question session.
-        final completedManager = GameSessionManager(
-          repository: repo,
-          generator: PuzzleGenerator(repository: repo, random: Random(7)),
-        );
-        await completedManager.startSession(
-          const GameConfig(
-            questionsPerSession: 2,
-            initialLives: 3,
-            difficulty: PuzzleDifficulty.easy,
-            puzzleType: PuzzleType.pictureMatching,
-            category: 'animals',
-            requireImage: false,
-          ),
-        );
-        completedManager.beginPlaying();
-
-        for (var i = 0; i < 2; i++) {
-          final q = completedManager.currentQuestion!;
-          completedManager.submitAnswer(
-            selectedOptionId: q.answerKey.correctOptionId,
-          );
-          await completedManager.nextQuestion();
-        }
-
-        expect(completedManager.status, GameSessionStatus.completed);
-        final completedSummary = completedManager.buildResult();
-        expect(completedSummary.correctAnswers, 2);
-        expect(completedSummary.incorrectAnswers, 0);
-        expect(completedSummary.accuracyPercentage, 100.0);
-        expect(completedSummary.starRating, 3);
-        expect(completedSummary.maxStreak, 2);
-
-        final restoredSummary = GameResult.fromJson(completedSummary.toJson());
-        expect(restoredSummary.totalScore, completedSummary.totalScore);
-        expect(restoredSummary.starRating, 3);
-        expect(restoredSummary.completionStatus, GameSessionStatus.completed);
-
-        // Game-over session when initial life is exhausted.
-        final gameOverManager = GameSessionManager(
-          repository: repo,
-          generator: PuzzleGenerator(repository: repo, random: Random(7)),
-        );
-        await gameOverManager.startSession(
-          const GameConfig(
-            questionsPerSession: 2,
-            initialLives: 1,
-            difficulty: PuzzleDifficulty.easy,
-            puzzleType: PuzzleType.pictureMatching,
-            category: 'animals',
-            requireImage: false,
-          ),
-        );
-        gameOverManager.beginPlaying();
-        final q = gameOverManager.currentQuestion!;
-        final wrongId = q.prompt.options
-            .firstWhere((o) => o.id != q.answerKey.correctOptionId)
-            .id;
-        gameOverManager.submitAnswer(selectedOptionId: wrongId);
-
-        expect(gameOverManager.status, GameSessionStatus.gameOver);
-        final gameOverResult = gameOverManager.buildResult();
-        expect(gameOverResult.completionStatus, GameSessionStatus.gameOver);
-        expect(gameOverResult.correctAnswers, 0);
-        expect(gameOverResult.livesRemaining, 0);
-        expect(gameOverResult.starRating, 0);
-      },
-    );
+      expect(gameOverManager.status, GameSessionStatus.gameOver);
+      final gameOverResult = gameOverManager.buildResult();
+      expect(gameOverResult.completionStatus, GameSessionStatus.gameOver);
+      expect(gameOverResult.correctAnswers, 0);
+      expect(gameOverResult.livesRemaining, 0);
+      expect(gameOverResult.starRating, 0);
+    });
   });
 }
