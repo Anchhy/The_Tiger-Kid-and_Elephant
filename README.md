@@ -37,13 +37,22 @@ sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-de
 flutter run -d linux
 ```
 
-To validate the code without starting a desktop window:
+## Tests and GitHub Actions
+
+Run these checks from the project root without starting a desktop window.
 
 ```bash
-dart format lib test
-flutter analyze
-flutter test
+flutter pub get --enforce-lockfile
+dart format --output=none --set-exit-if-changed lib test integration_test
+flutter analyze --no-pub
+flutter test --no-pub test
 ```
+
+[Flutter CI](https://github.com/Anchhy/The_Tiger-Kid-and_Elephant/actions/workflows/flutter-ci.yml)
+runs these checks on pull requests to `main`, pushes to `main`, and manual runs.
+After they pass, it runs the Level 1 integration test on an Android API 34
+emulator. The test uses touch gestures to reach the checkpoint, dismiss and
+retry the word puzzle, solve it, and walk past the completed checkpoint.
 
 ## Test on Android
 
@@ -67,6 +76,12 @@ flutter run -d emulator-5554
 Use the device ID shown by `flutter devices` if it differs from
 `emulator-5554`. A physical Android device can be used after enabling USB
 debugging and authorizing the computer.
+
+With the emulator or phone running, run the same integration test locally.
+
+```bash
+flutter test -d emulator-5554 integration_test
+```
 
 ## Main dependencies
 
