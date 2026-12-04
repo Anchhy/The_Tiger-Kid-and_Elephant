@@ -208,6 +208,29 @@ if (session.status == GameSessionStatus.completed ||
 }
 ```
 
+### Level Difficulty Configuration (`T58`) & Completion Event Persistence (`T59`)
+
+Levels 1–5 (`level_01`–`level_05`) map automatically to calibrated `easy`, `medium`, and `hard` settings via `PuzzleDifficultyService` and `PuzzleIntegrationAdapter`:
+
+```dart
+const difficultyService = PuzzleDifficultyService();
+final request = difficultyService.buildRequestForLevel(levelId: widget.levelId);
+// Levels 1–2 -> easy (3 options/pairs, 4 attempts, 3 hints)
+// Levels 3–4 -> medium (4 options/pairs, 3 attempts, 2 hints)
+// Level 5    -> hard (5 options/pairs, 2 attempts, 1 hint)
+
+final loadOutcome = await adapter.loadPuzzleForLevel(levelId: widget.levelId);
+
+// Round-trip completion events for M5 storage:
+final jsonMap = event.toJson();
+final restored = PuzzleCompletionEvent.fromJson(jsonMap);
+if (restored.isPassed) {
+  // Unlock next maze checkpoint or level
+} else if (restored.isFailed) {
+  // Trigger Tiger chase penalty or retry flow
+}
+```
+
 ### Structured Error Codes
 
 - `INVALID_REQUEST` — Missing/invalid `levelId`, `difficulty`, or config types.
