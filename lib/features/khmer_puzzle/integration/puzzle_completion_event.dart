@@ -39,6 +39,12 @@ class PuzzleCompletionEvent {
   final String feedbackMessage;
   final String educationalNote;
 
+  /// Whether the round concluded with a solved answer.
+  bool get isPassed => isCompleted && isCorrect;
+
+  /// Whether the round concluded unsuccessfully (e.g. attempts exhausted).
+  bool get isFailed => isCompleted && !isCorrect;
+
   factory PuzzleCompletionEvent.fromResult({
     required String levelId,
     required PuzzleResult result,
@@ -59,6 +65,81 @@ class PuzzleCompletionEvent {
       feedbackMessage: result.feedbackMessage,
       educationalNote: result.educationalNote,
     );
+  }
+
+  /// Restores a [PuzzleCompletionEvent] from a persisted JSON map.
+  factory PuzzleCompletionEvent.fromJson(Map<String, dynamic> json) {
+    final levelId = _readRequiredString(json, 'levelId');
+    final puzzleId = _readRequiredString(json, 'puzzleId');
+    final rawType = _readRequiredString(json, 'puzzleType');
+    final rawDifficulty = _readRequiredString(json, 'difficulty');
+    final vocabularyId = _readRequiredString(json, 'vocabularyId');
+
+    final isCompleted = json['isCompleted'];
+    if (isCompleted is! bool) {
+      throw const FormatException('"isCompleted" must be a boolean.');
+    }
+    final isCorrect = json['isCorrect'];
+    if (isCorrect is! bool) {
+      throw const FormatException('"isCorrect" must be a boolean.');
+    }
+
+    final attempts = json['attempts'];
+    if (attempts is! int || attempts < 0) {
+      throw const FormatException('"attempts" must be a non-negative integer.');
+    }
+    final hintsUsed = json['hintsUsed'];
+    if (hintsUsed is! int || hintsUsed < 0) {
+      throw const FormatException(
+        '"hintsUsed" must be a non-negative integer.',
+      );
+    }
+
+    final rawScore = json['score'];
+    if (rawScore != null && rawScore is! int) {
+      throw const FormatException('"score" must be an integer when provided.');
+    }
+
+    final rawFeedback = json['feedbackMessage'] ?? '';
+    if (rawFeedback is! String) {
+      throw const FormatException('"feedbackMessage" must be a string.');
+    }
+    final rawEducationalNote = json['educationalNote'] ?? '';
+    if (rawEducationalNote is! String) {
+      throw const FormatException('"educationalNote" must be a string.');
+    }
+
+    return PuzzleCompletionEvent(
+      levelId: levelId,
+      puzzleId: puzzleId,
+      puzzleType: _parsePuzzleType(rawType),
+      difficulty: PuzzleDifficulty.fromString(rawDifficulty),
+      vocabularyId: vocabularyId,
+      isCompleted: isCompleted,
+      isCorrect: isCorrect,
+      attempts: attempts,
+      hintsUsed: hintsUsed,
+      score: rawScore as int?,
+      feedbackMessage: rawFeedback,
+      educationalNote: rawEducationalNote,
+    );
+  }
+
+  static String _readRequiredString(Map<String, dynamic> json, String key) {
+    final value = json[key];
+    if (value is! String || value.trim().isEmpty) {
+      throw FormatException('"$key" must be a non-empty string.');
+    }
+    return value;
+  }
+
+  static PuzzleType _parsePuzzleType(String raw) {
+    return switch (raw.trim().toLowerCase()) {
+      'picturematching' || 'picture_matching' => PuzzleType.pictureMatching,
+      'wordmatching' || 'word_matching' => PuzzleType.wordMatching,
+      'syllableordering' || 'syllable_ordering' => PuzzleType.syllableOrdering,
+      _ => throw FormatException('Unknown puzzleType: $raw'),
+    };
   }
 
   Map<String, dynamic> toJson() {
