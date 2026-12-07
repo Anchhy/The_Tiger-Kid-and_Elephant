@@ -76,9 +76,7 @@ void main() {
     };
 
     for (final entry in cases.entries) {
-      testWidgets('${entry.key.keyLabel} moves ${entry.value}', (
-        tester,
-      ) async {
+      testWidgets('${entry.key.keyLabel} moves ${entry.value}', (tester) async {
         final game = _gameWithKidAt(Vector2(400, 300));
         final kid = await _mount(tester, game);
         final speed = game.movement.walkSpeed;
@@ -102,11 +100,10 @@ void main() {
       final game = _gameWithKidAt(Vector2(400, 300));
       final kid = await _mount(tester, game);
 
-      await _holding(
-        tester,
-        [LogicalKeyboardKey.keyW, LogicalKeyboardKey.keyD],
-        () => _advance(game, frames: 30),
-      );
+      await _holding(tester, [
+        LogicalKeyboardKey.keyW,
+        LogicalKeyboardKey.keyD,
+      ], () => _advance(game, frames: 30));
 
       final moved = kid.position - Vector2(400, 300);
       expect(moved.x, greaterThan(0));
@@ -119,11 +116,10 @@ void main() {
       final game = _gameWithKidAt(Vector2(400, 300));
       final kid = await _mount(tester, game);
 
-      await _holding(
-        tester,
-        [LogicalKeyboardKey.keyA, LogicalKeyboardKey.keyD],
-        () => _advance(game, frames: 30),
-      );
+      await _holding(tester, [
+        LogicalKeyboardKey.keyA,
+        LogicalKeyboardKey.keyD,
+      ], () => _advance(game, frames: 30));
 
       expect(kid.position, Vector2(400, 300));
     });
@@ -224,11 +220,10 @@ void main() {
       final game = _gameWithKidAt(Vector2(300, 300))..walls = wall;
       final kid = await _mount(tester, game);
 
-      await _holding(
-        tester,
-        [LogicalKeyboardKey.shiftLeft, LogicalKeyboardKey.keyD],
-        () => game.update(3),
-      );
+      await _holding(tester, [
+        LogicalKeyboardKey.shiftLeft,
+        LogicalKeyboardKey.keyD,
+      ], () => game.update(3));
 
       expectOutsideWalls(kid, wall);
       expect(kid.position.x, lessThan(500));
