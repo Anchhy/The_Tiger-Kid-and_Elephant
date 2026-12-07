@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../collision/move_resolver.dart';
 import '../collision/wall_map.dart';
 
 /// The four directions supported by the Kid's keyboard/touch controls.
@@ -133,64 +134,16 @@ class MovementState {
     ({double width, double height})? collisionSize,
   }) {
     final current = direction;
-    final hasWalls = walls != null && !walls.isEmpty;
-    if (current.x == 0 && current.y == 0 && !hasWalls) {
-      return (x: x, y: y);
-    }
-
     final speed = _sprinting ? sprintSpeed : walkSpeed;
-    final halfWidth = size.width / 2;
-    final halfHeight = size.height / 2;
-    double clampX(double value) =>
-        _clamp(value, halfWidth, bounds.width - halfWidth);
-    double clampY(double value) =>
-        _clamp(value, halfHeight, bounds.height - halfHeight);
-
-    if (!hasWalls) {
-      return (
-        x: clampX(x + current.x * speed * dt),
-        y: clampY(y + current.y * speed * dt),
-      );
-    }
-
-    final box = collisionSize ?? size;
-    final boxHalfWidth = box.width / 2;
-    final boxHalfHeight = box.height / 2;
-
-    // Never start a step inside a wall.
-    final start = walls.pushOut(x, y, boxHalfWidth, boxHalfHeight);
-
-    // Resolve X first, then Y from the new X, so a blocked axis does not stop
-    // the other one (sliding along walls).
-    final targetX = clampX(start.x + current.x * speed * dt);
-    final nextX = walls.sweepX(
-      start.x,
-      start.y,
-      targetX - start.x,
-      boxHalfWidth,
-      boxHalfHeight,
+    return moveWithCollision(
+      x: x,
+      y: y,
+      dx: current.x * speed * dt,
+      dy: current.y * speed * dt,
+      bounds: bounds,
+      size: size,
+      walls: walls,
+      collisionSize: collisionSize,
     );
-    final targetY = clampY(start.y + current.y * speed * dt);
-    final nextY = walls.sweepY(
-      nextX,
-      start.y,
-      targetY - start.y,
-      boxHalfWidth,
-      boxHalfHeight,
-    );
-    return (x: nextX, y: nextY);
   }
-}
-
-double _clamp(double value, double min, double max) {
-  if (min > max) {
-    return (min + max) / 2;
-  }
-  if (value < min) {
-    return min;
-  }
-  if (value > max) {
-    return max;
-  }
-  return value;
 }
