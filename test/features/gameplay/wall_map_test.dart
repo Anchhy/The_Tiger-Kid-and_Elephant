@@ -27,11 +27,7 @@ void main() {
 
   group('WallMap.fromGrid', () {
     test('merges horizontal runs of wall cells', () {
-      final map = WallMap.fromGrid(const [
-        '###',
-        '#.#',
-        '...',
-      ], tileSize: 10);
+      final map = WallMap.fromGrid(const ['###', '#.#', '...'], tileSize: 10);
 
       expect(map.walls, const [
         WallRect(0, 0, 30, 10),
