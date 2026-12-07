@@ -337,4 +337,26 @@ void main() {
       expect(reached, 1);
     });
   });
+
+  group('regressions', () {
+    // B2: walk frames differ in width and were swapped after moving, so the
+    // Tiger's sprite poked up to 5.8px past the world edge.
+    testWidgets('the Tiger sprite stays inside the world while animating', (
+      tester,
+    ) async {
+      final tiger = Tiger(position: Vector2(650, 300));
+      final scene = await _mount(
+        tester,
+        kidAt: Vector2(799, 300),
+        tiger: tiger,
+      );
+      for (var i = 0; i < 240; i++) {
+        scene.advance();
+        expect(
+          tiger.position.x + tiger.size.x / 2,
+          lessThanOrEqualTo(800 + _tolerance),
+        );
+      }
+    });
+  });
 }

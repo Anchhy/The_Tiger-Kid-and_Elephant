@@ -69,7 +69,12 @@ class Tiger extends SpriteComponent {
   /// Set to false to freeze the Tiger (for example while a puzzle is open).
   bool enabled = true;
 
+  Vector2? _spawnPosition;
+
   TigerState get state => brain.state;
+
+  /// Where the Tiger was when it loaded. Null until loaded.
+  Vector2? get spawnPosition => _spawnPosition?.clone();
 
   @override
   Future<void> onLoad() async {
@@ -77,7 +82,26 @@ class Tiger extends SpriteComponent {
     for (final path in _walkFrames) {
       _frames.add(await Sprite.load(path));
     }
+    _spawnPosition = position.clone();
     _showFrame(0);
+  }
+
+  /// Puts the Tiger back at its spawn point with its behaviour reset (back to
+  /// prowling from the start of its patrol route), for a level retry. Does
+  /// not change [enabled].
+  void respawn() {
+    final spawn = _spawnPosition;
+    if (spawn != null) {
+      position.setFrom(spawn);
+    }
+    brain.reset();
+    _frameClock = 0;
+    if (_frames.isNotEmpty) {
+      _showFrame(0);
+    }
+    if (isFlippedHorizontally) {
+      flipHorizontally();
+    }
   }
 
   @override
@@ -86,6 +110,10 @@ class Tiger extends SpriteComponent {
     if (!enabled || !isMounted || _frames.isEmpty) {
       return;
     }
+
+    // Advance the walk cycle before moving: the frames differ in width, and
+    // the world bounds below must use the size actually drawn.
+    _advanceFrame(dt);
 
     final hunted = target;
     final gameSize = findGame()!.size;
@@ -102,10 +130,17 @@ class Tiger extends SpriteComponent {
     );
     position.setValues(next.x, next.y);
 
-    _animate(dt);
+    // The source art faces right; flip it when the Tiger moves left.
+    final velocity = brain.velocity;
+    if (velocity.x > 0 && isFlippedHorizontally) {
+      flipHorizontally();
+    } else if (velocity.x < 0 && !isFlippedHorizontally) {
+      flipHorizontally();
+    }
   }
 
-  void _animate(double dt) {
+  /// Steps the walk cycle using the velocity chosen on the previous update.
+  void _advanceFrame(double dt) {
     final velocity = brain.velocity;
     if (velocity.x == 0 && velocity.y == 0) {
       _frameClock = 0;
@@ -120,16 +155,12 @@ class Tiger extends SpriteComponent {
         _showFrame((_frameIndex + 1) % _frames.length);
       }
     }
-
-    // The source art faces right; flip it when the Tiger moves left.
-    if (velocity.x > 0 && isFlippedHorizontally) {
-      flipHorizontally();
-    } else if (velocity.x < 0 && !isFlippedHorizontally) {
-      flipHorizontally();
-    }
   }
 
   void _showFrame(int index) {
+    if (index == _frameIndex && sprite != null) {
+      return;
+    }
     _frameIndex = index;
     final frame = _frames[index];
     sprite = frame;

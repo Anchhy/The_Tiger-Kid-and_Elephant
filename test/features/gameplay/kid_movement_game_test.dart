@@ -293,4 +293,47 @@ void main() {
       expect(kid.collisionSize, box);
     });
   });
+
+  group('regressions', () {
+    // B1: the step was bounded with the previous sprite's width, so starting
+    // to run at the right edge pushed the wider run sprite 8.7px off-screen.
+    testWidgets('the sprite stays inside the world when switching to run', (
+      tester,
+    ) async {
+      final game = _gameWithKidAt(Vector2(400, 300));
+      final kid = await _mount(tester, game);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyD);
+      _advance(game, frames: 300);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      for (var i = 0; i < 10; i++) {
+        game.update(1 / 60);
+        expect(
+          kid.position.x + kid.size.x / 2,
+          lessThanOrEqualTo(_worldWidth + _tolerance),
+        );
+      }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyD);
+    });
+
+    // B7: after the game area shrank, an idle Kid stayed off-screen.
+    testWidgets('the Kid comes back on-screen when the game area shrinks', (
+      tester,
+    ) async {
+      final game = _gameWithKidAt(Vector2(750, 550));
+      final kid = await _mount(tester, game);
+
+      tester.view
+        ..physicalSize = const Size(400, 300)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pump(const Duration(milliseconds: 16));
+      game.update(1 / 60);
+
+      expect(game.size, Vector2(400, 300));
+      expect(kid.position.x + kid.size.x / 2, lessThanOrEqualTo(400.01));
+      expect(kid.position.y + kid.size.y / 2, lessThanOrEqualTo(300.01));
+    });
+  });
 }

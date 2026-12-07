@@ -18,6 +18,10 @@ mixin LevelOutcomeEvents on FlameGame {
     _outcomes.add(outcome);
   }
 
+  /// Forgets the current outcome so a retried attempt can report its own.
+  /// Listeners on [outcomes] stay subscribed.
+  void clearOutcome() => _outcome = null;
+
   @override
   void onDispose() {
     unawaited(_outcomes.close());

@@ -33,9 +33,19 @@ class KidMovementDemoApp extends StatelessWidget {
   }
 }
 
-class KidMovementDemoGame extends KidMovementGame with LevelOutcomeEvents {
+class KidMovementDemoGame extends KidMovementGame
+    with LevelOutcomeEvents, GameplaySession {
   late final Tiger tiger;
   late final ElephantGoal elephant;
+
+  // One message component, shown or hidden, so retries never stack copies.
+  final _message = TextComponent(
+    textRenderer: TextPaint(
+      style: const TextStyle(fontSize: 32, color: Colors.white),
+    ),
+    priority: 3,
+    anchor: Anchor.center,
+  );
 
   @override
   Future<void> onLoad() async {
@@ -82,7 +92,6 @@ class KidMovementDemoGame extends KidMovementGame with LevelOutcomeEvents {
     // level data.
     tiger = Tiger(
       position: Vector2(size.x * 0.1, size.y * 0.2),
-      walls: walls,
       brain: TigerBrain(
         patrolRoute: [
           (x: size.x * 0.1, y: size.y * 0.2),
@@ -91,35 +100,39 @@ class KidMovementDemoGame extends KidMovementGame with LevelOutcomeEvents {
         ],
       ),
     );
-    elephant = ElephantGoal(
-      position: Vector2(size.x * 0.9, size.y * 0.6),
-      onReached: () => reportOutcome(LevelOutcome.elephantReached),
-    );
-    add(elephant);
-    add(tiger);
+    elephant = ElephantGoal(position: Vector2(size.x * 0.9, size.y * 0.6));
+    setElephantGoal(elephant);
+    addTiger(tiger);
 
+    _message.position = size / 2;
     outcomes.listen((outcome) {
-      kid?.enabled = false;
-      tiger.enabled = false;
-      add(
-        TextComponent(
-          text: switch (outcome) {
-            LevelOutcome.elephantReached => 'You reached the Elephant!',
-            LevelOutcome.tigerCaughtKid => 'The Tiger caught you!',
-          },
-          textRenderer: TextPaint(
-            style: const TextStyle(fontSize: 32, color: Colors.white),
-          ),
-          priority: 3,
-          anchor: Anchor.center,
-          position: size / 2,
-        ),
-      );
+      _message.text = switch (outcome) {
+        LevelOutcome.elephantReached => 'You reached the Elephant!  (R: retry)',
+        LevelOutcome.tigerCaughtKid => 'The Tiger caught you!  (R: retry)',
+      };
+      if (!_message.isMounted) add(_message);
     });
 
     await super.onLoad();
-    // The Kid is created by the base class, so wire it up afterwards.
-    tiger.target = kid;
-    elephant.visitor = kid;
+  }
+
+  @override
+  void retry() {
+    super.retry();
+    _message.removeFromParent();
+  }
+
+  @override
+  KeyEventResult onKeyEvent(
+    KeyEvent event,
+    Set<LogicalKeyboardKey> keysPressed,
+  ) {
+    if (!isPlaying &&
+        event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.keyR) {
+      retry();
+      return KeyEventResult.handled;
+    }
+    return super.onKeyEvent(event, keysPressed);
   }
 }
