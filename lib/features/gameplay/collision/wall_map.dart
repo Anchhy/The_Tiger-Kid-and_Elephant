@@ -121,6 +121,57 @@ class WallMap {
     return false;
   }
 
+  /// Whether the straight segment from ([x1], [y1]) to ([x2], [y2]) is clear
+  /// of every wall. Used for line-of-sight checks (e.g. the Tiger seeing the
+  /// Kid). A segment that only grazes a wall's edge counts as clear.
+  bool hasLineOfSight(double x1, double y1, double x2, double y2) {
+    for (final wall in walls) {
+      if (_segmentHitsRect(x1, y1, x2, y2, wall)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// Liang–Barsky clipping: does the segment pass through the inside of
+  /// [wall]?
+  static bool _segmentHitsRect(
+    double x1,
+    double y1,
+    double x2,
+    double y2,
+    WallRect wall,
+  ) {
+    final dx = x2 - x1;
+    final dy = y2 - y1;
+    var tMin = 0.0;
+    var tMax = 1.0;
+    // Each pair is (p, q) for one slab edge: left, right, top, bottom.
+    final edges = <(double, double)>[
+      (-dx, x1 - (wall.left + _epsilon)),
+      (dx, (wall.right - _epsilon) - x1),
+      (-dy, y1 - (wall.top + _epsilon)),
+      (dy, (wall.bottom - _epsilon) - y1),
+    ];
+    for (final (p, q) in edges) {
+      if (p == 0) {
+        if (q < 0) {
+          return false; // Parallel to and outside this slab.
+        }
+        continue;
+      }
+      final t = q / p;
+      if (p < 0) {
+        if (t > tMax) return false;
+        if (t > tMin) tMin = t;
+      } else {
+        if (t < tMin) return false;
+        if (t < tMax) tMax = t;
+      }
+    }
+    return tMin < tMax;
+  }
+
   /// Moves a box from [x] by [dx] along the X axis, stopping at the first
   /// wall in the way. Returns the resulting centre X.
   double sweepX(

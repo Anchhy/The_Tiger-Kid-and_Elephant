@@ -33,7 +33,10 @@ class KidMovementDemoApp extends StatelessWidget {
   }
 }
 
-class KidMovementDemoGame extends KidMovementGame {
+class KidMovementDemoGame extends KidMovementGame with LevelOutcomeEvents {
+  late final Tiger tiger;
+  late final ElephantGoal elephant;
+
   @override
   Future<void> onLoad() async {
     // Lower priority keeps the background behind the Kid even though the
@@ -63,7 +66,9 @@ class KidMovementDemoGame extends KidMovementGame {
     }
     add(
       TextComponent(
-        text: 'WASD / arrows to walk · hold Shift to sprint · drag on touch',
+        text:
+            'WASD / arrows to walk · Shift to sprint · '
+            'reach the Elephant, avoid the Tiger',
         textRenderer: TextPaint(
           style: const TextStyle(fontSize: 16, color: Colors.white),
         ),
@@ -72,6 +77,49 @@ class KidMovementDemoGame extends KidMovementGame {
         position: Vector2(size.x / 2, 28),
       ),
     );
+
+    // Sample Tiger patrol and Elephant position; real values come from M1's
+    // level data.
+    tiger = Tiger(
+      position: Vector2(size.x * 0.1, size.y * 0.2),
+      walls: walls,
+      brain: TigerBrain(
+        patrolRoute: [
+          (x: size.x * 0.1, y: size.y * 0.2),
+          (x: size.x * 0.1, y: size.y * 0.85),
+          (x: size.x * 0.3, y: size.y * 0.9),
+        ],
+      ),
+    );
+    elephant = ElephantGoal(
+      position: Vector2(size.x * 0.9, size.y * 0.6),
+      onReached: () => reportOutcome(LevelOutcome.elephantReached),
+    );
+    add(elephant);
+    add(tiger);
+
+    outcomes.listen((outcome) {
+      kid?.enabled = false;
+      tiger.enabled = false;
+      add(
+        TextComponent(
+          text: switch (outcome) {
+            LevelOutcome.elephantReached => 'You reached the Elephant!',
+            LevelOutcome.tigerCaughtKid => 'The Tiger caught you!',
+          },
+          textRenderer: TextPaint(
+            style: const TextStyle(fontSize: 32, color: Colors.white),
+          ),
+          priority: 3,
+          anchor: Anchor.center,
+          position: size / 2,
+        ),
+      );
+    });
+
     await super.onLoad();
+    // The Kid is created by the base class, so wire it up afterwards.
+    tiger.target = kid;
+    elephant.visitor = kid;
   }
 }

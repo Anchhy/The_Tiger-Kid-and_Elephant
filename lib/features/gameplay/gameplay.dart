@@ -1,5 +1,11 @@
+export 'ai/tiger_brain.dart';
+export 'ai/tiger_navigator.dart';
+export 'collision/move_resolver.dart';
 export 'collision/wall_map.dart';
+export 'components/elephant_goal_component.dart';
 export 'components/kid_component.dart';
+export 'components/tiger_component.dart';
+export 'goal/goal_detector.dart';
 export 'input/kid_input_game.dart';
 export 'level_outcome_events.dart';
 export 'movement/movement_state.dart';

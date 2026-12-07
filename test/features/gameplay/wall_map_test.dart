@@ -104,4 +104,30 @@ void main() {
       expect(map.overlaps(p.x, p.y, half, half), isFalse);
     });
   });
+
+  group('hasLineOfSight', () {
+    test('is clear when no wall is in the way', () {
+      expect(pillar.hasLineOfSight(50, 50, 300, 50), isTrue);
+      expect(WallMap.empty.hasLineOfSight(0, 0, 999, 999), isTrue);
+    });
+
+    test('is blocked by a wall across the segment', () {
+      expect(pillar.hasLineOfSight(50, 150, 300, 150), isFalse);
+      expect(pillar.hasLineOfSight(110, 50, 110, 300), isFalse);
+      expect(pillar.hasLineOfSight(50, 120, 200, 180), isFalse);
+    });
+
+    test('is clear when the segment stops short of the wall', () {
+      expect(pillar.hasLineOfSight(50, 150, 99, 150), isTrue);
+    });
+
+    test('a segment grazing a wall edge is clear', () {
+      expect(pillar.hasLineOfSight(100, 50, 100, 300), isTrue);
+      expect(pillar.hasLineOfSight(50, 100, 300, 100), isTrue);
+    });
+
+    test('a zero-length segment outside walls is clear', () {
+      expect(pillar.hasLineOfSight(50, 50, 50, 50), isTrue);
+    });
+  });
 }
