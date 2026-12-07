@@ -43,7 +43,9 @@ class Kid extends SpriteComponent {
   /// Solid geometry the Kid cannot walk through. Usually set by the game.
   WallMap walls;
 
-  late final Map<KidMotionState, Sprite> _sprites;
+  // Empty until loaded, so disabling the Kid before onLoad is safe.
+  Map<KidMotionState, Sprite> _sprites = const {};
+  Vector2? _spawnPosition;
   KidMotionState _motion = KidMotionState.idle;
   bool _enabled = true;
 
@@ -79,7 +81,25 @@ class Kid extends SpriteComponent {
     if (_initialPosition == null) {
       position = findGame()!.size / 2;
     }
+    _spawnPosition = position.clone();
     _applyMotion(_movement.motionState);
+  }
+
+  /// Where the Kid started the level: [initialPosition], or the centre of the
+  /// game if none was given. Null until the Kid has loaded.
+  Vector2? get spawnPosition => _spawnPosition?.clone();
+
+  /// Puts the Kid back at its spawn point, idle and facing right, for a level
+  /// retry. Does not change [enabled].
+  void respawn() {
+    final spawn = _spawnPosition;
+    if (spawn != null) {
+      position.setFrom(spawn);
+    }
+    _applyMotion(KidMotionState.idle);
+    if (isFlippedHorizontally) {
+      flipHorizontally();
+    }
   }
 
   @override
@@ -90,6 +110,10 @@ class Kid extends SpriteComponent {
     }
 
     final direction = _movement.direction;
+    // Pick the sprite before moving: the idle, walk and run artwork differ in
+    // width, and the world bounds below must use the size actually drawn.
+    _applyMotion(_movement.motionState);
+
     final gameSize = findGame()!.size;
     final next = _movement.step(
       x: position.x,
@@ -102,8 +126,6 @@ class Kid extends SpriteComponent {
     );
     position.x = next.x;
     position.y = next.y;
-
-    _applyMotion(_movement.motionState);
 
     // The source art faces right; flip it when the player moves left.
     if (direction.x > 0 && isFlippedHorizontally) {

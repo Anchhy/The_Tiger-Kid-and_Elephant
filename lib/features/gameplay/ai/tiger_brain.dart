@@ -121,9 +121,11 @@ class TigerBrain {
         walls.hasLineOfSight(self.x, self.y, target.x, target.y);
   }
 
-  /// Returns to prowling and forgets the target (for example on level retry).
+  /// Returns to prowling from the start of the patrol route and forgets the
+  /// target (for example on level retry).
   void reset() {
     _state = TigerState.prowling;
+    _patrolIndex = 0;
     _timeUnseen = 0;
     _lastSeen = null;
     _velocity = (x: 0, y: 0);
@@ -145,7 +147,7 @@ class TigerBrain {
   }) {
     final map = walls ?? WallMap.empty;
     _think(self, target, dt, map);
-    _velocity = _chooseVelocity(self, map);
+    _velocity = _chooseVelocity(self, map, dt);
     return moveWithCollision(
       x: self.x,
       y: self.y,
@@ -183,7 +185,7 @@ class TigerBrain {
     }
   }
 
-  GamePoint _chooseVelocity(GamePoint self, WallMap walls) {
+  GamePoint _chooseVelocity(GamePoint self, WallMap walls, double dt) {
     switch (_state) {
       case TigerState.chasing:
         final goal = _lastSeen!;
@@ -194,7 +196,7 @@ class TigerBrain {
           toY: goal.y,
           walls: walls,
         );
-        return _towards(self, next, config.chaseSpeed);
+        return _towards(self, next, config.chaseSpeed, dt);
       case TigerState.prowling:
         if (patrolRoute.isEmpty) {
           return (x: 0, y: 0);
@@ -211,18 +213,22 @@ class TigerBrain {
           toY: waypoint.y,
           walls: walls,
         );
-        return _towards(self, next, config.prowlSpeed);
+        return _towards(self, next, config.prowlSpeed, dt);
     }
   }
 
-  GamePoint _towards(GamePoint from, GamePoint to, double speed) {
+  GamePoint _towards(GamePoint from, GamePoint to, double speed, double dt) {
     final dx = to.x - from.x;
     final dy = to.y - from.y;
     final length = math.sqrt(dx * dx + dy * dy);
     if (length <= config.stopDistance || length == 0) {
       return (x: 0, y: 0);
     }
-    return (x: dx / length * speed, y: dy / length * speed);
+    // Never step past where we are heading. Without this, a long frame
+    // overshoots the point and the Tiger bounces around it forever (patrol
+    // stalls and chasing jitters at low frame rates).
+    final effectiveSpeed = dt > 0 && speed * dt > length ? length / dt : speed;
+    return (x: dx / length * effectiveSpeed, y: dy / length * effectiveSpeed);
   }
 
   int _nearestPatrolIndex(GamePoint self) {

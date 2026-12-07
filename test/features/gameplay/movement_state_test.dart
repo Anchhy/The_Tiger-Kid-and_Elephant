@@ -425,4 +425,19 @@ void main() {
       expect(400 - p.x, closeTo(20, 1e-9));
     });
   });
+
+  group('regressions', () {
+    // B7: an idle character outside the world (for example after the game
+    // area shrank) was never brought back inside.
+    test('an idle player outside the world is brought back inside', () {
+      final next = state.step(
+        x: 750,
+        y: 550,
+        dt: 1 / 60,
+        bounds: (width: 400, height: 300),
+        size: (width: 60, height: 100),
+      );
+      expect(next, (x: 370.0, y: 250.0));
+    });
+  });
 }

@@ -9,3 +9,4 @@ export 'goal/goal_detector.dart';
 export 'input/kid_input_game.dart';
 export 'level_outcome_events.dart';
 export 'movement/movement_state.dart';
+export 'session/gameplay_session.dart';

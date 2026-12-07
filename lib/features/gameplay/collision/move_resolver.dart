@@ -24,10 +24,9 @@ import 'wall_map.dart';
   ({double width, double height})? collisionSize,
 }) {
   final hasWalls = walls != null && !walls.isEmpty;
-  if (dx == 0 && dy == 0 && !hasWalls) {
-    return (x: x, y: y);
-  }
 
+  // Bounds are applied even when not moving, so a character left outside the
+  // world (for example after the game area shrinks) is brought back in.
   final halfWidth = size.width / 2;
   final halfHeight = size.height / 2;
   double clampX(double value) =>

@@ -1,0 +1,186 @@
+import 'package:flame/components.dart';
+
+import '../collision/wall_map.dart';
+import '../components/elephant_goal_component.dart';
+import '../components/kid_component.dart';
+import '../components/tiger_component.dart';
+import '../input/kid_input_game.dart';
+import '../level_outcome_events.dart';
+
+/// Where the current attempt at a level stands.
+enum GameSessionState {
+  /// The attempt is in progress.
+  playing,
+
+  /// The Kid reached the Elephant ([LevelOutcome.elephantReached]).
+  won,
+
+  /// The Tiger caught the Kid ([LevelOutcome.tigerCaughtKid]).
+  lost,
+}
+
+/// Win, game over and retry for one gameplay session.
+///
+/// Add it to a level game alongside the existing outcome events:
+///
+/// ```dart
+/// class MazeGame extends KidMovementGame
+///     with LevelOutcomeEvents, GameplaySession { ... }
+/// ```
+///
+/// then register the level's characters with [addTiger] and [setElephantGoal].
+///
+/// * **Win**: the Kid entering the Elephant's goal reports
+///   [LevelOutcome.elephantReached].
+/// * **Game over**: a Tiger's collision box overlapping the Kid's reports
+///   [LevelOutcome.tigerCaughtKid].
+///
+/// Both go through `reportOutcome`, so each attempt has exactly one outcome
+/// and the host's existing `outcomes` listener (e.g. `GameScreen`) is
+/// notified once. When an outcome is reported the Kid and the Tigers freeze
+/// and held movement input is dropped. If both happen on the same update, the
+/// win counts (the goal is checked while components update; catches after).
+///
+/// **Retry**: [retry] starts a fresh attempt in this same game instance; it
+/// adds no components and no listeners. The host is responsible for its own
+/// UI. For `GameScreen` (M5) that means, in a Retry button handler:
+///
+/// ```dart
+/// (game as GameplaySession).retry();   // also resumes the engine
+/// setState(() => _levelOutcome = null);
+/// ```
+///
+/// TODO(level-rules): the game design defines no lives, timer or score for the
+/// maze, so retry resets only positions, Tiger behaviour, the goal and the
+/// outcome. Add other session state here once those rules exist.
+mixin GameplaySession on KidMovementGame, LevelOutcomeEvents {
+  final List<Tiger> _tigers = [];
+  ElephantGoal? _elephantGoal;
+  int _attempt = 1;
+
+  /// The Tigers registered with [addTiger].
+  List<Tiger> get tigers => List.unmodifiable(_tigers);
+
+  /// The goal registered with [setElephantGoal], if any.
+  ElephantGoal? get elephantGoal => _elephantGoal;
+
+  /// 1 for the first attempt, increased by each [retry].
+  int get attempt => _attempt;
+
+  GameSessionState get sessionState => switch (outcome) {
+    null => GameSessionState.playing,
+    LevelOutcome.elephantReached => GameSessionState.won,
+    LevelOutcome.tigerCaughtKid => GameSessionState.lost,
+  };
+
+  bool get isPlaying => outcome == null;
+
+  /// Adds [tiger] to the game, hunting the Kid and colliding with [walls].
+  void addTiger(Tiger tiger) {
+    tiger
+      ..target = kid
+      ..walls = walls
+      ..enabled = isPlaying;
+    _tigers.add(tiger);
+    add(tiger);
+  }
+
+  /// Adds [goal] to the game as this level's win condition. Its `onReached`
+  /// callback is taken over to report [LevelOutcome.elephantReached].
+  void setElephantGoal(ElephantGoal goal) {
+    _elephantGoal?.removeFromParent();
+    goal
+      ..visitor = kid
+      ..onReached = () => reportOutcome(LevelOutcome.elephantReached);
+    _elephantGoal = goal;
+    add(goal);
+  }
+
+  @override
+  set walls(WallMap value) {
+    super.walls = value;
+    for (final tiger in _tigers) {
+      tiger.walls = value;
+    }
+  }
+
+  @override
+  void attachKid(Kid player) {
+    super.attachKid(player);
+    for (final tiger in _tigers) {
+      tiger.target = player;
+    }
+    _elephantGoal?.visitor = player;
+  }
+
+  @override
+  void reportOutcome(LevelOutcome outcome) {
+    final wasPlaying = isPlaying;
+    super.reportOutcome(outcome);
+    if (wasPlaying && !isPlaying) {
+      _freeze();
+    }
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    if (isPlaying && _caughtByTiger()) {
+      reportOutcome(LevelOutcome.tigerCaughtKid);
+    }
+  }
+
+  /// Starts a fresh attempt: the Kid and the Tigers go back to their spawn
+  /// points, the Tigers forget the Kid, the goal and the outcome are cleared,
+  /// held movement input is dropped, and the engine resumes if it was paused.
+  void retry() {
+    movement.clear();
+    kid
+      ?..respawn()
+      ..enabled = true;
+    for (final tiger in _tigers) {
+      tiger
+        ..respawn()
+        ..enabled = true;
+    }
+    _elephantGoal?.reset();
+    clearOutcome();
+    _attempt++;
+    if (paused) {
+      resumeEngine();
+    }
+  }
+
+  void _freeze() {
+    movement.clear();
+    kid?.enabled = false;
+    for (final tiger in _tigers) {
+      tiger.enabled = false;
+    }
+  }
+
+  bool _caughtByTiger() {
+    final player = kid;
+    if (player == null || !player.isMounted) {
+      return false;
+    }
+    for (final tiger in _tigers) {
+      if (tiger.isMounted &&
+          _boxesOverlap(
+            tiger.position,
+            tiger.collisionSize,
+            player.position,
+            player.collisionSize,
+          )) {
+        return true;
+      }
+    }
+    return false;
+  }
+}
+
+/// Whether two centred boxes overlap (touching edges do not count).
+bool _boxesOverlap(Vector2 a, Vector2 aSize, Vector2 b, Vector2 bSize) {
+  return (a.x - b.x).abs() < (aSize.x + bSize.x) / 2 &&
+      (a.y - b.y).abs() < (aSize.y + bSize.y) / 2;
+}

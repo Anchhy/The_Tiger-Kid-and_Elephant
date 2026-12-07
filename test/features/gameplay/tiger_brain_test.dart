@@ -381,4 +381,57 @@ void main() {
       expect(changes, 0);
     });
   });
+
+  group('regressions', () {
+    // B3: at low frame rates each step overshot the waypoint, so the Tiger
+    // bounced around its first waypoint and the patrol never progressed.
+    for (final fps in [60, 30, 10, 5]) {
+      test('patrol visits every waypoint at $fps fps', () {
+        final brain = TigerBrain(
+          patrolRoute: const [(x: 100, y: 100), (x: 300, y: 100)],
+        );
+        var p = (x: 100.0, y: 100.0);
+        final visited = <int>{};
+        for (var i = 0; i < fps * 12; i++) {
+          p = brain.step(
+            self: p,
+            target: null,
+            dt: 1 / fps,
+            bounds: _bounds,
+            size: _size,
+          );
+          visited.add(brain.patrolIndex);
+        }
+        expect(visited, {0, 1});
+      });
+    }
+
+    // B3b: the same overshoot made a chasing Tiger jitter around a Kid
+    // standing still (130 <-> 160 at 5 fps).
+    test('a chasing Tiger settles on a still target at 5 fps', () {
+      final brain = TigerBrain();
+      var p = (x: 100.0, y: 100.0);
+      for (var i = 0; i < 20; i++) {
+        p = brain.step(
+          self: p,
+          target: (x: 140, y: 100),
+          dt: 0.2,
+          bounds: _bounds,
+          size: _size,
+        );
+        expect(p.x, lessThanOrEqualTo(140));
+      }
+      expect(p, (x: 140.0, y: 100.0));
+    });
+
+    test('reset also restarts the patrol route', () {
+      final brain = TigerBrain(
+        patrolRoute: const [(x: 1000, y: 1000), (x: 1080, y: 1000)],
+      );
+      _run(brain, start, frames: 30);
+      expect(brain.patrolIndex, 1);
+      brain.reset();
+      expect(brain.patrolIndex, 0);
+    });
+  });
 }
