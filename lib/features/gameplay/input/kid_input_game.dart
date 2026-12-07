@@ -3,6 +3,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../collision/wall_map.dart';
 import '../components/kid_component.dart';
 import '../movement/movement_state.dart';
 
@@ -22,10 +23,22 @@ class KidMovementGame extends FlameGame with KeyboardEvents, DragCallbacks {
   final MovementState movement;
   Kid? kid;
 
+  WallMap _walls = WallMap.empty;
+
+  /// Solid maze geometry the player collides with. Empty by default, so the
+  /// player only stops at the game bounds until a level supplies walls.
+  WallMap get walls => _walls;
+
+  set walls(WallMap value) {
+    _walls = value;
+    kid?.walls = value;
+  }
+
   /// Replaces the current player with [player] and adds it to the game.
   void attachKid(Kid player) {
     kid?.removeFromParent();
     kid = player;
+    player.walls = _walls;
     add(player);
   }
 

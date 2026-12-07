@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../collision/wall_map.dart';
+
 /// The four directions supported by the Kid's keyboard/touch controls.
 enum MovementDirection { up, down, left, right }
 
@@ -116,29 +118,67 @@ class MovementState {
   ///
   /// [size] is the player's rendered size and [bounds] is the playable area.
   /// The result keeps the whole sprite inside the bounds.
+  ///
+  /// When [walls] is given, the player's [collisionSize] box (defaulting to
+  /// [size]) is kept out of every wall: movement stops flush against walls,
+  /// slides along them when moving diagonally, and a box that starts inside a
+  /// wall is pushed out.
   ({double x, double y}) step({
     required double x,
     required double y,
     required double dt,
     required ({double width, double height}) bounds,
     required ({double width, double height}) size,
+    WallMap? walls,
+    ({double width, double height})? collisionSize,
   }) {
     final current = direction;
-    if (current.x == 0 && current.y == 0) {
+    final hasWalls = walls != null && !walls.isEmpty;
+    if (current.x == 0 && current.y == 0 && !hasWalls) {
       return (x: x, y: y);
     }
 
     final speed = _sprinting ? sprintSpeed : walkSpeed;
-    final nextX = x + current.x * speed * dt;
-    final nextY = y + current.y * speed * dt;
-
     final halfWidth = size.width / 2;
     final halfHeight = size.height / 2;
+    double clampX(double value) =>
+        _clamp(value, halfWidth, bounds.width - halfWidth);
+    double clampY(double value) =>
+        _clamp(value, halfHeight, bounds.height - halfHeight);
 
-    return (
-      x: _clamp(nextX, halfWidth, bounds.width - halfWidth),
-      y: _clamp(nextY, halfHeight, bounds.height - halfHeight),
+    if (!hasWalls) {
+      return (
+        x: clampX(x + current.x * speed * dt),
+        y: clampY(y + current.y * speed * dt),
+      );
+    }
+
+    final box = collisionSize ?? size;
+    final boxHalfWidth = box.width / 2;
+    final boxHalfHeight = box.height / 2;
+
+    // Never start a step inside a wall.
+    final start = walls.pushOut(x, y, boxHalfWidth, boxHalfHeight);
+
+    // Resolve X first, then Y from the new X, so a blocked axis does not stop
+    // the other one (sliding along walls).
+    final targetX = clampX(start.x + current.x * speed * dt);
+    final nextX = walls.sweepX(
+      start.x,
+      start.y,
+      targetX - start.x,
+      boxHalfWidth,
+      boxHalfHeight,
     );
+    final targetY = clampY(start.y + current.y * speed * dt);
+    final nextY = walls.sweepY(
+      nextX,
+      start.y,
+      targetY - start.y,
+      boxHalfWidth,
+      boxHalfHeight,
+    );
+    return (x: nextX, y: nextY);
   }
 }
 
