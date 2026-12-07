@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/puzzle.dart';
 import '../models/puzzle_result.dart';
@@ -202,6 +202,7 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
       return PuzzleErrorView(
         message: widget.errorMessage!,
         onRetry: widget.onRetry,
+        onClose: widget.onClose,
       );
     }
 
@@ -210,6 +211,7 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
       return PuzzleErrorView(
         message: 'No Word Matching puzzle is available.',
         onRetry: widget.onRetry,
+        onClose: widget.onClose,
       );
     }
 

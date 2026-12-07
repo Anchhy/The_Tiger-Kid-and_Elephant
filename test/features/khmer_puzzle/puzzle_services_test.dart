@@ -124,64 +124,61 @@ void main() {
   group('PuzzleValidationService', () {
     const validationService = PuzzleValidationService();
 
-    test(
-      'validates Puzzle submissions including unknown puzzle ID and empty answer',
-      () {
-        const puzzle = Puzzle(
-          prompt: PuzzlePrompt(
-            puzzleId: 'pic_001',
-            type: PuzzleType.pictureMatching,
-            difficulty: PuzzleDifficulty.easy,
-            instruction: 'Match',
-            options: [
-              PuzzleOption(id: 'opt_0', label: 'ដំរី'),
-              PuzzleOption(id: 'opt_1', label: 'ខ្លា'),
-            ],
-          ),
-          targetVocabulary: elephant,
-          answerKey: PuzzleAnswerKey(
-            targetVocabularyId: 'elephant',
-            correctOptionId: 'opt_0',
-          ),
-        );
+    test('validates Puzzle submissions including unknown puzzle ID and empty answer', () {
+      const puzzle = Puzzle(
+        prompt: PuzzlePrompt(
+          puzzleId: 'pic_001',
+          type: PuzzleType.pictureMatching,
+          difficulty: PuzzleDifficulty.easy,
+          instruction: 'Match',
+          options: [
+            PuzzleOption(id: 'opt_0', label: 'ដំរី'),
+            PuzzleOption(id: 'opt_1', label: 'ខ្លា'),
+          ],
+        ),
+        targetVocabulary: elephant,
+        answerKey: PuzzleAnswerKey(
+          targetVocabularyId: 'elephant',
+          correctOptionId: 'opt_0',
+        ),
+      );
 
-        final solved = validationService.validateSubmission(
-          puzzle: puzzle,
-          selectedOptionId: 'opt_0',
-        );
-        expect(solved.isSolved, isTrue);
-        expect(solved.puzzleId, 'pic_001');
+      final solved = validationService.validateSubmission(
+        puzzle: puzzle,
+        selectedOptionId: 'opt_0',
+      );
+      expect(solved.isSolved, isTrue);
+      expect(solved.puzzleId, 'pic_001');
 
-        final wrong = validationService.validateSubmission(
-          puzzle: puzzle,
-          selectedOptionId: 'opt_1',
-        );
-        expect(wrong.isSolved, isFalse);
+      final wrong = validationService.validateSubmission(
+        puzzle: puzzle,
+        selectedOptionId: 'opt_1',
+      );
+      expect(wrong.isSolved, isFalse);
 
-        final empty = validationService.validateSubmission(
-          puzzle: puzzle,
-          selectedOptionId: '  ',
-        );
-        expect(empty.isSolved, isFalse);
+      final empty = validationService.validateSubmission(
+        puzzle: puzzle,
+        selectedOptionId: '  ',
+      );
+      expect(empty.isSolved, isFalse);
 
-        const unknownPuzzle = Puzzle(
-          prompt: PuzzlePrompt(
-            puzzleId: '',
-            type: PuzzleType.pictureMatching,
-            difficulty: PuzzleDifficulty.easy,
-            instruction: 'Match',
-          ),
-          targetVocabulary: elephant,
-          answerKey: PuzzleAnswerKey(targetVocabularyId: 'elephant'),
-        );
-        final unknown = validationService.validateSubmission(
-          puzzle: unknownPuzzle,
-          selectedOptionId: 'opt_0',
-        );
-        expect(unknown.isSolved, isFalse);
-        expect(unknown.feedbackMessage, contains('Unknown puzzle ID'));
-      },
-    );
+      const unknownPuzzle = Puzzle(
+        prompt: PuzzlePrompt(
+          puzzleId: '',
+          type: PuzzleType.pictureMatching,
+          difficulty: PuzzleDifficulty.easy,
+          instruction: 'Match',
+        ),
+        targetVocabulary: elephant,
+        answerKey: PuzzleAnswerKey(targetVocabularyId: 'elephant'),
+      );
+      final unknown = validationService.validateSubmission(
+        puzzle: unknownPuzzle,
+        selectedOptionId: 'opt_0',
+      );
+      expect(unknown.isSolved, isFalse);
+      expect(unknown.feedbackMessage, contains('Unknown puzzle ID'));
+    });
 
     test('validates Word Matching pairs and completed pair tracking', () {
       final byId = {'elephant': elephant, 'tiger': tiger};

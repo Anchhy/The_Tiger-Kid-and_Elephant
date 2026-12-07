@@ -1,9 +1,8 @@
 # The Tiger, Kid, and Elephant
 
 An offline Khmer educational mobile adventure game built with Flutter and
-Flame. The project is currently at the Week 1 foundation stage: it provides a
-landscape Flutter shell, a home screen, and navigation to an empty Flame game
-scene.
+Flame. The Week 2–3 foundation connects app navigation, a Flame movement
+preview, and Khmer puzzle checkpoints.
 
 ## Requirements
 
@@ -79,29 +78,38 @@ debugging and authorizing the computer.
 
 ```text
 lib/
-├── main.dart                 # Startup, orientation, theme, app root
+├── main.dart
 ├── screens/
-│   ├── home_screen.dart      # Title and Play Game action
-│   └── game_screen.dart      # Flame scene and return control
-├── game/                     # Future shared game components and levels
-├── puzzles/                  # Future Khmer educational puzzles
-├── services/                 # Future offline application services
-└── ui/                       # Future shared UI widgets
+│   ├── home_screen.dart
+│   ├── level_selection_screen.dart
+│   └── game_screen.dart
+└── features/
+    ├── gameplay/             # Flame movement, input, and level integration
+    └── khmer_puzzle/         # Puzzle generation, screens, services, and UI
 ```
 
-## Week 1 functionality
+## Week 2–3 implementation
 
-- Starts in landscape orientation where the platform supports it
-- Displays the title **The Tiger, Kid, and Elephant**
-- Displays a **Play Game** button
-- Opens a Flame `GameWidget` placeholder
-- Provides a return-to-home button from the game scene
-- Includes widget tests for the home screen and navigation flow
+- Home navigation opens a five-level selector; Level 1 launches the game and
+  Levels 2–5 remain locked pending progress support.
+- Level 1 currently uses a Flame movement preview while the maze layout is
+  pending.
+- Reaching the preview checkpoint opens an easy, three-pair Khmer animal
+  word-matching puzzle. The game pauses while it is open and receives a
+  completion result when solved or exhausted, or `null` if dismissed early.
+- The Khmer puzzle module also supports picture matching and syllable ordering.
+- Puzzle loading, attempts, feedback, retry/close behavior, and completion
+  events are covered by automated tests.
+
+See [docs/week2-integration.md](docs/week2-integration.md) for the gameplay
+integration details and handoff notes.
 
 ## Known limitations
 
-- The Flame scene is intentionally empty; gameplay is not part of Week 1.
-- Player movement, tiger AI, and Khmer puzzles are not implemented yet.
+- The Level 1 scene is a movement preview, not the finished maze.
+- Tiger chase AI, elephant goal gameplay, maze configuration, and full gameplay
+  HUD are not integrated yet.
+- Levels 2–5 are locked until progress tracking is available.
 - No Firebase, backend, or online service is configured; the game targets
   offline use.
 - Android runtime verification requires a running emulator or connected device.
