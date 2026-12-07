@@ -45,6 +45,22 @@ class KidMovementDemoGame extends KidMovementGame {
         paint: Paint()..color = const Color(0xFF173A28),
       ),
     );
+    // Sample walls for trying collision by hand; real levels come from M1.
+    walls = WallMap([
+      WallRect(size.x * 0.22, size.y * 0.15, 32, size.y * 0.5),
+      WallRect(size.x * 0.40, size.y * 0.74, size.x * 0.35, 32),
+      WallRect(size.x * 0.68, size.y * 0.18, 120, 90),
+    ]);
+    for (final wall in walls.walls) {
+      add(
+        RectangleComponent(
+          position: Vector2(wall.left, wall.top),
+          size: Vector2(wall.width, wall.height),
+          priority: -1,
+          paint: Paint()..color = const Color(0xFF8D6E4A),
+        ),
+      );
+    }
     add(
       TextComponent(
         text: 'WASD / arrows to walk · hold Shift to sprint · drag on touch',

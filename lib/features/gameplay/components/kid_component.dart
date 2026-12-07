@@ -1,10 +1,19 @@
 import 'package:flame/components.dart';
 
+import '../collision/wall_map.dart';
 import '../movement/movement_state.dart';
 
 // Flame's Sprite.load resolves paths relative to `assets/images/`.
 const String _spriteDirectory = 'characters';
 const double _targetHeight = 100;
+
+/// Default wall-collision box, centred on the Kid.
+///
+/// It is fixed rather than taken from the sprite because the idle, walk and
+/// run artwork have different widths (about 59, 61 and 78 px at 100 px tall);
+/// a sprite-sized box would grow into a wall when the Kid starts running.
+const double defaultKidCollisionWidth = 48;
+const double defaultKidCollisionHeight = 84;
 
 /// The player character.
 ///
@@ -15,12 +24,24 @@ class Kid extends SpriteComponent {
   Kid({
     required this._movement,
     Vector2? initialPosition,
+    Vector2? collisionSize,
+    WallMap? walls,
     super.anchor = Anchor.center,
   }) : _initialPosition = initialPosition,
+       collisionSize =
+           collisionSize ??
+           Vector2(defaultKidCollisionWidth, defaultKidCollisionHeight),
+       walls = walls ?? WallMap.empty,
        super(position: initialPosition ?? Vector2.zero(), size: Vector2.zero());
 
   final MovementState _movement;
   final Vector2? _initialPosition;
+
+  /// Size of the box, centred on [position], that is kept out of [walls].
+  final Vector2 collisionSize;
+
+  /// Solid geometry the Kid cannot walk through. Usually set by the game.
+  WallMap walls;
 
   late final Map<KidMotionState, Sprite> _sprites;
   KidMotionState _motion = KidMotionState.idle;
@@ -76,6 +97,8 @@ class Kid extends SpriteComponent {
       dt: dt,
       bounds: (width: gameSize.x, height: gameSize.y),
       size: (width: size.x, height: size.y),
+      walls: walls,
+      collisionSize: (width: collisionSize.x, height: collisionSize.y),
     );
     position.x = next.x;
     position.y = next.y;
