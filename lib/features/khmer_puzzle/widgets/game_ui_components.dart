@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/vocabulary_item.dart';
 import '../utils/khmer_puzzle_assets.dart';
