@@ -1,14 +1,13 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter/services.dart';
 
 import '../khmer_puzzle/integration/puzzle_completion_event.dart';
 import '../khmer_puzzle/integration/puzzle_request.dart';
 import '../khmer_puzzle/models/puzzle_enums.dart';
+import 'components/kid_component.dart';
 import 'input/kid_input_game.dart';
 import 'level_outcome_events.dart';
 import 'collision/wall_map.dart';
@@ -62,7 +61,7 @@ class LevelPreviewGame extends KidMovementGame with LevelOutcomeEvents {
     
     // Create collision geometry and visual placeholders for walls based on level1VillageTrailConfig
     final wallRects = <WallRect>[];
-    const double gridSize = 64.0;
+    const double gridSize = 128.0;
     
     final typedGrid = level1VillageTrailConfig.buildTypedGrid();
     for(int r = 0; r < typedGrid.length; r++) {
@@ -85,10 +84,13 @@ class LevelPreviewGame extends KidMovementGame with LevelOutcomeEvents {
     walls = WallMap(wallRects);
     
     // Position player spawn
-    kid?.position.setValues(
-      level1VillageTrailConfig.kidSpawn.col * gridSize + gridSize / 2,
-      level1VillageTrailConfig.kidSpawn.row * gridSize + gridSize / 2,
-    );
+    attachKid(Kid(
+      movement: movement,
+      initialPosition: Vector2(
+        level1VillageTrailConfig.kidSpawn.col * gridSize + gridSize / 2,
+        level1VillageTrailConfig.kidSpawn.row * gridSize + gridSize / 2,
+      ),
+    ));
     
     // Load and position checkpoint marker
     _checkpoint.sprite = await Sprite.load('levels/level_stele_checkpoint.png');

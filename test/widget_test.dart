@@ -55,7 +55,7 @@ void main() {
             as LevelPreviewGame;
     expect(screen.levelId, 'level_01');
     expect(game.levelId, 'level_01');
-    expect(find.text('Movement preview · Maze layout pending'), findsOneWidget);
+    expect(find.text('Explore the Jungle Outskirts'), findsOneWidget);
     expect(find.text('Puzzle Demo (Dev)'), findsOneWidget);
 
     await tester.tap(
