@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Optional Angkor sandstone & palm-leaf parchment design tokens for M3.
 ///

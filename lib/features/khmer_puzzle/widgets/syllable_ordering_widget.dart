@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/puzzle.dart';
 import '../models/puzzle_result.dart';
@@ -23,6 +23,7 @@ class SyllableOrderingWidget extends StatefulWidget {
     this.onRetry,
     this.onClose,
     this.onCompleted,
+    this.onAnswerFeedback,
     this.onHintRequested,
     this.validator = const PuzzleValidationService(),
     this.hintService = const PuzzleHintService(),
@@ -34,6 +35,7 @@ class SyllableOrderingWidget extends StatefulWidget {
   final VoidCallback? onRetry;
   final VoidCallback? onClose;
   final ValueChanged<PuzzleResult>? onCompleted;
+  final ValueChanged<PuzzleResult>? onAnswerFeedback;
   final ValueChanged<HintResponse>? onHintRequested;
   final PuzzleValidationService validator;
   final PuzzleHintService hintService;
@@ -162,6 +164,7 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
       }
     });
 
+    widget.onAnswerFeedback?.call(result);
     if (result.isSolved || outOfAttempts) {
       widget.onCompleted?.call(result);
     }
@@ -176,6 +179,7 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
       return PuzzleErrorView(
         message: widget.errorMessage!,
         onRetry: widget.onRetry,
+        onClose: widget.onClose,
       );
     }
 
@@ -184,6 +188,7 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
       return PuzzleErrorView(
         message: 'No Syllable Ordering puzzle is available.',
         onRetry: widget.onRetry,
+        onClose: widget.onClose,
       );
     }
 

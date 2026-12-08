@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
+
 import '../models/puzzle.dart';
 import '../models/puzzle_enums.dart';
 import '../models/puzzle_result.dart';
 import '../repositories/khmer_puzzle_repository.dart';
+import '../services/puzzle_difficulty_service.dart';
 import '../services/puzzle_generator.dart';
 import '../services/puzzle_hint_service.dart';
 import '../services/puzzle_validation_service.dart';
@@ -63,33 +66,77 @@ class PuzzleSubmissionOutcome {
 
 /// Clean boundary adapter connecting M1 level requests, M4 UI, and M5 state.
 class PuzzleIntegrationAdapter {
-  PuzzleIntegrationAdapter({
+  factory PuzzleIntegrationAdapter({
     required KhmerPuzzleRepository repository,
+    PuzzleDifficultyService? difficultyService,
     PuzzleGenerator? generator,
     PuzzleValidationService? validator,
     PuzzleHintService? hintService,
-    this.scoreCalculator,
-  }) : _generator = generator ?? PuzzleGenerator(repository: repository),
-       _validator = validator ?? const PuzzleValidationService(),
-       _hintService = hintService ?? const PuzzleHintService();
+    PuzzleScoreCalculator? scoreCalculator,
+  }) {
+    final resolvedDifficultyService =
+        difficultyService ?? const PuzzleDifficultyService();
+    return PuzzleIntegrationAdapter._(
+      resolvedDifficultyService,
+      generator ??
+          PuzzleGenerator(
+            repository: repository,
+            difficultyService: resolvedDifficultyService,
+          ),
+      validator ?? const PuzzleValidationService(),
+      hintService ??
+          PuzzleHintService(difficultyService: resolvedDifficultyService),
+      scoreCalculator,
+    );
+  }
 
+  const PuzzleIntegrationAdapter._(
+    this.difficultyService,
+    this._generator,
+    this._validator,
+    this._hintService,
+    this.scoreCalculator,
+  );
+
+  final PuzzleDifficultyService difficultyService;
   final PuzzleGenerator _generator;
   final PuzzleValidationService _validator;
   final PuzzleHintService _hintService;
   final PuzzleScoreCalculator? scoreCalculator;
 
+  /// Generates a puzzle calibrated for [levelId] via [difficultyService].
+  Future<PuzzleLoadOutcome> loadPuzzleForLevel({
+    required String levelId,
+    PuzzleType? puzzleType,
+    PuzzleDifficulty? difficultyOverride,
+    String? categoryOverride,
+    bool includePreferredCategory = true,
+    PuzzleRequestConfig configuration = const PuzzleRequestConfig(),
+  }) {
+    final request = difficultyService.buildRequestForLevel(
+      levelId: levelId,
+      puzzleType: puzzleType,
+      difficultyOverride: difficultyOverride,
+      categoryOverride: categoryOverride,
+      includePreferredCategory: includePreferredCategory,
+      configuration: configuration,
+    );
+    return loadPuzzle(request);
+  }
+
   /// Parses an untyped M1/M5 JSON map and loads a puzzle safely.
   Future<PuzzleLoadOutcome> loadPuzzleFromJson(
     Map<String, dynamic> levelConfig,
   ) async {
+    final PuzzleRequest request;
     try {
-      final request = PuzzleRequest.fromJson(levelConfig);
-      return loadPuzzle(request);
+      request = PuzzleRequest.fromJson(levelConfig);
     } on PuzzleRequestException catch (e) {
       return PuzzleLoadOutcome.failure(
         PuzzleIntegrationError(code: e.code, message: e.message),
       );
     }
+    return loadPuzzle(request);
   }
 
   /// Validates [request] and generates a puzzle with structured error handling.
@@ -124,6 +171,13 @@ class PuzzleIntegrationAdapter {
         PuzzleIntegrationError(
           code: 'VOCABULARY_LOAD_ERROR',
           message: e.message,
+        ),
+      );
+    } on FlutterError {
+      return const PuzzleLoadOutcome.failure(
+        PuzzleIntegrationError(
+          code: 'VOCABULARY_LOAD_ERROR',
+          message: 'The bundled Khmer vocabulary could not be loaded.',
         ),
       );
     } on Exception catch (e) {

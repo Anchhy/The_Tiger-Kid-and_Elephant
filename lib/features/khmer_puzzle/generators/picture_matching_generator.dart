@@ -38,9 +38,9 @@ class PictureMatchingGenerator {
       );
     }
 
-    final candidates = sanitizeVocabularyPool(
-      vocabularyPool,
-    ).where((item) => !requireImage || item.hasImage).toList(growable: false);
+    final candidates = sanitizeVocabularyPool(vocabularyPool)
+        .where((item) => !requireImage || item.hasImage)
+        .toList(growable: false);
 
     final VocabularyItem target;
     if (targetVocabularyId != null) {
