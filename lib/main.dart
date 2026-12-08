@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/home_screen.dart';
+import 'ui/game_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,7 +23,7 @@ class TigerKidElephantApp extends StatelessWidget {
     return MaterialApp(
       title: 'The Tiger, Kid, and Elephant',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: Colors.green, useMaterial3: true),
+      theme: gameTheme(),
       home: const HomeScreen(),
     );
   }

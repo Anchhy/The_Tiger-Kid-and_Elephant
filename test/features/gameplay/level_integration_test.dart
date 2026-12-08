@@ -5,8 +5,10 @@ import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tiger_kid_elephant/features/gameplay/config/level_config.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_game_factory.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_outcome_events.dart';
+import 'package:tiger_kid_elephant/features/gameplay/movement/movement_state.dart';
 import 'package:tiger_kid_elephant/features/khmer_puzzle/khmer_puzzle.dart';
 import 'package:tiger_kid_elephant/screens/game_screen.dart';
 
@@ -111,20 +113,90 @@ Future<void> _finishRouteTransition(WidgetTester tester) async {
   await tester.pump();
 }
 
+Future<void> _loadVillageSprites(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    for (final image in [
+      'characters/kid_idle_map.png',
+      'characters/kid_walk_map.png',
+      'characters/kid_run.png',
+      'characters/elephant_hero.png',
+      for (var frame = 1; frame <= 4; frame++)
+        'characters/tiger_walk_$frame.png',
+      'levels/level_stele_checkpoint.png',
+    ]) {
+      await Sprite.load(image);
+    }
+  });
+}
+
+Future<void> _solveWordMatching(WidgetTester tester) async {
+  final puzzle = tester
+      .widget<WordMatchingWidget>(find.byType(WordMatchingWidget))
+      .puzzle!;
+  for (final entry in puzzle.answerKey.expectedPairs.entries) {
+    final khmerWord = puzzle.prompt.options
+        .singleWhere((option) => option.id == entry.key)
+        .label;
+    final englishMeaning = puzzle.prompt.rightOptions
+        .singleWhere((option) => option.id == entry.value)
+        .label;
+    await _matchWordPair(
+      tester,
+      khmerWord: khmerWord,
+      englishMeaning: englishMeaning,
+    );
+  }
+}
+
+VillageTrailGame _villageGame(WidgetTester tester) =>
+    tester
+            .widget<GameWidget<FlameGame>>(find.byType(GameWidget<FlameGame>))
+            .game!
+        as VillageTrailGame;
+
 void main() {
-  testWidgets('moving onto the preview checkpoint opens the Flutter puzzle', (
+  testWidgets('long Khmer labels fit at large text sizes and remain tappable', (
     tester,
   ) async {
-    await tester.runAsync(() async {
-      for (final image in [
-        'characters/kid_idle_map.png',
-        'characters/kid_walk_map.png',
-        'characters/kid_run.png',
-        'levels/level_stele_checkpoint.png',
-      ]) {
-        await Sprite.load(image);
-      }
-    });
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final vocabulary = await KhmerVocabularyLoader(
+      assetBundle: _VocabularyFixtureBundle(),
+    ).loadVocabulary();
+    final puzzle = WordMatchingGenerator().generate(
+      vocabularyPool: vocabulary
+          .where((item) => {'bus', 'lamp', 'lemon'}.contains(item.id))
+          .toList(),
+      difficulty: PuzzleDifficulty.easy,
+    );
+    for (final viewport in [const Size(320, 640), const Size(640, 320)]) {
+      await tester.binding.setSurfaceSize(viewport);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AngkorPuzzleTheme.storybookThemeData(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(1.6)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: WordMatchingWidget(key: ValueKey(viewport), puzzle: puzzle),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final word = find.text('រថយន្តក្រុង');
+      await tester.ensureVisible(word);
+      expect(word.hitTestable(), findsOneWidget);
+      expect(tester.widget<Text>(word).style?.height, 1.5);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('holding the touch controls opens, closes and retries a gate', (
+    tester,
+  ) async {
+    await _loadVillageSprites(tester);
     await tester.pumpWidget(
       MaterialApp(
         home: GameScreen(
@@ -134,18 +206,18 @@ void main() {
       ),
     );
     await _finishRouteTransition(tester);
-    final game = tester
-        .widget<GameWidget<FlameGame>>(find.byType(GameWidget<FlameGame>))
-        .game! as LevelPreviewGame;
+    final game = _villageGame(tester);
 
-    Future<void> walk(LogicalKeyboardKey key, Duration duration) async {
-      await tester.sendKeyDownEvent(key);
+    Future<void> walk(IconData arrow, Duration duration) async {
+      final control = find.byIcon(arrow);
+      final finger = await tester.startGesture(tester.getCenter(control));
       await tester.pump();
       await tester.pump(duration);
-      await tester.sendKeyUpEvent(key);
+      await finger.up();
     }
 
-    await walk(LogicalKeyboardKey.keyD, const Duration(milliseconds: 1600));
+    expect(find.text('0 / 3 gates'), findsOneWidget);
+    await walk(Icons.keyboard_arrow_right, const Duration(milliseconds: 1600));
     await _finishRouteTransition(tester);
     expect(find.byType(KhmerPuzzleScreen), findsOneWidget);
     expect(find.byType(WordMatchingWidget), findsOneWidget);
@@ -157,35 +229,185 @@ void main() {
     expect(find.byType(KhmerPuzzleScreen), findsNothing);
 
     const shortWalk = Duration(milliseconds: 350);
-    await walk(LogicalKeyboardKey.keyA, shortWalk);
-    await walk(LogicalKeyboardKey.keyD, shortWalk);
+    await walk(Icons.keyboard_arrow_left, shortWalk);
+    await walk(Icons.keyboard_arrow_right, shortWalk);
     await _finishRouteTransition(tester);
     expect(find.byType(KhmerPuzzleScreen), findsOneWidget);
-    final puzzle = tester
-        .widget<WordMatchingWidget>(find.byType(WordMatchingWidget))
-        .puzzle!;
-    for (final entry in puzzle.answerKey.expectedPairs.entries) {
-      final khmerWord = puzzle.prompt.options
-          .singleWhere((option) => option.id == entry.key)
-          .label;
-      final englishMeaning = puzzle.prompt.rightOptions
-          .singleWhere((option) => option.id == entry.value)
-          .label;
-      await _matchWordPair(
-        tester,
-        khmerWord: khmerWord,
-        englishMeaning: englishMeaning,
-      );
-    }
+    await _solveWordMatching(tester);
     await tester.binding.handlePopRoute();
     await _finishRouteTransition(tester);
     expect(game.paused, isFalse);
     expect(find.text('Puzzle solved'), findsOneWidget);
+    expect(find.text('1 / 3 gates'), findsOneWidget);
 
-    await walk(LogicalKeyboardKey.keyA, shortWalk);
-    await walk(LogicalKeyboardKey.keyD, shortWalk);
+    await walk(Icons.keyboard_arrow_left, shortWalk);
+    await walk(Icons.keyboard_arrow_right, shortWalk);
     await _finishRouteTransition(tester);
     expect(find.byType(KhmerPuzzleScreen), findsNothing);
+    final gateCount = game.clearedGates.value;
+    await tester.binding.setSurfaceSize(const Size(390, 650));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pump();
+    expect(game.isAttached, isTrue);
+    expect(game.clearedGates.value, gateCount);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('all gates unlock paths and the elephant triggers Victory', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(640, 320));
+    await _loadVillageSprites(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(
+          levelId: _levelId,
+          puzzleAdapter: _vocabularyAdapter(),
+        ),
+      ),
+    );
+    await _finishRouteTransition(tester);
+    final game = _villageGame(tester);
+
+    const config = level1VillageTrailConfig;
+    final tileSize = game.size.x / config.cols;
+    Vector2 center(GridCoord cell) =>
+        Vector2((cell.col + 0.5) * tileSize, (cell.row + 0.5) * tileSize);
+
+    // The separate loss test exercises the moving tiger. Hold its patrol here
+    // so this test can verify the complete route through the walls and gates.
+    game.tigers.single.enabled = false;
+    Future<void> walkTo(GridCoord cell) async {
+      final delta = center(cell) - game.kid!.position;
+      final horizontal = delta.x.abs() >= delta.y.abs();
+      final distance = horizontal ? delta.x : delta.y;
+      final direction = switch ((horizontal, distance > 0)) {
+        (true, true) => MovementDirection.right,
+        (true, false) => MovementDirection.left,
+        (false, true) => MovementDirection.down,
+        (false, false) => MovementDirection.up,
+      };
+      game.movement.setTouchDirections([direction]);
+      await tester.pump();
+      await tester.pump(
+        Duration(
+          milliseconds: (distance.abs() * 1000 / game.movement.walkSpeed)
+              .round(),
+        ),
+      );
+      game.movement.setTouchDirections(const []);
+      await _finishRouteTransition(tester);
+      expect((game.kid!.position - center(cell)).length, lessThan(2));
+    }
+
+    const approaches = [
+      <GridCoord>[],
+      [GridCoord(1, 5), GridCoord(3, 5), GridCoord(3, 4), GridCoord(5, 4)],
+      [GridCoord(5, 7), GridCoord(7, 7)],
+    ];
+    for (var i = 0; i < config.puzzleGates.length; i++) {
+      final gate = config.puzzleGates[i];
+      final path = center(gate.tilesToReveal.first);
+      expect(game.walls.overlaps(path.x, path.y, 1, 1), isTrue);
+      for (final cell in approaches[i]) {
+        await walkTo(cell);
+      }
+      await walkTo(gate.location);
+      expect(game.paused, isTrue);
+      expect(find.byType(WordMatchingWidget), findsOneWidget);
+      await _solveWordMatching(tester);
+      await tester.binding.handlePopRoute();
+      await _finishRouteTransition(tester);
+      expect(game.paused, isFalse);
+      expect(game.walls.overlaps(path.x, path.y, 1, 1), isFalse);
+      expect(find.text('${i + 1} / 3 gates'), findsOneWidget);
+    }
+
+    await walkTo(config.elephantGoal);
+    expect(game.outcome, LevelOutcome.elephantReached);
+    expect(game.paused, isTrue);
+    expect(find.text('Victory'), findsOneWidget);
+    expect(find.text('Level 1 completed'), findsOneWidget);
+    expect(find.text('Next Level'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    var oldOutcomeStreamClosed = false;
+    game.outcomes.listen((_) {}, onDone: () => oldOutcomeStreamClosed = true);
+    await tester.tap(find.text('Replay'));
+    await _finishRouteTransition(tester);
+    final replay = _villageGame(tester);
+    expect(replay, isNot(same(game)));
+    expect(oldOutcomeStreamClosed, isTrue);
+    expect(replay.kid!.position, center(config.kidSpawn));
+    expect(replay.outcome, isNull);
+    expect(find.text('0 / 3 gates'), findsOneWidget);
+    final locked = center(config.puzzleGates.first.tilesToReveal.first);
+    expect(replay.walls.overlaps(locked.x, locked.y, 1, 1), isTrue);
+    expect(find.text('Victory'), findsNothing);
+  });
+
+  testWidgets('real tiger catch supports fresh retry and a single route home', (
+    tester,
+  ) async {
+    await _loadVillageSprites(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => FilledButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (context) => Scaffold(
+                    body: FilledButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const GameScreen(levelId: _levelId),
+                        ),
+                      ),
+                      child: const Text('Open Level 1'),
+                    ),
+                  ),
+                ),
+              ),
+              child: const Text('Test Home'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Test Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open Level 1'));
+    await _finishRouteTransition(tester);
+
+    Future<VillageTrailGame> catchKid() async {
+      final game = _villageGame(tester);
+      final arrow = find.byIcon(Icons.keyboard_arrow_right);
+      final finger = await tester.startGesture(tester.getCenter(arrow));
+      expect(game.movement.direction.x, 1);
+      game.kid!.position.setFrom(game.tigers.single.position);
+      await _finishRouteTransition(tester);
+      expect(game.outcome, LevelOutcome.tigerCaughtKid);
+      expect(game.paused, isTrue);
+      expect(game.movement.direction.x, 0);
+      expect(find.text('Game Over'), findsOneWidget);
+      await finger.cancel();
+      return game;
+    }
+
+    final firstGame = await catchKid();
+    await tester.tap(find.text('Retry'));
+    await _finishRouteTransition(tester);
+    expect(find.text('Game Over'), findsNothing);
+    expect(_villageGame(tester), isNot(same(firstGame)));
+    await catchKid();
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('Test Home'), findsOneWidget);
+    expect(find.byType(GameScreen, skipOffstage: false), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   for (final outcome in LevelOutcome.values) {

@@ -52,11 +52,11 @@ void main() {
                   find.byType(GameWidget<FlameGame>),
                 )
                 .game
-            as LevelPreviewGame;
+            as VillageTrailGame;
     expect(screen.levelId, 'level_01');
     expect(game.levelId, 'level_01');
-    expect(find.text('Explore the Jungle Outskirts'), findsOneWidget);
-    expect(find.text('Puzzle Demo (Dev)'), findsOneWidget);
+    expect(find.text('0 / 3 gates'), findsOneWidget);
+    expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
 
     await tester.tap(
       find.descendant(

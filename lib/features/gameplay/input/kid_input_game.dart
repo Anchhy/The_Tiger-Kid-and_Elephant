@@ -1,4 +1,5 @@
 import 'package:flame/events.dart';
+import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -13,7 +14,7 @@ import '../movement/movement_state.dart';
 /// M5 can extend this class (or copy the two input overrides) when the maze
 /// scene is ready; no movement logic needs to be duplicated.
 class KidMovementGame extends FlameGame with KeyboardEvents, DragCallbacks {
-  KidMovementGame({MovementState? movement})
+  KidMovementGame({MovementState? movement, super.camera})
     : movement = movement ?? MovementState() {
     // Added in the constructor, like FlameGame's own camera and world, so the
     // player is present before any host-specific onLoad runs.
@@ -22,6 +23,8 @@ class KidMovementGame extends FlameGame with KeyboardEvents, DragCallbacks {
 
   final MovementState movement;
   Kid? kid;
+
+  Component get gameplayScene => this;
 
   WallMap _walls = WallMap.empty;
 
@@ -39,7 +42,7 @@ class KidMovementGame extends FlameGame with KeyboardEvents, DragCallbacks {
     kid?.removeFromParent();
     kid = player;
     player.walls = _walls;
-    add(player);
+    gameplayScene.add(player);
   }
 
   static MovementDirection? _directionFor(LogicalKeyboardKey key) {
@@ -77,6 +80,7 @@ class KidMovementGame extends FlameGame with KeyboardEvents, DragCallbacks {
     KeyEvent event,
     Set<LogicalKeyboardKey> keysPressed,
   ) {
+    if (paused) return KeyEventResult.ignored;
     // Syncing from the full pressed-key set also handles key releases that
     // happen while the game widget does not have focus.
     _syncKeyboard(keysPressed);
@@ -94,12 +98,32 @@ class KidMovementGame extends FlameGame with KeyboardEvents, DragCallbacks {
 
   @override
   void onDragUpdate(DragUpdateEvent event) {
-    movement.setDragDelta(event.localDelta.x, event.localDelta.y);
+    if (!paused) {
+      movement.setDragDelta(event.canvasDelta.x, event.canvasDelta.y);
+    }
   }
 
   @override
   void onDragEnd(DragEndEvent event) {
     super.onDragEnd(event);
     movement.clearDrag();
+  }
+
+  @override
+  void onDragCancel(DragCancelEvent event) {
+    super.onDragCancel(event);
+    movement.clearDrag();
+  }
+
+  @override
+  void pauseEngine() {
+    movement.clear();
+    super.pauseEngine();
+  }
+
+  @override
+  void lifecycleStateChange(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) movement.clear();
+    super.lifecycleStateChange(state);
   }
 }

@@ -82,7 +82,7 @@ mixin GameplaySession on KidMovementGame, LevelOutcomeEvents {
       ..walls = walls
       ..enabled = isPlaying;
     _tigers.add(tiger);
-    add(tiger);
+    gameplayScene.add(tiger);
   }
 
   /// Adds [goal] to the game as this level's win condition. Its `onReached`
@@ -93,7 +93,7 @@ mixin GameplaySession on KidMovementGame, LevelOutcomeEvents {
       ..visitor = kid
       ..onReached = () => reportOutcome(LevelOutcome.elephantReached);
     _elephantGoal = goal;
-    add(goal);
+    gameplayScene.add(goal);
   }
 
   @override

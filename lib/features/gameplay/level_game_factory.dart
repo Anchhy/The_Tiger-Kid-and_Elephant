@@ -2,151 +2,223 @@ import 'dart:async';
 
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../khmer_puzzle/integration/puzzle_completion_event.dart';
 import '../khmer_puzzle/integration/puzzle_request.dart';
 import '../khmer_puzzle/models/puzzle_enums.dart';
+import 'ai/tiger_brain.dart';
+import 'collision/wall_map.dart';
+import 'components/elephant_goal_component.dart';
 import 'components/kid_component.dart';
+import 'components/tiger_component.dart';
+import 'config/level_config.dart';
 import 'input/kid_input_game.dart';
 import 'level_outcome_events.dart';
-import 'collision/wall_map.dart';
-import 'config/level_config.dart';
+import 'session/gameplay_session.dart';
 
-/// Returns the terminal result once the puzzle closes, or null if abandoned.
-typedef PuzzleLauncher = Future<PuzzleCompletionEvent?> Function(
-  PuzzleRequest request,
-);
+typedef PuzzleLauncher =
+    Future<PuzzleCompletionEvent?> Function(PuzzleRequest request);
+typedef LevelGameFactory =
+    FlameGame Function(String levelId, PuzzleLauncher requestPuzzle);
 
-typedef LevelGameFactory = FlameGame Function(
-  String levelId,
-  PuzzleLauncher requestPuzzle,
-);
+const firstLevelId = 'level_01';
 
 FlameGame createLevelGame(String levelId, PuzzleLauncher requestPuzzle) {
-  return LevelPreviewGame(levelId: levelId, requestPuzzle: requestPuzzle);
+  if (levelId != firstLevelId) {
+    throw ArgumentError.value(levelId, 'levelId', 'Level is unavailable');
+  }
+  return VillageTrailGame(levelId: levelId, requestPuzzle: requestPuzzle);
 }
 
-/// Uses the existing movement prototype while the maze layout is pending.
-class LevelPreviewGame extends KidMovementGame with LevelOutcomeEvents {
-  LevelPreviewGame({required this.levelId, required PuzzleLauncher requestPuzzle})
-      : _requestPuzzle = requestPuzzle;
+/// Connects the configured maze and Khmer gates to the existing gameplay session.
+class VillageTrailGame extends KidMovementGame
+    with LevelOutcomeEvents, GameplaySession {
+  VillageTrailGame({
+    required this.levelId,
+    required PuzzleLauncher requestPuzzle,
+  }) : _requestPuzzle = requestPuzzle,
+       super(
+         camera: CameraComponent.withFixedResolution(
+           width: _level.cols * _tileSize,
+           height: _level.rows * _tileSize,
+         ),
+       ) {
+    camera.viewfinder.anchor = Anchor.topLeft;
+  }
+
+  static const _level = level1VillageTrailConfig;
+  static const _tileSize = 128.0;
+  static const _lessons = {'G1': 'family', 'G2': 'food', 'G3': 'animals'};
 
   final String levelId;
   final PuzzleLauncher _requestPuzzle;
-  final _checkpoint = SpriteComponent(
-    anchor: Anchor.center,
-    size: Vector2(48, 62),
-    priority: -1,
-  );
-  bool _wasInsideCheckpoint = false;
-  bool _checkpointOpening = false;
-  bool _checkpointSolved = false;
+  final _clearedGates = ValueNotifier<int>(0);
+  final _solidWalls = <WallRect>[];
+  final _lockedPaths = <GridCoord, RectangleComponent>{};
+  final _markers = <KhmerPuzzleGateConfig, SpriteComponent>{};
+  final _solved = <KhmerPuzzleGateConfig>{};
+  KhmerPuzzleGateConfig? _occupiedGate;
+  bool _openingPuzzle = false;
 
-  PuzzleRequest get _previewPuzzle => PuzzleRequest(
-    levelId: levelId,
-    puzzleType: PuzzleType.wordMatching,
-    difficulty: PuzzleDifficulty.easy,
-    category: 'animals',
-  );
+  ValueListenable<int> get clearedGates => _clearedGates;
+  int get gateCount => _level.puzzleGates.length;
 
   @override
-  Color backgroundColor() => const Color(0xFF173A28);
+  World get gameplayScene => world;
+
+  @override
+  Color backgroundColor() => const Color(0xFF14271F);
+
+  static Vector2 _center(GridCoord cell) =>
+      Vector2((cell.col + 0.5) * _tileSize, (cell.row + 0.5) * _tileSize);
+
+  static WallRect _bounds(GridCoord cell) => WallRect(
+    cell.col * _tileSize,
+    cell.row * _tileSize,
+    _tileSize,
+    _tileSize,
+  );
 
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    
-    // Level config map logic removed as we transition to Dart class based config
-    
-    // Create collision geometry and visual placeholders for walls based on level1VillageTrailConfig
-    final wallRects = <WallRect>[];
-    const double gridSize = 128.0;
-    
-    final typedGrid = level1VillageTrailConfig.buildTypedGrid();
-    for(int r = 0; r < typedGrid.length; r++) {
-       for(int c = 0; c < typedGrid[r].length; c++) {
-           if (typedGrid[r][c] == MazeTileType.wall) {
-               final left = c * gridSize;
-               final top = r * gridSize;
-               wallRects.add(WallRect(left, top, gridSize, gridSize));
-               
-               await add(
-                  RectangleComponent(
-                    position: Vector2(left, top),
-                    size: Vector2(gridSize, gridSize),
-                    paint: Paint()..color = const Color(0xFF0F2B1D),
-                  ),
-                );
-           }
-       }
+
+    final grid = _level.buildTypedGrid();
+    for (var row = 0; row < _level.rows; row++) {
+      for (var col = 0; col < _level.cols; col++) {
+        final cell = GridCoord(row, col);
+        final isWall = grid[row][col] == MazeTileType.wall;
+        if (isWall) _solidWalls.add(_bounds(cell));
+        world.add(
+          RectangleComponent(
+            position: _center(cell),
+            anchor: Anchor.center,
+            size: Vector2.all(_tileSize - 2),
+            priority: -3,
+            paint: Paint()
+              ..color = isWall
+                  ? const Color(0xFF34493A)
+                  : const Color(0xFFDBBC78),
+          ),
+        );
+      }
     }
-    walls = WallMap(wallRects);
-    
-    // Position player spawn
-    attachKid(Kid(
-      movement: movement,
-      initialPosition: Vector2(
-        level1VillageTrailConfig.kidSpawn.col * gridSize + gridSize / 2,
-        level1VillageTrailConfig.kidSpawn.row * gridSize + gridSize / 2,
-      ),
-    ));
-    
-    // Load and position checkpoint marker
-    _checkpoint.sprite = await Sprite.load('levels/level_stele_checkpoint.png');
-    if (level1VillageTrailConfig.puzzleGates.isNotEmpty) {
-      final cp = level1VillageTrailConfig.puzzleGates[0].location;
-      _checkpoint.position.setValues(
-        cp.col * gridSize + gridSize / 2,
-        cp.row * gridSize + gridSize / 2,
+
+    final checkpointArt = await Sprite.load(
+      'levels/level_stele_checkpoint.png',
+    );
+    for (final gate in _level.puzzleGates) {
+      final marker = SpriteComponent(
+        sprite: checkpointArt,
+        position: _center(gate.location),
+        anchor: Anchor.center,
+        size: Vector2(72, 93),
+        priority: -1,
+      );
+      _markers[gate] = marker;
+      world.add(marker);
+      for (final path in gate.tilesToReveal) {
+        _lockedPaths.putIfAbsent(path, () {
+          final cover = RectangleComponent(
+            position: _center(path),
+            anchor: Anchor.center,
+            size: Vector2.all(_tileSize - 2),
+            priority: 1,
+            paint: Paint()..color = const Color(0xFF5D6F4F),
+          );
+          world.add(cover);
+          return cover;
+        });
+      }
+    }
+    _updateWalls();
+
+    attachKid(
+      Kid(movement: movement, initialPosition: _center(_level.kidSpawn)),
+    );
+    setElephantGoal(ElephantGoal(position: _center(_level.elephantGoal)));
+    for (final tiger in _level.tigers) {
+      addTiger(
+        Tiger(
+          position: _center(tiger.spawnLocation),
+          brain: TigerBrain(
+            config: TigerConfig(
+              prowlSpeed: _tileSize / tiger.secondsPerTile,
+              detectionRange: _tileSize * tiger.proximityAlertRadius,
+              loseRange: _tileSize * (tiger.proximityAlertRadius + 1),
+            ),
+            patrolRoute: [
+              for (final cell in tiger.patrolWaypoints)
+                (
+                  x: (cell.col + 0.5) * _tileSize,
+                  y: (cell.row + 0.5) * _tileSize,
+                ),
+            ],
+          ),
+        ),
       );
     }
-    await add(_checkpoint);
+  }
+
+  void _updateWalls() {
+    walls = WallMap([..._solidWalls, ..._lockedPaths.keys.map(_bounds)]);
   }
 
   @override
   void update(double dt) {
     super.update(dt);
     final player = kid;
-    if (_checkpointSolved ||
-        !_checkpoint.isMounted ||
-        player == null ||
-        !player.isMounted) {
+    if (!isPlaying || _openingPuzzle || player == null || !player.isMounted) {
       return;
     }
-
-    final inside = _checkpoint.containsPoint(player.position);
-    final entered = inside && !_wasInsideCheckpoint;
-    _wasInsideCheckpoint = inside;
-    if (entered) unawaited(openCheckpoint());
+    for (final MapEntry(key: gate, value: marker) in _markers.entries) {
+      if (_solved.contains(gate) || !marker.containsPoint(player.position)) {
+        continue;
+      }
+      if (_occupiedGate != gate) {
+        _occupiedGate = gate;
+        unawaited(_openGate(gate));
+      }
+      return;
+    }
+    _occupiedGate = null;
   }
 
-  /// Also used by the debug shortcut for reaching the preview checkpoint.
-  Future<void> openCheckpoint() async {
-    if (!isAttached ||
-        _checkpointOpening ||
-        _checkpointSolved ||
-        outcome != null) {
-      return;
-    }
-    _checkpointOpening = true;
+  Future<void> _openGate(KhmerPuzzleGateConfig gate) async {
+    _openingPuzzle = true;
     try {
-      final result = await _requestPuzzle(_previewPuzzle);
-      if (isAttached &&
-          result != null &&
-          result.isCompleted &&
-          result.isCorrect) {
-        _checkpointSolved = true;
-        _checkpoint.removeFromParent();
+      final result = await _requestPuzzle(
+        PuzzleRequest(
+          levelId: levelId,
+          puzzleType: PuzzleType.wordMatching,
+          difficulty: PuzzleDifficulty.easy,
+          category: _lessons[gate.gateId],
+        ),
+      );
+      if (!isAttached ||
+          !isPlaying ||
+          result == null ||
+          !result.isCompleted ||
+          !result.isCorrect) {
+        return;
       }
+      _solved.add(gate);
+      _markers[gate]?.removeFromParent();
+      for (final cell in gate.tilesToReveal) {
+        _lockedPaths.remove(cell)?.removeFromParent();
+      }
+      _updateWalls();
+      _clearedGates.value = _solved.length;
     } finally {
-      _checkpointOpening = false;
+      _openingPuzzle = false;
     }
   }
 
   @override
-  void pauseEngine() {
-    movement.clear();
-    super.pauseEngine();
+  void onDispose() {
+    _clearedGates.dispose();
+    super.onDispose();
   }
 }

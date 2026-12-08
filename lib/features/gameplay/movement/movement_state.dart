@@ -28,6 +28,7 @@ class MovementState {
   final double dragDeadZone;
 
   final Set<MovementDirection> _pressed = <MovementDirection>{};
+  final Set<MovementDirection> _touch = <MovementDirection>{};
   bool _sprinting = false;
   double _dragX = 0;
   double _dragY = 0;
@@ -45,6 +46,12 @@ class MovementState {
 
   void clearKeyboard() => _pressed.clear();
 
+  void setTouchDirections(Iterable<MovementDirection> directions) {
+    _touch
+      ..clear()
+      ..addAll(directions);
+  }
+
   void setSprinting(bool value) => _sprinting = value;
 
   void clearDrag() {
@@ -54,6 +61,7 @@ class MovementState {
 
   void clear() {
     clearKeyboard();
+    _touch.clear();
     clearDrag();
     _sprinting = false;
   }
@@ -81,10 +89,10 @@ class MovementState {
   /// Keyboard input takes priority over drag input so the two sources never
   /// fight over the player.
   ({double x, double y}) get direction {
-    if (_pressed.isNotEmpty) {
+    if (_pressed.isNotEmpty || _touch.isNotEmpty) {
       var x = 0.0;
       var y = 0.0;
-      for (final direction in _pressed) {
+      for (final direction in _pressed.union(_touch)) {
         switch (direction) {
           case MovementDirection.up:
             y -= 1;
