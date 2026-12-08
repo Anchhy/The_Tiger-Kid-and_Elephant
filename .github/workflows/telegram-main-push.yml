@@ -1,0 +1,125 @@
+name: Telegram notification on main push
+
+# Runs only for pushes to main in this repository. Pull requests (including
+# ones from forks) never trigger it, so repository secrets are not exposed
+# to code from outside the repository.
+on:
+  push:
+    branches: [main]
+
+# The job only reads the push event payload and calls the Telegram API; it
+# needs no access to the repository contents or the GitHub API.
+permissions: {}
+
+jobs:
+  notify:
+    name: Send Telegram message
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send Telegram message
+        env:
+          # Secrets and event data are passed as environment variables and
+          # never interpolated into the script, so commit messages cannot
+          # inject code. GitHub masks the secret values in the logs.
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          REPOSITORY: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.request
+
+
+          def fail(title, message):
+              # Strip characters that could start a new workflow command.
+              safe = " ".join(str(message).replace("%", "%25").split())
+              print(f"::error title={title}::{safe}")
+              sys.exit(1)
+
+
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+          chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+          missing = [
+              name
+              for name, value in (
+                  ("TELEGRAM_BOT_TOKEN", token),
+                  ("TELEGRAM_CHAT_ID", chat_id),
+              )
+              if not value
+          ]
+          if missing:
+              fail(
+                  "Missing secrets",
+                  "Add " + " and ".join(missing) + " in Settings > Secrets "
+                  "and variables > Actions.",
+              )
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
+              event = json.load(f)
+
+          server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
+          repository = os.environ["REPOSITORY"]
+          sha = os.environ.get("GITHUB_SHA", "")
+          head = event.get("head_commit") or {}
+          commits = event.get("commits") or []
+
+          commit_message = (head.get("message") or "(no commit message)").strip()
+          if len(commit_message) > 1500:
+              commit_message = commit_message[:1500].rstrip() + "…"
+          commit_url = head.get("url") or f"{server}/{repository}/commit/{sha}"
+
+          lines = [
+              "🚀 New push to main",
+              "",
+              f"Repository: {repository}",
+              f"Branch: {os.environ['BRANCH']}",
+              f"Pushed by: {os.environ['ACTOR']}",
+          ]
+          if len(commits) > 1:
+              lines.append(f"Commits: {len(commits)}")
+          lines += ["", "Message:", commit_message, "", f"Commit: {commit_url}"]
+          if len(commits) > 1 and event.get("compare"):
+              lines.append(f"All changes: {event['compare']}")
+
+          # Plain text (no parse_mode): commit messages need no escaping.
+          payload = json.dumps(
+              {
+                  "chat_id": chat_id,
+                  "text": "\n".join(lines),
+                  "disable_web_page_preview": True,
+              }
+          ).encode("utf-8")
+          request = urllib.request.Request(
+              f"https://api.telegram.org/bot{token}/sendMessage",
+              data=payload,
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+
+          try:
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  status = response.status
+                  body = response.read().decode("utf-8", "replace")
+          except urllib.error.HTTPError as error:
+              status = error.code
+              body = error.read().decode("utf-8", "replace")
+          except (urllib.error.URLError, TimeoutError) as error:
+              # Report only the reason: the request URL contains the token.
+              fail("Telegram unreachable", getattr(error, "reason", error))
+
+          try:
+              result = json.loads(body)
+          except ValueError:
+              result = {}
+          if status != 200 or result.get("ok") is not True:
+              description = result.get("description", "unexpected response")
+              fail("Telegram API error", f"HTTP {status}: {description}")
+
+          print("Telegram notification sent.")
+          PY
