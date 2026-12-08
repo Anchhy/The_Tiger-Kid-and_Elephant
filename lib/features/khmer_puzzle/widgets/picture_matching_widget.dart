@@ -278,10 +278,12 @@ class _PictureMatchingWidgetState extends State<PictureMatchingWidget> {
                               onPressed: canSubmit ? _submitAnswer : null,
                               style: FilledButton.styleFrom(
                                 minimumSize: const Size(140, 48),
-                                backgroundColor: AngkorPuzzleTheme.of(context)
-                                    .inkText,
-                                foregroundColor: AngkorPuzzleTheme.of(context)
-                                    .parchmentSurface,
+                                backgroundColor: AngkorPuzzleTheme.of(
+                                  context,
+                                ).inkText,
+                                foregroundColor: AngkorPuzzleTheme.of(
+                                  context,
+                                ).parchmentSurface,
                               ),
                               child: const Text('Submit Answer'),
                             ),

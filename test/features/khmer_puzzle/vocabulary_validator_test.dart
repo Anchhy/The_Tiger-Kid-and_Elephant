@@ -240,8 +240,9 @@ void main() {
     test(
       'validates knowledge/khmer/examples/initial_vocabulary.json cleanly',
       () {
-        final rawJson = File('knowledge/khmer/examples/initial_vocabulary.json')
-            .readAsStringSync();
+        final rawJson = File(
+          'knowledge/khmer/examples/initial_vocabulary.json',
+        ).readAsStringSync();
         final report = validator.validateJsonString(rawJson);
 
         expect(report.totalEntries, 50);

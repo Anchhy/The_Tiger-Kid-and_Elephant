@@ -17,7 +17,9 @@ void main() {
 
       // 1. Create a 2D grid initialized to false (walkable)
       List<List<bool>> grid = List.generate(
-          cols, (_) => List.generate(rows, (_) => false));
+        cols,
+        (_) => List.generate(rows, (_) => false),
+      );
 
       // 2. Populate the walls in the grid (true = blocked)
       for (var w in walls) {
@@ -41,14 +43,33 @@ void main() {
       int goalX = goal['x'];
       int goalY = goal['y'];
 
-      expect(grid[startX][startY], isFalse, reason: 'Spawn point is inside a wall');
-      expect(grid[goalX][goalY], isFalse, reason: 'Goal point is inside a wall');
+      expect(
+        grid[startX][startY],
+        isFalse,
+        reason: 'Spawn point is inside a wall',
+      );
+      expect(
+        grid[goalX][goalY],
+        isFalse,
+        reason: 'Goal point is inside a wall',
+      );
 
       // 4. BFS to find a valid path
-      bool pathFound = _findPathBFS(grid, cols, rows, startX, startY, goalX, goalY);
+      bool pathFound = _findPathBFS(
+        grid,
+        cols,
+        rows,
+        startX,
+        startY,
+        goalX,
+        goalY,
+      );
 
-      expect(pathFound, isTrue,
-          reason: 'No valid path exists from spawn point to goal point!');
+      expect(
+        pathFound,
+        isTrue,
+        reason: 'No valid path exists from spawn point to goal point!',
+      );
     });
   });
 }
@@ -62,12 +83,17 @@ bool _findPathBFS(
   int goalX,
   int goalY,
 ) {
-  final queue = <List<int>>[[startX, startY]];
+  final queue = <List<int>>[
+    [startX, startY],
+  ];
   final visited = <String>{'$startX,$startY'};
 
   // Directions: Up, Down, Left, Right
   final directions = [
-    [0, -1], [0, 1], [-1, 0], [1, 0]
+    [0, -1],
+    [0, 1],
+    [-1, 0],
+    [1, 0],
   ];
 
   while (queue.isNotEmpty) {
