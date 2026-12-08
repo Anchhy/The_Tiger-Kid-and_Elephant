@@ -99,6 +99,7 @@ class AngkorPuzzleTheme extends ThemeExtension<AngkorPuzzleTheme> {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamilyFallback: const ['Noto Sans Khmer'],
       colorScheme: colorScheme,
       scaffoldBackgroundColor: tokens.parchmentSurface,
       cardTheme: CardThemeData(

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/game_theme.dart';
 import 'level_selection_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -7,41 +8,124 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF173A28),
-      body: SafeArea(
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24),
-                child: Text(
-                  'The Tiger, Kid, and Elephant',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 28,
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: () {
-                  if (ModalRoute.of(context)?.isCurrent != true) return;
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const LevelSelectionScreen(),
-                    ),
-                  );
-                },
-                child: const Text('Play Game'),
-              ),
-            ],
+      backgroundColor: darkJungle,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const Image(
+            image: AssetImage(templeBackground),
+            fit: BoxFit.cover,
+            excludeFromSemantics: true,
           ),
-        ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  Color(0xFA10281D),
+                  Color(0xC410281D),
+                  Color(0x6510281D),
+                ],
+              ),
+            ),
+          ),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 600;
+                final title = Text(
+                  'The Tiger, Kid, and Elephant',
+                  textAlign: wide ? TextAlign.start : TextAlign.center,
+                  style: theme.textTheme.headlineLarge?.copyWith(
+                    fontSize: wide ? 46 : 36,
+                    fontWeight: FontWeight.w800,
+                    color: parchment,
+                    height: 1.12,
+                  ),
+                );
+                final play = FilledButton.icon(
+                  onPressed: () {
+                    if (ModalRoute.of(context)?.isCurrent != true) return;
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LevelSelectionScreen(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('Play Game'),
+                );
+                final content = Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: wide
+                      ? CrossAxisAlignment.start
+                      : CrossAxisAlignment.center,
+                  children: [title, const SizedBox(height: 24), play],
+                );
+                final characters = SizedBox(
+                  height: wide ? 176 : 152,
+                  child: const Row(
+                    textDirection: TextDirection.ltr,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(child: _HomeCharacter('kid_hero.png')),
+                      Expanded(
+                        flex: 2,
+                        child: _HomeCharacter('elephant_hero.png'),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: _HomeCharacter('tiger_hero.png'),
+                      ),
+                    ],
+                  ),
+                );
+                return Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1000),
+                      child: wide
+                          ? Row(
+                              children: [
+                                Expanded(child: content),
+                                const SizedBox(width: 20),
+                                Expanded(child: characters),
+                              ],
+                            )
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                characters,
+                                const SizedBox(height: 20),
+                                content,
+                              ],
+                            ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+class _HomeCharacter extends StatelessWidget {
+  const _HomeCharacter(this.asset);
+
+  final String asset;
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      'assets/images/characters/$asset',
+      alignment: Alignment.bottomCenter,
+      fit: BoxFit.contain,
+      excludeFromSemantics: true,
     );
   }
 }

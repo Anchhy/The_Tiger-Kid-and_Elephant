@@ -112,106 +112,112 @@ void main() {
   }
 
   group('M3 Mock Integration Tests (M1/M4/M5 boundary simulation)', () {
-    test('handles valid requests across all three puzzle types and emits completion events', () async {
-      final adapter = createAdapter();
+    test(
+      'handles valid requests across all three puzzle types and emits completion events',
+      () async {
+        final adapter = createAdapter();
 
-      // 1. Picture Matching from M1-style JSON config.
-      final picLoad = await adapter.loadPuzzleFromJson({
-        'levelId': 'level_1_checkpoint_a',
-        'puzzleType': 'picture_matching',
-        'difficulty': 'easy',
-        'configuration': {
-          'targetVocabularyId': 'animals_elephant_002',
-          'requireImage': true,
-        },
-      });
-      expect(picLoad.isSuccess, isTrue);
-      final picPuzzle = picLoad.puzzle!;
-      expect(picLoad.presentation?.puzzleId, picPuzzle.id);
-
-      final picOutcome = adapter.submitAnswer(
-        request: PuzzleRequest.fromJson({
+        // 1. Picture Matching from M1-style JSON config.
+        final picLoad = await adapter.loadPuzzleFromJson({
           'levelId': 'level_1_checkpoint_a',
           'puzzleType': 'picture_matching',
           'difficulty': 'easy',
-        }),
-        puzzle: picPuzzle,
-        selectedOptionId: picPuzzle.answerKey.correctOptionId,
-        attempts: 1,
-        hintsUsed: 0,
-      );
-      expect(picOutcome.isSuccess, isTrue);
-      expect(picOutcome.completionEvent?.isCompleted, isTrue);
-      expect(picOutcome.completionEvent?.isCorrect, isTrue);
-      expect(picOutcome.completionEvent?.score, 100);
-      expect(
-        picOutcome.completionEvent?.toJson()['levelId'],
-        'level_1_checkpoint_a',
-      );
+          'configuration': {
+            'targetVocabularyId': 'animals_elephant_002',
+            'requireImage': true,
+          },
+        });
+        expect(picLoad.isSuccess, isTrue);
+        final picPuzzle = picLoad.puzzle!;
+        expect(picLoad.presentation?.puzzleId, picPuzzle.id);
 
-      // 2. Word Matching (multi-pair completion only emits event on final pair).
-      const wordRequest = PuzzleRequest(
-        levelId: 'level_2_checkpoint_b',
-        puzzleType: PuzzleType.wordMatching,
-        difficulty: PuzzleDifficulty.easy,
-      );
-      final wordLoad = await adapter.loadPuzzle(wordRequest);
-      expect(wordLoad.isSuccess, isTrue);
-      final wordPuzzle = wordLoad.puzzle!;
-
-      final matchedIds = <String>{};
-      PuzzleCompletionEvent? finalWordEvent;
-      for (var i = 0; i < wordPuzzle.prompt.options.length; i++) {
-        final left = wordPuzzle.prompt.options[i];
-        final rightId = wordPuzzle.answerKey.expectedPairs[left.id]!;
-        final outcome = adapter.submitAnswer(
-          request: wordRequest,
-          puzzle: wordPuzzle,
-          leftOptionId: left.id,
-          rightOptionId: rightId,
-          completedPairIds: Set<String>.from(matchedIds),
+        final picOutcome = adapter.submitAnswer(
+          request: PuzzleRequest.fromJson({
+            'levelId': 'level_1_checkpoint_a',
+            'puzzleType': 'picture_matching',
+            'difficulty': 'easy',
+          }),
+          puzzle: picPuzzle,
+          selectedOptionId: picPuzzle.answerKey.correctOptionId,
+          attempts: 1,
+          hintsUsed: 0,
         );
-        expect(outcome.result?.isSolved, isTrue);
-        matchedIds
-          ..add(left.id)
-          ..add(rightId);
-        if (i < wordPuzzle.prompt.options.length - 1) {
-          expect(outcome.completionEvent, isNull);
-        } else {
-          finalWordEvent = outcome.completionEvent;
+        expect(picOutcome.isSuccess, isTrue);
+        expect(picOutcome.completionEvent?.isCompleted, isTrue);
+        expect(picOutcome.completionEvent?.isCorrect, isTrue);
+        expect(picOutcome.completionEvent?.score, 100);
+        expect(
+          picOutcome.completionEvent?.toJson()['levelId'],
+          'level_1_checkpoint_a',
+        );
+
+        // 2. Word Matching (multi-pair completion only emits event on final pair).
+        const wordRequest = PuzzleRequest(
+          levelId: 'level_2_checkpoint_b',
+          puzzleType: PuzzleType.wordMatching,
+          difficulty: PuzzleDifficulty.easy,
+        );
+        final wordLoad = await adapter.loadPuzzle(wordRequest);
+        expect(wordLoad.isSuccess, isTrue);
+        final wordPuzzle = wordLoad.puzzle!;
+
+        final matchedIds = <String>{};
+        PuzzleCompletionEvent? finalWordEvent;
+        for (var i = 0; i < wordPuzzle.prompt.options.length; i++) {
+          final left = wordPuzzle.prompt.options[i];
+          final rightId = wordPuzzle.answerKey.expectedPairs[left.id]!;
+          final outcome = adapter.submitAnswer(
+            request: wordRequest,
+            puzzle: wordPuzzle,
+            leftOptionId: left.id,
+            rightOptionId: rightId,
+            completedPairIds: Set<String>.from(matchedIds),
+          );
+          expect(outcome.result?.isSolved, isTrue);
+          matchedIds
+            ..add(left.id)
+            ..add(rightId);
+          if (i < wordPuzzle.prompt.options.length - 1) {
+            expect(outcome.completionEvent, isNull);
+          } else {
+            finalWordEvent = outcome.completionEvent;
+          }
         }
-      }
-      expect(finalWordEvent?.isCompleted, isTrue);
-      expect(finalWordEvent?.isCorrect, isTrue);
+        expect(finalWordEvent?.isCompleted, isTrue);
+        expect(finalWordEvent?.isCorrect, isTrue);
 
-      // 3. Syllable Ordering preserves Khmer Unicode and validates order.
-      const sylRequest = PuzzleRequest(
-        levelId: 'level_3_checkpoint_c',
-        puzzleType: PuzzleType.syllableOrdering,
-        difficulty: PuzzleDifficulty.hard,
-        category: 'education',
-      );
-      final sylLoad = await adapter.loadPuzzle(sylRequest);
-      expect(sylLoad.isSuccess, isTrue);
-      final sylPuzzle = sylLoad.puzzle!;
-      expect(sylPuzzle.targetVocabulary.khmerWord, 'សាលារៀន');
+        // 3. Syllable Ordering preserves Khmer Unicode and validates order.
+        const sylRequest = PuzzleRequest(
+          levelId: 'level_3_checkpoint_c',
+          puzzleType: PuzzleType.syllableOrdering,
+          difficulty: PuzzleDifficulty.hard,
+          category: 'education',
+        );
+        final sylLoad = await adapter.loadPuzzle(sylRequest);
+        expect(sylLoad.isSuccess, isTrue);
+        final sylPuzzle = sylLoad.puzzle!;
+        expect(sylPuzzle.targetVocabulary.khmerWord, 'សាលារៀន');
 
-      final hintSession = adapter.startHintSession(sylPuzzle);
-      final hint = adapter.requestHint(hintSession);
-      expect(hint.hasHint, isTrue);
+        final hintSession = adapter.startHintSession(sylPuzzle);
+        final hint = adapter.requestHint(hintSession);
+        expect(hint.hasHint, isTrue);
 
-      final sylOutcome = adapter.submitAnswer(
-        request: sylRequest,
-        puzzle: sylPuzzle,
-        selectedSyllables: const ['សា', 'លា', 'រៀន'],
-        attempts: 1,
-        hintsUsed: hintSession.hintsUsed,
-      );
-      expect(sylOutcome.completionEvent?.isCorrect, isTrue);
-      expect(sylOutcome.completionEvent?.hintsUsed, 1);
-      expect(sylOutcome.completionEvent?.score, 90);
-      expect(sylOutcome.completionEvent?.feedbackMessage, contains('សាលារៀន'));
-    });
+        final sylOutcome = adapter.submitAnswer(
+          request: sylRequest,
+          puzzle: sylPuzzle,
+          selectedSyllables: const ['សា', 'លា', 'រៀន'],
+          attempts: 1,
+          hintsUsed: hintSession.hintsUsed,
+        );
+        expect(sylOutcome.completionEvent?.isCorrect, isTrue);
+        expect(sylOutcome.completionEvent?.hintsUsed, 1);
+        expect(sylOutcome.completionEvent?.score, 90);
+        expect(
+          sylOutcome.completionEvent?.feedbackMessage,
+          contains('សាលារៀន'),
+        );
+      },
+    );
 
     test(
       'handles invalid requests, unsupported types, and empty/missing datasets',
@@ -274,50 +280,53 @@ void main() {
       },
     );
 
-    test('handles incorrect answers, max attempts termination, and repeated completion submissions', () async {
-      final adapter = createAdapter();
-      const request = PuzzleRequest(
-        levelId: 'level_1_checkpoint_b',
-        puzzleType: PuzzleType.pictureMatching,
-        difficulty: PuzzleDifficulty.easy,
-      );
-      final load = await adapter.loadPuzzle(request);
-      final puzzle = load.puzzle!;
-      final wrongOption = puzzle.prompt.options.firstWhere(
-        (o) => o.id != puzzle.answerKey.correctOptionId,
-      );
+    test(
+      'handles incorrect answers, max attempts termination, and repeated completion submissions',
+      () async {
+        final adapter = createAdapter();
+        const request = PuzzleRequest(
+          levelId: 'level_1_checkpoint_b',
+          puzzleType: PuzzleType.pictureMatching,
+          difficulty: PuzzleDifficulty.easy,
+        );
+        final load = await adapter.loadPuzzle(request);
+        final puzzle = load.puzzle!;
+        final wrongOption = puzzle.prompt.options.firstWhere(
+          (o) => o.id != puzzle.answerKey.correctOptionId,
+        );
 
-      // Incorrect intermediate attempt: not terminal yet.
-      final firstWrong = adapter.submitAnswer(
-        request: request,
-        puzzle: puzzle,
-        selectedOptionId: wrongOption.id,
-        attempts: 1,
-      );
-      expect(firstWrong.result?.isSolved, isFalse);
-      expect(firstWrong.completionEvent, isNull);
+        // Incorrect intermediate attempt: not terminal yet.
+        final firstWrong = adapter.submitAnswer(
+          request: request,
+          puzzle: puzzle,
+          selectedOptionId: wrongOption.id,
+          attempts: 1,
+        );
+        expect(firstWrong.result?.isSolved, isFalse);
+        expect(firstWrong.completionEvent, isNull);
 
-      // Exhausting maxAttempts emits terminal failure completion event.
-      final finalWrong = adapter.submitAnswer(
-        request: request,
-        puzzle: puzzle,
-        selectedOptionId: wrongOption.id,
-        attempts: puzzle.prompt.maxAttempts,
-      );
-      expect(finalWrong.completionEvent?.isCompleted, isTrue);
-      expect(finalWrong.completionEvent?.isCorrect, isFalse);
-      expect(finalWrong.completionEvent?.score, isNull);
+        // Exhausting maxAttempts emits terminal failure completion event.
+        final finalWrong = adapter.submitAnswer(
+          request: request,
+          puzzle: puzzle,
+          selectedOptionId: wrongOption.id,
+          attempts: puzzle.prompt.maxAttempts,
+        );
+        expect(finalWrong.completionEvent?.isCompleted, isTrue);
+        expect(finalWrong.completionEvent?.isCorrect, isFalse);
+        expect(finalWrong.completionEvent?.score, isNull);
 
-      // Repeated completion submission does not emit another completion event.
-      final repeat = adapter.submitAnswer(
-        request: request,
-        puzzle: puzzle,
-        selectedOptionId: puzzle.answerKey.correctOptionId,
-        alreadyCompleted: true,
-      );
-      expect(repeat.result?.isSolved, isFalse);
-      expect(repeat.result?.isDuplicate, isTrue);
-      expect(repeat.completionEvent, isNull);
-    });
+        // Repeated completion submission does not emit another completion event.
+        final repeat = adapter.submitAnswer(
+          request: request,
+          puzzle: puzzle,
+          selectedOptionId: puzzle.answerKey.correctOptionId,
+          alreadyCompleted: true,
+        );
+        expect(repeat.result?.isSolved, isFalse);
+        expect(repeat.result?.isDuplicate, isTrue);
+        expect(repeat.completionEvent, isNull);
+      },
+    );
   });
 }

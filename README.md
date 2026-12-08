@@ -1,8 +1,8 @@
 # The Tiger, Kid, and Elephant
 
 An offline Khmer educational mobile adventure game built with Flutter and
-Flame. The Week 2–3 foundation connects app navigation, a Flame movement
-preview, and Khmer puzzle checkpoints.
+Flame. In Level 1, guide the Kid through Village Trail, solve three Khmer
+word-matching gates, avoid the Tiger, and reach the Elephant.
 
 ## Requirements
 
@@ -37,13 +37,22 @@ sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-de
 flutter run -d linux
 ```
 
-To validate the code without starting a desktop window:
+## Tests and GitHub Actions
+
+Run these checks from the project root without starting a desktop window.
 
 ```bash
-dart format lib test
-flutter analyze
-flutter test
+flutter pub get --enforce-lockfile
+dart format --output=none --set-exit-if-changed lib test integration_test
+flutter analyze --no-pub
+flutter test --no-pub test
 ```
+
+[Flutter CI](https://github.com/Anchhy/The_Tiger-Kid-and_Elephant/actions/workflows/flutter-ci.yml)
+runs these checks on pull requests to `main`, pushes to `main`, and manual runs.
+After they pass, it runs the Level 1 integration test on an Android API 34
+emulator. The test uses the direction pad to reach the first gate, exercises
+all three puzzle gates, and checks Victory, Replay, Game Over, Retry, and Home.
 
 ## Test on Android
 
@@ -68,6 +77,12 @@ Use the device ID shown by `flutter devices` if it differs from
 `emulator-5554`. A physical Android device can be used after enabling USB
 debugging and authorizing the computer.
 
+With the emulator or phone running, run the same integration test locally.
+
+```bash
+flutter test -d emulator-5554 integration_test
+```
+
 ## Main dependencies
 
 - Flutter SDK for application structure and platform integration
@@ -88,29 +103,16 @@ lib/
     └── khmer_puzzle/         # Puzzle generation, screens, services, and UI
 ```
 
-## Week 2–3 implementation
+## Play Level 1
 
-- Home navigation opens a five-level selector; Level 1 launches the game and
-  Levels 2–5 remain locked pending progress support.
-- Level 1 currently uses a Flame movement preview while the maze layout is
-  pending.
-- Reaching the preview checkpoint opens an easy, three-pair Khmer animal
-  word-matching puzzle. The game pauses while it is open and receives a
-  completion result when solved or exhausted, or `null` if dismissed early.
-- The Khmer puzzle module also supports picture matching and syllable ordering.
-- Puzzle loading, attempts, feedback, retry/close behavior, and completion
-  events are covered by automated tests.
+1. Choose **Play Game** and **Level 1**.
+2. Hold a direction button to move. On a keyboard, use the arrow keys or WASD.
+3. Step onto each stone gate and match the Khmer words to their meanings. If you
+   dismiss the puzzle or use all attempts, step off the marker and return.
+4. Avoid the Tiger and reach the Elephant. Replay or Retry starts a fresh
+   attempt. Home returns to the title screen.
 
-See [docs/week2-integration.md](docs/week2-integration.md) for the gameplay
-integration details and handoff notes.
-
-## Known limitations
-
-- The Level 1 scene is a movement preview, not the finished maze.
-- Tiger chase AI, elephant goal gameplay, maze configuration, and full gameplay
-  HUD are not integrated yet.
-- Levels 2–5 are locked until progress tracking is available.
-- No Firebase, backend, or online service is configured; the game targets
-  offline use.
-- Android runtime verification requires a running emulator or connected device.
-- Linux desktop builds require the Ubuntu packages listed above.
+Levels 2–5 are locked. The app uses local assets and vocabulary and runs
+offline. See the [UI style guide](docs/ui-style-guide.md) and
+[M4 takeover report](docs/m4-takeover-weeks1-4.md) for implementation and
+verification details.

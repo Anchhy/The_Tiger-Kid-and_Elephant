@@ -664,7 +664,8 @@ class VocabularyValidator {
               entryIndex: i,
               entryId: entryId,
               field: 'verified_syllables',
-              message: 'Syllables cannot be null when verification.syllables is "verified".',
+              message:
+                  'Syllables cannot be null when verification.syllables is "verified".',
             ),
           );
         }

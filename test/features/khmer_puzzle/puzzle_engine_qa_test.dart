@@ -332,59 +332,56 @@ void main() {
       );
     });
 
-    test(
-      'handles missing image paths and repeated syllable segments safely',
-      () {
-        // Unverified synthetic fixture with repeated segment to test multiset preservation.
-        const repeatedSegments = VocabularyItem(
-          id: 'synthetic_repeat',
-          khmerWord: 'សាសាប',
-          syllables: ['សា', 'សា', 'ប'],
-          englishMeaning: 'Synthetic test',
-          difficulty: PuzzleDifficulty.medium,
-          imagePath: '',
-          verification: VocabularyVerification(
-            syllables: VerificationStatus.verified,
-          ),
-        );
+    test('handles missing image paths and repeated syllable segments safely', () {
+      // Unverified synthetic fixture with repeated segment to test multiset preservation.
+      const repeatedSegments = VocabularyItem(
+        id: 'synthetic_repeat',
+        khmerWord: 'សាសាប',
+        syllables: ['សា', 'សា', 'ប'],
+        englishMeaning: 'Synthetic test',
+        difficulty: PuzzleDifficulty.medium,
+        imagePath: '',
+        verification: VocabularyVerification(
+          syllables: VerificationStatus.verified,
+        ),
+      );
 
-        expect(
-          () => PictureMatchingGenerator().generate(
-            vocabularyPool: const [repeatedSegments, ...[]],
-            difficulty: PuzzleDifficulty.easy,
-            requireImage: true,
-          ),
-          throwsA(isA<PuzzleGenerationException>()),
-        );
+      expect(
+        () => PictureMatchingGenerator().generate(
+          vocabularyPool: const [repeatedSegments, ...[]],
+          difficulty: PuzzleDifficulty.easy,
+          requireImage: true,
+        ),
+        throwsA(isA<PuzzleGenerationException>()),
+      );
 
-        final puzzle = SyllableOrderingGenerator(random: Random(9)).generate(
-          vocabularyPool: const [repeatedSegments],
-          difficulty: PuzzleDifficulty.medium,
-        );
-        expect(puzzle.prompt.syllableChips.length, 3);
-        expect(puzzle.prompt.syllableChips.where((s) => s == 'សា').length, 2);
+      final puzzle = SyllableOrderingGenerator(random: Random(9)).generate(
+        vocabularyPool: const [repeatedSegments],
+        difficulty: PuzzleDifficulty.medium,
+      );
+      expect(puzzle.prompt.syllableChips.length, 3);
+      expect(puzzle.prompt.syllableChips.where((s) => s == 'សា').length, 2);
 
-        const validator = PuzzleValidationService();
-        expect(
-          validator
-              .validateSubmission(
-                puzzle: puzzle,
-                selectedSyllables: const ['សា', 'សា', 'ប'],
-              )
-              .isSolved,
-          isTrue,
-        );
-        expect(
-          validator
-              .validateSubmission(
-                puzzle: puzzle,
-                selectedSyllables: const ['សា', 'សា', 'សា'],
-              )
-              .isSolved,
-          isFalse,
-        );
-      },
-    );
+      const validator = PuzzleValidationService();
+      expect(
+        validator
+            .validateSubmission(
+              puzzle: puzzle,
+              selectedSyllables: const ['សា', 'សា', 'ប'],
+            )
+            .isSolved,
+        isTrue,
+      );
+      expect(
+        validator
+            .validateSubmission(
+              puzzle: puzzle,
+              selectedSyllables: const ['សា', 'សា', 'សា'],
+            )
+            .isSolved,
+        isFalse,
+      );
+    });
 
     test('distinguishes visually similar Khmer combining marks strictly', () {
       const validator = PuzzleValidationService();

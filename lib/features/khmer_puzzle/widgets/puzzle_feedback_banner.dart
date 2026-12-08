@@ -70,8 +70,9 @@ class PuzzleFeedbackBanner extends StatelessWidget {
                     Text(
                       educationalNote,
                       style: KhmerTextUtils.khmerTextStyle(
-                        Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: angkor.mutedInk),
+                        Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: angkor.mutedInk),
                       ),
                     ),
                   ],

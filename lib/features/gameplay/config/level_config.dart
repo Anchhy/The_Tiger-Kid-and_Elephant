@@ -29,29 +29,29 @@ class GridCoord {
 
 /// Tile types used in the 9x9 Level 1 maze layout.
 enum MazeTileType {
-  wall,             // '#' Impassable village fence/hedge (FR-PM-02)
-  openPath,         // '.' Immediately walkable dirt path
-  hiddenPath,       // '.' Path obscured by vines/fog until unlocked (FR-MZ-02)
+  wall, // '#' Impassable village fence/hedge (FR-PM-02)
+  openPath, // '.' Immediately walkable dirt path
+  hiddenPath, // '.' Path obscured by vines/fog until unlocked (FR-MZ-02)
   tutorialSafeZone, // Protected starting corridor inaccessible to Tiger (FR-LV-03)
-  safeAlcove,       // Waiting alcove outside Tiger patrol loop (FR-TG-04)
-  kidSpawn,         // 'K' Player starting position (FR-PM-01)
-  puzzleGate,       // 'G1'..'G3' Locked Khmer word checkpoint (FR-KP-01)
-  tigerSpawn,       // 'T' Tiger patrol starting point (FR-TG-01)
+  safeAlcove, // Waiting alcove outside Tiger patrol loop (FR-TG-04)
+  kidSpawn, // 'K' Player starting position (FR-PM-01)
+  puzzleGate, // 'G1'..'G3' Locked Khmer word checkpoint (FR-KP-01)
+  tigerSpawn, // 'T' Tiger patrol starting point (FR-TG-01)
   minorBranchBonus, // 'D' Dead-end alcove holding bonus hint scroll
-  elephantGoal,     // 'E' Sanctuary destination triggering Victory (FR-MZ-05)
+  elephantGoal, // 'E' Sanctuary destination triggering Victory (FR-MZ-05)
 }
 
 /// Defines a Khmer Word Puzzle Gate and the route tiles it unlocks (FR-KP-01..03, FR-MZ-03).
 class KhmerPuzzleGateConfig {
   final String gateId;
   final GridCoord location;
-  final List<String> targetTiles;     // Ordered Khmer character tiles to pair
-  final String formedWord;            // Validated Khmer word (HarfBuzz rendered)
+  final List<String> targetTiles; // Ordered Khmer character tiles to pair
+  final String formedWord; // Validated Khmer word (HarfBuzz rendered)
   final String transliteration;
   final String englishMeaning;
-  final String visualCueAsset;        // Kid-friendly illustration asset key
+  final String visualCueAsset; // Kid-friendly illustration asset key
   final List<String> distractorTiles; // Incorrect tiles mixed into the overlay
-  final List<GridCoord> tilesToReveal;// Route segment unlocked upon solving
+  final List<GridCoord> tilesToReveal; // Route segment unlocked upon solving
 
   const KhmerPuzzleGateConfig({
     required this.gateId,
@@ -69,16 +69,16 @@ class KhmerPuzzleGateConfig {
   List<String> get allTileOptions => [...targetTiles, ...distractorTiles];
 
   Map<String, dynamic> toJson() => {
-        'gateId': gateId,
-        'location': location.toJson(),
-        'targetTiles': targetTiles,
-        'formedWord': formedWord,
-        'transliteration': transliteration,
-        'englishMeaning': englishMeaning,
-        'visualCueAsset': visualCueAsset,
-        'distractorTiles': distractorTiles,
-        'tilesToReveal': tilesToReveal.map((c) => c.toJson()).toList(),
-      };
+    'gateId': gateId,
+    'location': location.toJson(),
+    'targetTiles': targetTiles,
+    'formedWord': formedWord,
+    'transliteration': transliteration,
+    'englishMeaning': englishMeaning,
+    'visualCueAsset': visualCueAsset,
+    'distractorTiles': distractorTiles,
+    'tilesToReveal': tilesToReveal.map((c) => c.toJson()).toList(),
+  };
 }
 
 /// Defines Tiger obstacle spawn, patrol loop, and safety parameters (FR-TG-01..04).
@@ -86,9 +86,10 @@ class TigerObstacleConfig {
   final String tigerId;
   final GridCoord spawnLocation;
   final List<GridCoord> patrolWaypoints; // Clockwise rectangular loop
-  final double secondsPerTile;           // Slow pace for Level 1 (1.2s / tile)
-  final int proximityAlertRadius;        // Triggers paw-print/audio warning (FR-TG-02)
-  final double puzzleTimeSpeedMultiplier;// 0.0 = paused in safe alcove / slow step (FR-TG-04)
+  final double secondsPerTile; // Slow pace for Level 1 (1.2s / tile)
+  final int proximityAlertRadius; // Triggers paw-print/audio warning (FR-TG-02)
+  final double
+  puzzleTimeSpeedMultiplier; // 0.0 = paused in safe alcove / slow step (FR-TG-04)
 
   const TigerObstacleConfig({
     required this.tigerId,
@@ -100,13 +101,13 @@ class TigerObstacleConfig {
   });
 
   Map<String, dynamic> toJson() => {
-        'tigerId': tigerId,
-        'spawnLocation': spawnLocation.toJson(),
-        'patrolWaypoints': patrolWaypoints.map((c) => c.toJson()).toList(),
-        'secondsPerTile': secondsPerTile,
-        'proximityAlertRadius': proximityAlertRadius,
-        'puzzleTimeSpeedMultiplier': puzzleTimeSpeedMultiplier,
-      };
+    'tigerId': tigerId,
+    'spawnLocation': spawnLocation.toJson(),
+    'patrolWaypoints': patrolWaypoints.map((c) => c.toJson()).toList(),
+    'secondsPerTile': secondsPerTile,
+    'proximityAlertRadius': proximityAlertRadius,
+    'puzzleTimeSpeedMultiplier': puzzleTimeSpeedMultiplier,
+  };
 }
 
 /// Defines guided onboarding triggers for Level 1 (FR-LV-03).
@@ -126,12 +127,12 @@ class OnboardingStepConfig {
   });
 
   Map<String, dynamic> toJson() => {
-        'stepOrder': stepOrder,
-        'triggerCoord': triggerCoord.toJson(),
-        'titleKey': titleKey,
-        'instructionKey': instructionKey,
-        'highlightFirstMatchingPair': highlightFirstMatchingPair,
-      };
+    'stepOrder': stepOrder,
+    'triggerCoord': triggerCoord.toJson(),
+    'titleKey': titleKey,
+    'instructionKey': instructionKey,
+    'highlightFirstMatchingPair': highlightFirstMatchingPair,
+  };
 }
 
 /// Complete Level Configuration Model (NFR-10 Data-Driven Design).
@@ -212,23 +213,23 @@ class LevelConfig {
   }
 
   String toPrettyJson() => const JsonEncoder.withIndent('  ').convert({
-        'levelNumber': levelNumber,
-        'levelNameEn': levelNameEn,
-        'levelNameKm': levelNameKm,
-        'unlockedByDefault': unlockedByDefault,
-        'rows': rows,
-        'cols': cols,
-        'rawAsciiGrid': rawAsciiGrid,
-        'kidSpawn': kidSpawn.toJson(),
-        'elephantGoal': elephantGoal.toJson(),
-        'tutorialSafeZone': tutorialSafeZone.map((c) => c.toJson()).toList(),
-        'safeWaitingAlcoves': safeWaitingAlcoves.map((c) => c.toJson()).toList(),
-        'minorBranchRewardCoord': minorBranchRewardCoord.toJson(),
-        'initialHintsAvailable': initialHintsAvailable,
-        'puzzleGates': puzzleGates.map((g) => g.toJson()).toList(),
-        'tigers': tigers.map((t) => t.toJson()).toList(),
-        'onboardingSteps': onboardingSteps.map((s) => s.toJson()).toList(),
-      });
+    'levelNumber': levelNumber,
+    'levelNameEn': levelNameEn,
+    'levelNameKm': levelNameKm,
+    'unlockedByDefault': unlockedByDefault,
+    'rows': rows,
+    'cols': cols,
+    'rawAsciiGrid': rawAsciiGrid,
+    'kidSpawn': kidSpawn.toJson(),
+    'elephantGoal': elephantGoal.toJson(),
+    'tutorialSafeZone': tutorialSafeZone.map((c) => c.toJson()).toList(),
+    'safeWaitingAlcoves': safeWaitingAlcoves.map((c) => c.toJson()).toList(),
+    'minorBranchRewardCoord': minorBranchRewardCoord.toJson(),
+    'initialHintsAvailable': initialHintsAvailable,
+    'puzzleGates': puzzleGates.map((g) => g.toJson()).toList(),
+    'tigers': tigers.map((t) => t.toJson()).toList(),
+    'onboardingSteps': onboardingSteps.map((s) => s.toJson()).toList(),
+  });
 }
 
 /// ============================================================================
@@ -259,16 +260,10 @@ const LevelConfig level1VillageTrailConfig = LevelConfig(
   elephantGoal: GridCoord(7, 4),
 
   // Protected Tutorial Safe Zone inaccessible to Tiger (FR-LV-03)
-  tutorialSafeZone: [
-    GridCoord(1, 1),
-    GridCoord(1, 2),
-  ],
+  tutorialSafeZone: [GridCoord(1, 1), GridCoord(1, 2)],
 
   // Safe Waiting Alcoves positioned 1 tile outside the Tiger patrol loop (FR-TG-04)
-  safeWaitingAlcoves: [
-    GridCoord(3, 5),
-    GridCoord(5, 5),
-  ],
+  safeWaitingAlcoves: [GridCoord(3, 5), GridCoord(5, 5)],
 
   // Minor branch dead end holding an optional bonus hint scroll
   minorBranchRewardCoord: GridCoord(1, 7),
@@ -302,11 +297,7 @@ const LevelConfig level1VillageTrailConfig = LevelConfig(
       englishMeaning: 'Hand',
       visualCueAsset: 'assets/images/cues/cue_hand.png',
       distractorTiles: ['ា', 'ូ'],
-      tilesToReveal: [
-        GridCoord(5, 7),
-        GridCoord(6, 7),
-        GridCoord(7, 7),
-      ],
+      tilesToReveal: [GridCoord(5, 7), GridCoord(6, 7), GridCoord(7, 7)],
     ),
     KhmerPuzzleGateConfig(
       gateId: 'G3',
@@ -337,7 +328,8 @@ const LevelConfig level1VillageTrailConfig = LevelConfig(
       ],
       secondsPerTile: 1.2,
       proximityAlertRadius: 2,
-      puzzleTimeSpeedMultiplier: 0.0, // Fair pause while young learner solves gate
+      puzzleTimeSpeedMultiplier:
+          0.0, // Fair pause while young learner solves gate
     ),
   ],
 

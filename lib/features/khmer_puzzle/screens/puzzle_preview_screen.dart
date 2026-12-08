@@ -392,14 +392,16 @@ class _AssetKitShowcaseViewState extends State<_AssetKitShowcaseView> {
                           context,
                           title: 'Enter Bayon Chamber?',
                           khmerTitle: 'តើអ្នកចង់ចូលប្រាសាទទេ?',
-                          message: 'Solve 3 Khmer vocabulary puzzles to unlock the next path.',
+                          message:
+                              'Solve 3 Khmer vocabulary puzzles to unlock the next path.',
                         ),
                       ),
                       const SizedBox(height: 12),
                       const GameNotificationBanner(
                         title: 'Daily Stele Bonus',
                         khmerBadge: 'ពូកែណាស់!',
-                        message: 'You mastered ដំរី without using any lantern hints.',
+                        message:
+                            'You mastered ដំរី without using any lantern hints.',
                         tone: GameBannerTone.reward,
                       ),
                       const SizedBox(height: 12),

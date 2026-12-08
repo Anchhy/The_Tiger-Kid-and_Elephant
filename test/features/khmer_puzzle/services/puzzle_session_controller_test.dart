@@ -133,62 +133,65 @@ void main() {
       ]);
     });
 
-    test('tracks incorrect -> ready/retry -> correct -> completed with score and blocks post-completion submissions', () async {
-      final controller = createController();
+    test(
+      'tracks incorrect -> ready/retry -> correct -> completed with score and blocks post-completion submissions',
+      () async {
+        final controller = createController();
 
-      await controller.loadPuzzle(
-        const PuzzleRequest(
-          levelId: 'level_1',
-          puzzleType: PuzzleType.pictureMatching,
-          difficulty: PuzzleDifficulty.easy,
-        ),
-      );
-      expect(controller.state, PuzzleGameState.ready);
+        await controller.loadPuzzle(
+          const PuzzleRequest(
+            levelId: 'level_1',
+            puzzleType: PuzzleType.pictureMatching,
+            difficulty: PuzzleDifficulty.easy,
+          ),
+        );
+        expect(controller.state, PuzzleGameState.ready);
 
-      final puzzle = controller.puzzle!;
-      final wrongOption = puzzle.prompt.options.firstWhere(
-        (o) => o.id != puzzle.answerKey.correctOptionId,
-      );
+        final puzzle = controller.puzzle!;
+        final wrongOption = puzzle.prompt.options.firstWhere(
+          (o) => o.id != puzzle.answerKey.correctOptionId,
+        );
 
-      // Hint request.
-      final hint = controller.requestHint();
-      expect(hint?.hasHint, isTrue);
-      expect(controller.hintsUsed, 1);
+        // Hint request.
+        final hint = controller.requestHint();
+        expect(hint?.hasHint, isTrue);
+        expect(controller.hintsUsed, 1);
 
-      // Wrong attempt transitions to incorrect.
-      final wrongResult = controller.submitAnswer(
-        selectedOptionId: wrongOption.id,
-      );
-      expect(wrongResult?.isSolved, isFalse);
-      expect(controller.state, PuzzleGameState.incorrect);
-      expect(controller.attemptsUsed, 1);
+        // Wrong attempt transitions to incorrect.
+        final wrongResult = controller.submitAnswer(
+          selectedOptionId: wrongOption.id,
+        );
+        expect(wrongResult?.isSolved, isFalse);
+        expect(controller.state, PuzzleGameState.incorrect);
+        expect(controller.attemptsUsed, 1);
 
-      // Duplicate wrong option is rejected without incrementing attempts.
-      final duplicateWrong = controller.submitAnswer(
-        selectedOptionId: wrongOption.id,
-      );
-      expect(duplicateWrong?.isDuplicate, isTrue);
-      expect(controller.attemptsUsed, 1);
+        // Duplicate wrong option is rejected without incrementing attempts.
+        final duplicateWrong = controller.submitAnswer(
+          selectedOptionId: wrongOption.id,
+        );
+        expect(duplicateWrong?.isDuplicate, isTrue);
+        expect(controller.attemptsUsed, 1);
 
-      // Correct answer transitions to correct -> completed with score.
-      final correctResult = controller.submitAnswer(
-        selectedOptionId: puzzle.answerKey.correctOptionId,
-      );
-      expect(correctResult?.isSolved, isTrue);
-      expect(controller.state, PuzzleGameState.completed);
-      // Easy (100) - 1 extra attempt (20) - 1 hint (10) = 70.
-      expect(controller.score, 70);
-      expect(controller.completionEvent?.score, 70);
-
-      // Post-completion submissions are blocked.
-      expect(controller.canSubmit, isFalse);
-      expect(
-        controller.submitAnswer(
+        // Correct answer transitions to correct -> completed with score.
+        final correctResult = controller.submitAnswer(
           selectedOptionId: puzzle.answerKey.correctOptionId,
-        ),
-        isNull,
-      );
-    });
+        );
+        expect(correctResult?.isSolved, isTrue);
+        expect(controller.state, PuzzleGameState.completed);
+        // Easy (100) - 1 extra attempt (20) - 1 hint (10) = 70.
+        expect(controller.score, 70);
+        expect(controller.completionEvent?.score, 70);
+
+        // Post-completion submissions are blocked.
+        expect(controller.canSubmit, isFalse);
+        expect(
+          controller.submitAnswer(
+            selectedOptionId: puzzle.answerKey.correctOptionId,
+          ),
+          isNull,
+        );
+      },
+    );
 
     test('handles multi-pair Word Matching transitions cleanly', () async {
       final controller = createController();
@@ -221,25 +224,28 @@ void main() {
       }
     });
 
-    test('excludeVocabularyIds avoids repeating targets across consecutive puzzles', () async {
-      final repo = KhmerPuzzleRepository(
-        loader: KhmerVocabularyLoader(
-          assetBundle: _FixtureAssetBundle(sampleJson),
-        ),
-      );
-      final generator = PuzzleGenerator(repository: repo, random: Random(99));
+    test(
+      'excludeVocabularyIds avoids repeating targets across consecutive puzzles',
+      () async {
+        final repo = KhmerPuzzleRepository(
+          loader: KhmerVocabularyLoader(
+            assetBundle: _FixtureAssetBundle(sampleJson),
+          ),
+        );
+        final generator = PuzzleGenerator(repository: repo, random: Random(99));
 
-      final first = await generator.generate(
-        type: PuzzleType.pictureMatching,
-        difficulty: PuzzleDifficulty.easy,
-      );
-      final second = await generator.generate(
-        type: PuzzleType.pictureMatching,
-        difficulty: PuzzleDifficulty.easy,
-        excludeVocabularyIds: {first.targetVocabulary.id},
-      );
+        final first = await generator.generate(
+          type: PuzzleType.pictureMatching,
+          difficulty: PuzzleDifficulty.easy,
+        );
+        final second = await generator.generate(
+          type: PuzzleType.pictureMatching,
+          difficulty: PuzzleDifficulty.easy,
+          excludeVocabularyIds: {first.targetVocabulary.id},
+        );
 
-      expect(second.targetVocabulary.id, isNot(first.targetVocabulary.id));
-    });
+        expect(second.targetVocabulary.id, isNot(first.targetVocabulary.id));
+      },
+    );
   });
 }
