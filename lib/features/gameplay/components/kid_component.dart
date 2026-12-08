@@ -22,12 +22,13 @@ const double defaultKidCollisionHeight = 84;
 /// [MovementState].
 class Kid extends SpriteComponent {
   Kid({
-    required this._movement,
+    required MovementState movement,
     Vector2? initialPosition,
     Vector2? collisionSize,
     WallMap? walls,
     super.anchor = Anchor.center,
-  }) : _initialPosition = initialPosition,
+  }) : _movement = movement,
+       _initialPosition = initialPosition,
        collisionSize =
            collisionSize ??
            Vector2(defaultKidCollisionWidth, defaultKidCollisionHeight),

@@ -1,0 +1,36 @@
+{
+  "levelId": "level_1",
+  "name": "The Jungle Outskirts",
+  "gridSize": 64,
+  "dimensions": {
+    "columns": 20,
+    "rows": 15
+  },
+  "spawnPoint": {
+    "x": 2,
+    "y": 7
+  },
+  "goal": {
+    "x": 18,
+    "y": 7
+  },
+  "walls": [
+    {"x": 0, "y": 0, "width": 20, "height": 1},
+    {"x": 0, "y": 14, "width": 20, "height": 1},
+    {"x": 0, "y": 0, "width": 1, "height": 15},
+    {"x": 19, "y": 0, "width": 1, "height": 15},
+    {"x": 5, "y": 1, "width": 1, "height": 6},
+    {"x": 5, "y": 10, "width": 1, "height": 4},
+    {"x": 10, "y": 4, "width": 1, "height": 10},
+    {"x": 15, "y": 1, "width": 1, "height": 8}
+  ],
+  "checkpoints": [
+    {
+      "id": "checkpoint_1",
+      "x": 10,
+      "y": 2,
+      "puzzleType": "wordMatching",
+      "category": "animals"
+    }
+  ]
+}

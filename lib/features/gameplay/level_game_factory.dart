@@ -1,14 +1,18 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 
 import '../khmer_puzzle/integration/puzzle_completion_event.dart';
 import '../khmer_puzzle/integration/puzzle_request.dart';
 import '../khmer_puzzle/models/puzzle_enums.dart';
 import 'input/kid_input_game.dart';
 import 'level_outcome_events.dart';
+import 'collision/wall_map.dart';
+import 'config/level_config.dart';
 
 /// Returns the terminal result once the puzzle closes, or null if abandoned.
 typedef PuzzleLauncher = Future<PuzzleCompletionEvent?> Function(
@@ -26,7 +30,8 @@ FlameGame createLevelGame(String levelId, PuzzleLauncher requestPuzzle) {
 
 /// Uses the existing movement prototype while the maze layout is pending.
 class LevelPreviewGame extends KidMovementGame with LevelOutcomeEvents {
-  LevelPreviewGame({required this.levelId, required this._requestPuzzle});
+  LevelPreviewGame({required this.levelId, required PuzzleLauncher requestPuzzle})
+      : _requestPuzzle = requestPuzzle;
 
   final String levelId;
   final PuzzleLauncher _requestPuzzle;
@@ -52,14 +57,49 @@ class LevelPreviewGame extends KidMovementGame with LevelOutcomeEvents {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
+    
+    // Level config map logic removed as we transition to Dart class based config
+    
+    // Create collision geometry and visual placeholders for walls based on level1VillageTrailConfig
+    final wallRects = <WallRect>[];
+    const double gridSize = 64.0;
+    
+    final typedGrid = level1VillageTrailConfig.buildTypedGrid();
+    for(int r = 0; r < typedGrid.length; r++) {
+       for(int c = 0; c < typedGrid[r].length; c++) {
+           if (typedGrid[r][c] == MazeTileType.wall) {
+               final left = c * gridSize;
+               final top = r * gridSize;
+               wallRects.add(WallRect(left, top, gridSize, gridSize));
+               
+               await add(
+                  RectangleComponent(
+                    position: Vector2(left, top),
+                    size: Vector2(gridSize, gridSize),
+                    paint: Paint()..color = const Color(0xFF0F2B1D),
+                  ),
+                );
+           }
+       }
+    }
+    walls = WallMap(wallRects);
+    
+    // Position player spawn
+    kid?.position.setValues(
+      level1VillageTrailConfig.kidSpawn.col * gridSize + gridSize / 2,
+      level1VillageTrailConfig.kidSpawn.row * gridSize + gridSize / 2,
+    );
+    
+    // Load and position checkpoint marker
     _checkpoint.sprite = await Sprite.load('levels/level_stele_checkpoint.png');
+    if (level1VillageTrailConfig.puzzleGates.isNotEmpty) {
+      final cp = level1VillageTrailConfig.puzzleGates[0].location;
+      _checkpoint.position.setValues(
+        cp.col * gridSize + gridSize / 2,
+        cp.row * gridSize + gridSize / 2,
+      );
+    }
     await add(_checkpoint);
-  }
-
-  @override
-  void onGameResize(Vector2 size) {
-    super.onGameResize(size);
-    _checkpoint.position.setValues(size.x * 0.75, size.y * 0.5);
   }
 
   @override

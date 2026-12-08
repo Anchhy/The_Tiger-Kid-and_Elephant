@@ -61,6 +61,8 @@ flutter:
 
   assets:
     - assets/data/
+    - assets/data/levels/
+    - assets/data/levels/level_01.json
     - assets/images/backgrounds/
     - assets/images/characters/
     - assets/images/buttons/
