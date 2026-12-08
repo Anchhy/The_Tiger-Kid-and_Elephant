@@ -1,3 +1,4 @@
+import '../integration/puzzle_request.dart';
 import '../models/puzzle_enums.dart';
 
 /// Configurable difficulty rules controlling puzzle complexity and support.
@@ -28,13 +29,191 @@ class DifficultySettings {
 
   /// Vocabulary difficulty tiers eligible for selection at this level.
   final Set<PuzzleDifficulty> allowedVocabularyTiers;
+
+  DifficultySettings copyWith({
+    int? optionCount,
+    int? matchingPairCount,
+    int? maxAttempts,
+    int? maxHints,
+    bool? allowDirectClue,
+    Set<PuzzleDifficulty>? allowedVocabularyTiers,
+  }) {
+    return DifficultySettings(
+      optionCount: optionCount ?? this.optionCount,
+      matchingPairCount: matchingPairCount ?? this.matchingPairCount,
+      maxAttempts: maxAttempts ?? this.maxAttempts,
+      maxHints: maxHints ?? this.maxHints,
+      allowDirectClue: allowDirectClue ?? this.allowDirectClue,
+      allowedVocabularyTiers:
+          allowedVocabularyTiers ?? this.allowedVocabularyTiers,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'optionCount': optionCount,
+      'matchingPairCount': matchingPairCount,
+      'maxAttempts': maxAttempts,
+      'maxHints': maxHints,
+      'allowDirectClue': allowDirectClue,
+      'allowedVocabularyTiers': allowedVocabularyTiers
+          .map((tier) => tier.name)
+          .toList(growable: false),
+    };
+  }
+
+  factory DifficultySettings.fromJson(Map<String, dynamic> json) {
+    final optionCount = _readInt(json, 'optionCount', min: 2);
+    final matchingPairCount = _readInt(json, 'matchingPairCount', min: 2);
+    final maxAttempts = _readInt(json, 'maxAttempts', min: 1);
+    final maxHints = _readInt(json, 'maxHints', min: 0);
+
+    final rawAllowDirectClue = json['allowDirectClue'];
+    if (rawAllowDirectClue is! bool) {
+      throw const FormatException('"allowDirectClue" must be a boolean.');
+    }
+
+    final rawTiers = json['allowedVocabularyTiers'];
+    if (rawTiers is! List || rawTiers.isEmpty) {
+      throw const FormatException(
+        '"allowedVocabularyTiers" must be a non-empty list.',
+      );
+    }
+
+    final tiers = <PuzzleDifficulty>{};
+    for (final item in rawTiers) {
+      if (item is! String) {
+        throw const FormatException(
+          '"allowedVocabularyTiers" entries must be strings.',
+        );
+      }
+      tiers.add(PuzzleDifficulty.fromString(item));
+    }
+
+    return DifficultySettings(
+      optionCount: optionCount,
+      matchingPairCount: matchingPairCount,
+      maxAttempts: maxAttempts,
+      maxHints: maxHints,
+      allowDirectClue: rawAllowDirectClue,
+      allowedVocabularyTiers: Set.unmodifiable(tiers),
+    );
+  }
+
+  static int _readInt(
+    Map<String, dynamic> json,
+    String key, {
+    required int min,
+  }) {
+    final value = json[key];
+    if (value is! int || value < min) {
+      throw FormatException('"$key" must be an integer >= $min.');
+    }
+    return value;
+  }
+}
+
+/// Level-scoped puzzle difficulty profile aligning M1 maze levels with M3 tiers.
+class LevelDifficultyProfile {
+  const LevelDifficultyProfile({
+    required this.levelNumber,
+    required this.levelId,
+    required this.difficulty,
+    required this.recommendedPuzzleTypes,
+    this.preferredCategory,
+  });
+
+  final int levelNumber;
+  final String levelId;
+  final PuzzleDifficulty difficulty;
+  final List<PuzzleType> recommendedPuzzleTypes;
+  final String? preferredCategory;
+
+  Map<String, dynamic> toJson() {
+    return {
+      'levelNumber': levelNumber,
+      'levelId': levelId,
+      'difficulty': difficulty.name,
+      'recommendedPuzzleTypes': recommendedPuzzleTypes
+          .map((type) => type.name)
+          .toList(growable: false),
+      if (preferredCategory != null && preferredCategory!.isNotEmpty)
+        'preferredCategory': preferredCategory,
+    };
+  }
+
+  factory LevelDifficultyProfile.fromJson(Map<String, dynamic> json) {
+    final rawLevelNumber = json['levelNumber'];
+    if (rawLevelNumber is! int || rawLevelNumber < 1) {
+      throw const FormatException('"levelNumber" must be an integer >= 1.');
+    }
+
+    final rawLevelId = json['levelId'];
+    if (rawLevelId is! String || rawLevelId.trim().isEmpty) {
+      throw const FormatException('"levelId" must be a non-empty string.');
+    }
+
+    final rawDifficulty = json['difficulty'];
+    if (rawDifficulty is! String || rawDifficulty.trim().isEmpty) {
+      throw const FormatException('"difficulty" must be a non-empty string.');
+    }
+
+    final rawTypes = json['recommendedPuzzleTypes'];
+    if (rawTypes is! List || rawTypes.isEmpty) {
+      throw const FormatException(
+        '"recommendedPuzzleTypes" must be a non-empty list.',
+      );
+    }
+
+    final types = <PuzzleType>[];
+    for (final rawType in rawTypes) {
+      if (rawType is! String || rawType.trim().isEmpty) {
+        throw const FormatException(
+          '"recommendedPuzzleTypes" entries must be non-empty strings.',
+        );
+      }
+      types.add(_parsePuzzleType(rawType));
+    }
+
+    final rawCategory = json['preferredCategory'];
+    if (rawCategory != null && rawCategory is! String) {
+      throw const FormatException(
+        '"preferredCategory" must be a string when provided.',
+      );
+    }
+    final normalizedCategory = (rawCategory as String?)?.trim();
+
+    return LevelDifficultyProfile(
+      levelNumber: rawLevelNumber,
+      levelId: rawLevelId.trim(),
+      difficulty: PuzzleDifficulty.fromString(rawDifficulty),
+      recommendedPuzzleTypes: List.unmodifiable(types),
+      preferredCategory:
+          (normalizedCategory == null || normalizedCategory.isEmpty)
+          ? null
+          : normalizedCategory,
+    );
+  }
+
+  static PuzzleType _parsePuzzleType(String raw) {
+    return switch (raw.trim().toLowerCase()) {
+      'picturematching' || 'picture_matching' => PuzzleType.pictureMatching,
+      'wordmatching' || 'word_matching' => PuzzleType.wordMatching,
+      'syllableordering' || 'syllable_ordering' => PuzzleType.syllableOrdering,
+      _ => throw FormatException('Unknown puzzleType: $raw'),
+    };
+  }
 }
 
 /// Centralized, configurable difficulty manager for all M3 puzzle modes.
 class PuzzleDifficultyService {
-  const PuzzleDifficultyService({this.customSettings});
+  const PuzzleDifficultyService({
+    this.customSettings,
+    this.customLevelProfiles,
+  });
 
   final Map<PuzzleDifficulty, DifficultySettings>? customSettings;
+  final Map<int, LevelDifficultyProfile>? customLevelProfiles;
 
   static const Map<PuzzleDifficulty, DifficultySettings> defaultSettings = {
     PuzzleDifficulty.easy: DifficultySettings(
@@ -63,6 +242,124 @@ class PuzzleDifficultyService {
     ),
   };
 
+  /// Default progression profiles for maze Levels 1–5 (`level_01`..`level_05`).
+  static const Map<int, LevelDifficultyProfile> defaultLevelProfiles = {
+    1: LevelDifficultyProfile(
+      levelNumber: 1,
+      levelId: 'level_01',
+      difficulty: PuzzleDifficulty.easy,
+      recommendedPuzzleTypes: [
+        PuzzleType.pictureMatching,
+        PuzzleType.wordMatching,
+      ],
+      preferredCategory: 'animals',
+    ),
+    2: LevelDifficultyProfile(
+      levelNumber: 2,
+      levelId: 'level_02',
+      difficulty: PuzzleDifficulty.easy,
+      recommendedPuzzleTypes: [
+        PuzzleType.wordMatching,
+        PuzzleType.pictureMatching,
+      ],
+      preferredCategory: 'food',
+    ),
+    3: LevelDifficultyProfile(
+      levelNumber: 3,
+      levelId: 'level_03',
+      difficulty: PuzzleDifficulty.medium,
+      recommendedPuzzleTypes: [
+        PuzzleType.wordMatching,
+        PuzzleType.syllableOrdering,
+      ],
+      preferredCategory: 'nature',
+    ),
+    4: LevelDifficultyProfile(
+      levelNumber: 4,
+      levelId: 'level_04',
+      difficulty: PuzzleDifficulty.medium,
+      recommendedPuzzleTypes: [
+        PuzzleType.syllableOrdering,
+        PuzzleType.wordMatching,
+        PuzzleType.pictureMatching,
+      ],
+      preferredCategory: null,
+    ),
+    5: LevelDifficultyProfile(
+      levelNumber: 5,
+      levelId: 'level_05',
+      difficulty: PuzzleDifficulty.hard,
+      recommendedPuzzleTypes: [
+        PuzzleType.syllableOrdering,
+        PuzzleType.wordMatching,
+        PuzzleType.pictureMatching,
+      ],
+      preferredCategory: null,
+    ),
+  };
+
+  /// Builds a [PuzzleDifficultyService] from JSON difficulty and level maps.
+  factory PuzzleDifficultyService.fromJson(Map<String, dynamic> json) {
+    Map<PuzzleDifficulty, DifficultySettings>? parsedSettings;
+    final rawDifficulties = json['difficulties'];
+    if (rawDifficulties != null) {
+      if (rawDifficulties is! Map<String, dynamic>) {
+        throw const FormatException('"difficulties" must be a JSON object.');
+      }
+      parsedSettings = <PuzzleDifficulty, DifficultySettings>{};
+      for (final entry in rawDifficulties.entries) {
+        final rawValue = entry.value;
+        if (rawValue is! Map<String, dynamic>) {
+          throw FormatException(
+            'Difficulty "${entry.key}" configuration must be a JSON object.',
+          );
+        }
+        parsedSettings[PuzzleDifficulty.fromString(entry.key)] =
+            DifficultySettings.fromJson(rawValue);
+      }
+    }
+
+    Map<int, LevelDifficultyProfile>? parsedLevels;
+    final rawLevels = json['levels'];
+    if (rawLevels != null) {
+      if (rawLevels is! List) {
+        throw const FormatException('"levels" must be a JSON list.');
+      }
+      parsedLevels = <int, LevelDifficultyProfile>{};
+      for (final rawProfile in rawLevels) {
+        if (rawProfile is! Map<String, dynamic>) {
+          throw const FormatException(
+            'Each entry in "levels" must be an object.',
+          );
+        }
+        final profile = LevelDifficultyProfile.fromJson(rawProfile);
+        parsedLevels[profile.levelNumber] = profile;
+      }
+    }
+
+    return PuzzleDifficultyService(
+      customSettings: parsedSettings == null
+          ? null
+          : Map.unmodifiable(parsedSettings),
+      customLevelProfiles: parsedLevels == null
+          ? null
+          : Map.unmodifiable(parsedLevels),
+    );
+  }
+
+  /// Parses the positive level number from a maze [levelId] when present.
+  static int? parseLevelNumber(String levelId) {
+    final match = RegExp(r'(\d+)').firstMatch(levelId);
+    if (match == null) {
+      return null;
+    }
+    final parsed = int.tryParse(match.group(1)!);
+    if (parsed == null || parsed <= 0) {
+      return null;
+    }
+    return parsed;
+  }
+
   /// Returns the configured [DifficultySettings] for [difficulty].
   DifficultySettings getSettings(PuzzleDifficulty difficulty) {
     final override = customSettings?[difficulty];
@@ -70,5 +367,61 @@ class PuzzleDifficultyService {
       return override;
     }
     return defaultSettings[difficulty]!;
+  }
+
+  /// Resolves the [LevelDifficultyProfile] for [levelNumber], clamping to
+  /// configured level bounds (`1`..max configured level).
+  LevelDifficultyProfile getProfileForLevelNumber(int levelNumber) {
+    final profiles = <int, LevelDifficultyProfile>{
+      ...defaultLevelProfiles,
+      ...?customLevelProfiles,
+    };
+    final sortedKeys = profiles.keys.toList()..sort();
+    final minLevel = sortedKeys.first;
+    final maxLevel = sortedKeys.last;
+    final clamped = levelNumber.clamp(minLevel, maxLevel);
+    return profiles[clamped] ??
+        profiles[sortedKeys.lastWhere(
+          (k) => k <= clamped,
+          orElse: () => minLevel,
+        )]!;
+  }
+
+  /// Resolves the [LevelDifficultyProfile] matching [levelId] (`level_01`..`level_05`).
+  LevelDifficultyProfile getProfileForLevel(String levelId) {
+    final parsed = parseLevelNumber(levelId);
+    return getProfileForLevelNumber(parsed ?? 1);
+  }
+
+  /// Resolves the [PuzzleDifficulty] assigned to [levelId].
+  PuzzleDifficulty resolveDifficultyForLevel(String levelId) {
+    return getProfileForLevel(levelId).difficulty;
+  }
+
+  /// Returns the [DifficultySettings] applied for [levelId].
+  DifficultySettings getSettingsForLevel(String levelId) {
+    return getSettings(resolveDifficultyForLevel(levelId));
+  }
+
+  /// Builds a [PuzzleRequest] calibrated to [levelId]'s configured profile.
+  PuzzleRequest buildRequestForLevel({
+    required String levelId,
+    PuzzleType? puzzleType,
+    PuzzleDifficulty? difficultyOverride,
+    String? categoryOverride,
+    bool includePreferredCategory = true,
+    PuzzleRequestConfig configuration = const PuzzleRequestConfig(),
+  }) {
+    final trimmedLevelId = levelId.trim();
+    final profile = getProfileForLevel(trimmedLevelId);
+    return PuzzleRequest(
+      levelId: trimmedLevelId,
+      puzzleType: puzzleType ?? profile.recommendedPuzzleTypes.first,
+      difficulty: difficultyOverride ?? profile.difficulty,
+      category:
+          categoryOverride ??
+          (includePreferredCategory ? profile.preferredCategory : null),
+      configuration: configuration,
+    );
   }
 }

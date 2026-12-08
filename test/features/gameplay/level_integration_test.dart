@@ -136,7 +136,7 @@ void main() {
     await _finishRouteTransition(tester);
     final game = tester
         .widget<GameWidget<FlameGame>>(find.byType(GameWidget<FlameGame>))
-        .game!;
+        .game! as LevelPreviewGame;
 
     Future<void> walk(LogicalKeyboardKey key, Duration duration) async {
       await tester.sendKeyDownEvent(key);
@@ -145,7 +145,7 @@ void main() {
       await tester.sendKeyUpEvent(key);
     }
 
-    await walk(LogicalKeyboardKey.keyD, const Duration(milliseconds: 1100));
+    await walk(LogicalKeyboardKey.keyD, const Duration(milliseconds: 1600));
     await _finishRouteTransition(tester);
     expect(find.byType(KhmerPuzzleScreen), findsOneWidget);
     expect(find.byType(WordMatchingWidget), findsOneWidget);

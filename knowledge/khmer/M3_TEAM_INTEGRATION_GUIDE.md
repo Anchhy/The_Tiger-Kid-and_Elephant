@@ -101,6 +101,33 @@ if (event != null && event.isCorrect) {
 
 You can also run `PuzzleIntegrationExampleScreen` to test M1 checkpoint JSON triggers, live `onAnswerFeedback`/`onHintRequested` logs, and `PuzzleCompletionEvent` emission end-to-end.
 
+### Word Matching Overlay Drop-In (`T57` → `T64`)
+
+For `lib/screens/game_screen.dart`, Word Matching checkpoints or overlays can be launched directly with `WordMatchingScreen.showAsOverlay` (or embedded/pushed via `WordMatchingScreen.fromRequest`), with live per-pair progress forwarded through `onPairMatched`:
+
+```dart
+game.pauseEngine();
+final event = await WordMatchingScreen.showAsOverlay(
+  context,
+  request: PuzzleRequest(
+    levelId: widget.levelId,
+    puzzleType: PuzzleType.wordMatching,
+    difficulty: PuzzleDifficulty.easy,
+    category: 'food',
+  ),
+  onPairMatched: (result) {
+    // Live per-pair match feedback while overlay stays open
+  },
+  onAnswerFeedback: (result) {
+    // Live match / mismatch cue
+  },
+  onHintRequested: (hint) {
+    // Live hint telemetry or sound cue
+  },
+);
+game.resumeEngine();
+```
+
 ### Option B: Screen-Level Navigation (`KhmerPuzzleScreen.fromRequest`)
 
 ```dart
@@ -178,6 +205,29 @@ if (session.status == GameSessionStatus.completed ||
     session.status == GameSessionStatus.gameOver) {
   final GameResult summary = session.buildResult();
   // Persist summary.toJson() (totalScore, accuracyPercentage, starRating, maxStreak) in M5
+}
+```
+
+### Level Difficulty Configuration (`T58`) & Completion Event Persistence (`T59`)
+
+Levels 1–5 (`level_01`–`level_05`) map automatically to calibrated `easy`, `medium`, and `hard` settings via `PuzzleDifficultyService` and `PuzzleIntegrationAdapter`:
+
+```dart
+const difficultyService = PuzzleDifficultyService();
+final request = difficultyService.buildRequestForLevel(levelId: widget.levelId);
+// Levels 1–2 -> easy (3 options/pairs, 4 attempts, 3 hints)
+// Levels 3–4 -> medium (4 options/pairs, 3 attempts, 2 hints)
+// Level 5    -> hard (5 options/pairs, 2 attempts, 1 hint)
+
+final loadOutcome = await adapter.loadPuzzleForLevel(levelId: widget.levelId);
+
+// Round-trip completion events for M5 storage:
+final jsonMap = event.toJson();
+final restored = PuzzleCompletionEvent.fromJson(jsonMap);
+if (restored.isPassed) {
+  // Unlock next maze checkpoint or level
+} else if (restored.isFailed) {
+  // Trigger Tiger chase penalty or retry flow
 }
 ```
 

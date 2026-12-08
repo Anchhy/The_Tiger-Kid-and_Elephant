@@ -165,7 +165,7 @@ class _GameScreenState extends State<GameScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Text('Movement preview · Maze layout pending'),
+                          const Text('Explore the Jungle Outskirts'),
                           if (previewCheckpointAvailable)
                             const Text(
                               'Move onto the stone marker to open a puzzle.',

@@ -12,6 +12,7 @@ import '../services/puzzle_hint_service.dart';
 import '../widgets/angkor_puzzle_theme.dart';
 import '../widgets/game_ui_components.dart';
 import 'khmer_puzzle_screen.dart';
+import 'word_matching_screen.dart';
 
 /// Checkpoint status tracked by the example host simulating M2/M5 maze state.
 enum CheckpointGateState { locked, unlocked, retryNeeded }
@@ -125,6 +126,43 @@ class _PuzzleIntegrationExampleScreenState
       );
     });
 
+    if (request.puzzleType == PuzzleType.wordMatching) {
+      if (_useDialogMode) {
+        await WordMatchingScreen.showAsOverlay(
+          context,
+          request: request,
+          repository: widget.repository,
+          adapter: widget.adapter,
+          scoreCalculator: widget.scoreCalculator,
+          onAnswerFeedback: _onAnswerFeedback,
+          onPairMatched: _onPairMatched,
+          onHintRequested: _onHintRequested,
+          onLoadError: _onLoadError,
+          onCompletionEvent: _onCompletionEvent,
+        );
+      } else {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => Theme(
+              data: AngkorPuzzleTheme.storybookThemeData(),
+              child: WordMatchingScreen.fromRequest(
+                request: request,
+                repository: widget.repository,
+                adapter: widget.adapter,
+                scoreCalculator: widget.scoreCalculator,
+                onAnswerFeedback: _onAnswerFeedback,
+                onPairMatched: _onPairMatched,
+                onHintRequested: _onHintRequested,
+                onLoadError: _onLoadError,
+                onCompletionEvent: _onCompletionEvent,
+              ),
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
     if (_useDialogMode) {
       await KhmerPuzzleScreen.showAsDialog(
         context,
@@ -206,6 +244,15 @@ class _PuzzleIntegrationExampleScreenState
         0,
         '[$tag • Attempt ${result.attempts}] ${result.feedbackMessage}',
       );
+    });
+  }
+
+  void _onPairMatched(PuzzleResult result) {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _feedbackLog.insert(0, 'Pair Matched • ${result.feedbackMessage}');
     });
   }
 

@@ -33,7 +33,20 @@ class KidMovementDemoApp extends StatelessWidget {
   }
 }
 
-class KidMovementDemoGame extends KidMovementGame {
+class KidMovementDemoGame extends KidMovementGame
+    with LevelOutcomeEvents, GameplaySession {
+  late final Tiger tiger;
+  late final ElephantGoal elephant;
+
+  // One message component, shown or hidden, so retries never stack copies.
+  final _message = TextComponent(
+    textRenderer: TextPaint(
+      style: const TextStyle(fontSize: 32, color: Colors.white),
+    ),
+    priority: 3,
+    anchor: Anchor.center,
+  );
+
   @override
   Future<void> onLoad() async {
     // Lower priority keeps the background behind the Kid even though the
@@ -45,9 +58,27 @@ class KidMovementDemoGame extends KidMovementGame {
         paint: Paint()..color = const Color(0xFF173A28),
       ),
     );
+    // Sample walls for trying collision by hand; real levels come from M1.
+    walls = WallMap([
+      WallRect(size.x * 0.22, size.y * 0.15, 32, size.y * 0.5),
+      WallRect(size.x * 0.40, size.y * 0.74, size.x * 0.35, 32),
+      WallRect(size.x * 0.68, size.y * 0.18, 120, 90),
+    ]);
+    for (final wall in walls.walls) {
+      add(
+        RectangleComponent(
+          position: Vector2(wall.left, wall.top),
+          size: Vector2(wall.width, wall.height),
+          priority: -1,
+          paint: Paint()..color = const Color(0xFF8D6E4A),
+        ),
+      );
+    }
     add(
       TextComponent(
-        text: 'WASD / arrows to walk · hold Shift to sprint · drag on touch',
+        text:
+            'WASD / arrows to walk · Shift to sprint · '
+            'reach the Elephant, avoid the Tiger',
         textRenderer: TextPaint(
           style: const TextStyle(fontSize: 16, color: Colors.white),
         ),
@@ -56,6 +87,52 @@ class KidMovementDemoGame extends KidMovementGame {
         position: Vector2(size.x / 2, 28),
       ),
     );
+
+    // Sample Tiger patrol and Elephant position; real values come from M1's
+    // level data.
+    tiger = Tiger(
+      position: Vector2(size.x * 0.1, size.y * 0.2),
+      brain: TigerBrain(
+        patrolRoute: [
+          (x: size.x * 0.1, y: size.y * 0.2),
+          (x: size.x * 0.1, y: size.y * 0.85),
+          (x: size.x * 0.3, y: size.y * 0.9),
+        ],
+      ),
+    );
+    elephant = ElephantGoal(position: Vector2(size.x * 0.9, size.y * 0.6));
+    setElephantGoal(elephant);
+    addTiger(tiger);
+
+    _message.position = size / 2;
+    outcomes.listen((outcome) {
+      _message.text = switch (outcome) {
+        LevelOutcome.elephantReached => 'You reached the Elephant!  (R: retry)',
+        LevelOutcome.tigerCaughtKid => 'The Tiger caught you!  (R: retry)',
+      };
+      if (!_message.isMounted) add(_message);
+    });
+
     await super.onLoad();
+  }
+
+  @override
+  void retry() {
+    super.retry();
+    _message.removeFromParent();
+  }
+
+  @override
+  KeyEventResult onKeyEvent(
+    KeyEvent event,
+    Set<LogicalKeyboardKey> keysPressed,
+  ) {
+    if (!isPlaying &&
+        event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.keyR) {
+      retry();
+      return KeyEventResult.handled;
+    }
+    return super.onKeyEvent(event, keysPressed);
   }
 }
