@@ -12,6 +12,7 @@ import 'package:tiger_kid_elephant/features/gameplay/movement/movement_state.dar
 import 'package:tiger_kid_elephant/features/khmer_puzzle/khmer_puzzle.dart';
 import 'package:tiger_kid_elephant/l10n/khmer.dart';
 import 'package:tiger_kid_elephant/screens/game_screen.dart';
+import 'package:tiger_kid_elephant/ui/level_result_dialog.dart';
 
 const _levelId = 'level_01';
 const _request = PuzzleRequest(
@@ -394,7 +395,7 @@ void main() {
     expect(find.text('ជ័យជម្នះ'), findsNothing);
   });
 
-  testWidgets('real tiger catch supports fresh retry and a single route home', (
+  testWidgets('tiger catch supports Retry, Levels, Back, and Home', (
     tester,
   ) async {
     await _loadVillageSprites(tester);
@@ -450,6 +451,22 @@ void main() {
     expect(_villageGame(tester), isNot(same(firstGame)));
     await catchKid();
 
+    await tester.tap(find.text('ជ្រើសរើសកម្រិត'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open Level 1'), findsOneWidget);
+    expect(find.byType(GameScreen, skipOffstage: false), findsNothing);
+
+    await tester.tap(find.text('Open Level 1'));
+    await _finishRouteTransition(tester);
+    await catchKid();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Open Level 1'), findsOneWidget);
+    expect(find.byType(LevelResultDialog), findsNothing);
+
+    await tester.tap(find.text('Open Level 1'));
+    await _finishRouteTransition(tester);
+    await catchKid();
     await tester.tap(find.text('ទំព័រដើម'));
     await tester.pumpAndSettle();
     expect(find.text('Test Home'), findsOneWidget);
@@ -470,11 +487,20 @@ void main() {
       )) {
         game.reportOutcome(otherOutcome);
       }
-      await tester.pump();
+      await _finishRouteTransition(tester);
 
       expect(await competingPuzzle, isNull);
       expect(game.paused, isTrue);
       expect(find.byType(KhmerPuzzleScreen), findsNothing);
+      final dialog = find.byType(LevelResultDialog);
+      expect(dialog, findsOneWidget);
+      final route = ModalRoute.of(tester.element(dialog));
+      expect(route, isA<DialogRoute<LevelResultAction>>());
+      expect(route!.isCurrent, isTrue);
+      await tester.tapAt(const Offset(8, 8));
+      await tester.binding.handlePopRoute();
+      await _finishRouteTransition(tester);
+      expect(dialog, findsOneWidget);
       final (status, otherStatus) = switch (outcome) {
         LevelOutcome.tigerCaughtKid => (
           'ខ្លាចាប់កុមារបានហើយ។',
@@ -490,7 +516,7 @@ void main() {
     });
   }
 
-  testWidgets('dismissing a puzzle cannot resume a finished level', (
+  testWidgets('a level outcome replaces the puzzle and discards its result', (
     tester,
   ) async {
     final game = _OutcomeGame();
@@ -502,13 +528,15 @@ void main() {
     final puzzle = launchPuzzle(_request);
     await _finishRouteTransition(tester);
     expect(find.byType(KhmerPuzzleScreen), findsOneWidget);
+    await _submitAnswer(tester, 'ខ្លា');
 
     game.reportOutcome(LevelOutcome.elephantReached);
-    await tester.binding.handlePopRoute();
+    await _finishRouteTransition(tester);
     await _finishRouteTransition(tester);
 
     expect(await puzzle, isNull);
     expect(game.paused, isTrue);
+    expect(find.byType(KhmerPuzzleScreen, skipOffstage: false), findsNothing);
     expect(find.text('កុមារបានទៅដល់ដំរីហើយ។'), findsOneWidget);
   });
 
