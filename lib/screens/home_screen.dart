@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../features/gameplay/character_sprites.dart';
 import '../l10n/khmer.dart';
 import '../ui/game_theme.dart';
 import 'level_selection_screen.dart';
@@ -66,18 +67,18 @@ class HomeScreen extends StatelessWidget {
                 );
                 final characters = SizedBox(
                   height: wide ? 176 : 152,
-                  child: const Row(
+                  child: Row(
                     textDirection: TextDirection.ltr,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Expanded(child: _HomeCharacter('kid_hero.png')),
-                      Expanded(
-                        flex: 2,
-                        child: _HomeCharacter('elephant_hero.png'),
+                      const Expanded(
+                        child: _HomeCharacter(CharacterSprites.kidReady),
+                      ),
+                      const Expanded(
+                        child: _HomeCharacter(CharacterSprites.elephant),
                       ),
                       Expanded(
-                        flex: 2,
-                        child: _HomeCharacter('tiger_hero.png'),
+                        child: _HomeCharacter(CharacterSprites.tigerWalk.first),
                       ),
                     ],
                   ),
@@ -123,7 +124,7 @@ class _HomeCharacter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Image.asset(
-      'assets/images/characters/$asset',
+      CharacterSprites.asset(asset),
       alignment: Alignment.bottomCenter,
       fit: BoxFit.contain,
       excludeFromSemantics: true,

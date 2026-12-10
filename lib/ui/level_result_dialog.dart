@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../features/gameplay/character_sprites.dart';
 import '../features/gameplay/level_outcome_events.dart';
 import 'game_theme.dart';
 
@@ -38,12 +39,22 @@ class LevelResultDialog extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Image.asset(
-                won
-                    ? 'assets/images/rewards/reward_victory_duo.png'
-                    : 'assets/images/characters/kid_startled.png',
-                height: 72,
-                excludeFromSemantics: true,
+              Wrap(
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final sprite
+                      in won
+                          ? [
+                              CharacterSprites.kidCelebrate,
+                              CharacterSprites.elephant,
+                            ]
+                          : [CharacterSprites.kidStartled])
+                    Image.asset(
+                      CharacterSprites.asset(sprite),
+                      height: 84,
+                      excludeFromSemantics: true,
+                    ),
+                ],
               ),
               Text(
                 won ? 'ជ័យជម្នះ' : 'ល្បែងបានបញ្ចប់',

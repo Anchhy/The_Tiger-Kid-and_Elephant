@@ -76,6 +76,11 @@ flutter:
     - assets/data/levels/level_01.json
     - assets/images/backgrounds/
     - assets/images/characters/
+    - assets/images/characters/Sprites/kid/reactions/
+    - assets/images/characters/Sprites/kid/walk/
+    - assets/images/characters/Sprites/kid/run/
+    - assets/images/characters/Sprites/tiger/walk/
+    - assets/images/characters/Sprites/elephant/walk/
     - assets/images/buttons/
     - assets/images/icons/
     - assets/images/maps/
