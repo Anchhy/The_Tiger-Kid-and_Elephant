@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/khmer.dart';
 import '../integration/puzzle_completion_event.dart';
 import '../integration/puzzle_integration_adapter.dart';
 import '../integration/puzzle_request.dart';
@@ -43,6 +44,7 @@ class KhmerPuzzleScreen extends StatefulWidget {
     this.onHintRequested,
     this.onLoadError,
     this.onClose,
+    this.completionActionLabel,
     this.imageBuilder,
   });
 
@@ -60,6 +62,7 @@ class KhmerPuzzleScreen extends StatefulWidget {
     this.onHintRequested,
     this.onLoadError,
     this.onClose,
+    this.completionActionLabel,
     this.imageBuilder,
   }) : levelId = request.levelId,
        puzzleType = request.puzzleType,
@@ -91,6 +94,9 @@ class KhmerPuzzleScreen extends StatefulWidget {
   final ValueChanged<HintResponse>? onHintRequested;
   final ValueChanged<PuzzleIntegrationError>? onLoadError;
   final VoidCallback? onClose;
+
+  /// Optional return action displayed once the puzzle has ended.
+  final String? completionActionLabel;
   final VocabularyImageBuilder? imageBuilder;
 
   /// Effective M3 [PuzzleRequest] represented by this screen configuration.
@@ -181,11 +187,17 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
   bool _isLoading = true;
   bool _completionEmitted = false;
   String? _errorMessage;
+  bool? _useKhmer;
+  int _loadId = 0;
 
   @override
-  void initState() {
-    super.initState();
-    _initAndLoad();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final useKhmer = usesKhmer(context);
+    if (_useKhmer != useKhmer) {
+      _useKhmer = useKhmer;
+      _initAndLoad();
+    }
   }
 
   @override
@@ -218,14 +230,19 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
   }
 
   Future<void> _loadPuzzle() async {
+    final loadId = ++_loadId;
+    final useKhmer = _useKhmer == true;
     setState(() {
       _isLoading = true;
       _completionEmitted = false;
       _errorMessage = null;
     });
 
-    final outcome = await _adapter.loadPuzzle(widget.effectiveRequest);
-    if (!mounted) {
+    final outcome = await _adapter.loadPuzzle(
+      widget.effectiveRequest,
+      useKhmerDefinitions: useKhmer,
+    );
+    if (!mounted || loadId != _loadId) {
       return;
     }
 
@@ -233,7 +250,9 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
       final error = outcome.error;
       setState(() {
         _puzzle = null;
-        _errorMessage = error?.message ?? 'Failed to load puzzle.';
+        _errorMessage = useKhmer
+            ? 'មិនអាចបើកល្បែងផ្គុំបានទេ។ សូមសាកម្ដងទៀត។'
+            : error?.message ?? 'Failed to load puzzle.';
         _isLoading = false;
       });
       if (error != null) {
@@ -252,7 +271,7 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
     if (_completionEmitted) {
       return;
     }
-    _completionEmitted = true;
+    setState(() => _completionEmitted = true);
     widget.onCompleted?.call(result);
 
     final computedScore = result.isSolved
@@ -281,7 +300,7 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
   @override
   Widget build(BuildContext context) {
     const validator = PuzzleValidationService();
-    const hintService = PuzzleHintService();
+    final hintService = PuzzleHintService(useKhmer: _useKhmer == true);
 
     final body = switch (widget.puzzleType) {
       PuzzleType.pictureMatching => PictureMatchingWidget(
@@ -324,6 +343,21 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
       ),
     };
 
-    return Scaffold(body: SafeArea(child: body));
+    final actionLabel = widget.completionActionLabel;
+    return Scaffold(
+      body: SafeArea(child: body),
+      bottomNavigationBar: _completionEmitted && actionLabel != null
+          ? SafeArea(
+              minimum: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+              child: Center(
+                heightFactor: 1,
+                child: FilledButton(
+                  onPressed: _closeScreen,
+                  child: Text(actionLabel),
+                ),
+              ),
+            )
+          : null,
+    );
   }
 }

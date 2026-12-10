@@ -43,6 +43,7 @@ class PuzzleGenerator {
     bool onlyVerifiedMeaning = false,
     bool requireVerifiedSyllables = true,
     bool requireImage = true,
+    bool useKhmerDefinitions = false,
   }) async {
     final pool = await repository.queryVocabulary(
       VocabularyQuery(
@@ -64,6 +65,7 @@ class PuzzleGenerator {
         vocabularyPool: pool,
         difficulty: difficulty,
         excludeVocabularyIds: excludeVocabularyIds,
+        useKhmerDefinitions: useKhmerDefinitions,
       ),
       PuzzleType.syllableOrdering => _syllableOrderingGenerator.generate(
         vocabularyPool: pool,

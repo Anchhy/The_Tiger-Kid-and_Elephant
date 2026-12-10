@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/khmer.dart';
 import '../models/puzzle_enums.dart';
 import 'angkor_puzzle_theme.dart';
 
@@ -24,10 +25,17 @@ class PuzzleHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final angkor = AngkorPuzzleTheme.of(context);
+    final khmer = usesKhmer(context);
     final (difficultyLabel, badgeColor) = switch (difficulty) {
-      PuzzleDifficulty.easy => ('Easy', angkor.mossAccent),
-      PuzzleDifficulty.medium => ('Medium', angkor.goldAccent),
-      PuzzleDifficulty.hard => ('Hard', angkor.terracottaAccent),
+      PuzzleDifficulty.easy => (khmer ? 'ងាយ' : 'Easy', angkor.mossAccent),
+      PuzzleDifficulty.medium => (
+        khmer ? 'មធ្យម' : 'Medium',
+        angkor.goldAccent,
+      ),
+      PuzzleDifficulty.hard => (
+        khmer ? 'ពិបាក' : 'Hard',
+        angkor.terracottaAccent,
+      ),
     };
 
     return Padding(
@@ -77,13 +85,13 @@ class PuzzleHeader extends StatelessWidget {
                 IconButton(
                   onPressed: onHintPressed,
                   icon: Icon(Icons.lightbulb_outline, color: angkor.goldAccent),
-                  tooltip: 'Hint',
+                  tooltip: khmer ? 'តម្រុយ' : 'Hint',
                 ),
               if (onClosePressed != null)
                 IconButton(
                   onPressed: onClosePressed,
                   icon: Icon(Icons.close, color: angkor.mutedInk),
-                  tooltip: 'Close',
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                 ),
             ],
           ),

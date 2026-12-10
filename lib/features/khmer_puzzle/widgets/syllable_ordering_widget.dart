@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/khmer.dart';
 import '../models/puzzle.dart';
 import '../models/puzzle_result.dart';
 import '../services/puzzle_hint_service.dart';
@@ -172,6 +173,7 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final khmer = usesKhmer(context);
     if (widget.isLoading) {
       return const PuzzleLoadingView();
     }
@@ -186,13 +188,18 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
     final puzzle = widget.puzzle;
     if (puzzle == null) {
       return PuzzleErrorView(
-        message: 'No Syllable Ordering puzzle is available.',
+        message: khmer
+            ? 'មិនមានល្បែងរៀបព្យាង្គទេ។'
+            : 'No Syllable Ordering puzzle is available.',
         onRetry: widget.onRetry,
         onClose: widget.onClose,
       );
     }
 
     final prompt = puzzle.prompt;
+    final meaning = khmer
+        ? puzzle.targetVocabulary.definitionKm
+        : prompt.promptText;
     final chips = prompt.syllableChips;
     final maxHints = prompt.maxHints;
     final hintsUsed = _hintSession?.hintsUsed ?? 0;
@@ -216,9 +223,11 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   PuzzleHeader(
-                    title: 'Syllable Ordering',
+                    title: khmer ? 'រៀបព្យាង្គ' : 'Syllable Ordering',
                     difficulty: prompt.difficulty,
-                    instruction: prompt.instruction,
+                    instruction: khmer
+                        ? 'រៀបព្យាង្គតាមលំដាប់ដើម្បីបង្កើតជាពាក្យ។'
+                        : prompt.instruction,
                     onClosePressed: widget.onClose,
                   ),
                   PuzzleProgress(
@@ -226,14 +235,14 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                     maxAttempts: prompt.maxAttempts,
                     completedSteps: _selectedTileIndices.length,
                     totalSteps: chips.length,
-                    stepLabel: 'Syllables placed',
+                    stepLabel: khmer ? 'ព្យាង្គដែលបានរៀប' : 'Syllables placed',
                   ),
                   Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (prompt.promptText.isNotEmpty)
+                        if (meaning.isNotEmpty)
                           Container(
                             decoration: BoxDecoration(
                               color: angkor.stoneTile,
@@ -248,7 +257,7 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Target meaning',
+                                  khmer ? 'និយមន័យ' : 'Target meaning',
                                   style: Theme.of(context).textTheme.labelMedium
                                       ?.copyWith(
                                         color: angkor.mutedInk,
@@ -257,7 +266,7 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  prompt.promptText,
+                                  meaning,
                                   style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(
                                         color: angkor.inkText,
@@ -269,7 +278,7 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                           ),
                         const SizedBox(height: 16),
                         Text(
-                          'Your word',
+                          khmer ? 'ពាក្យរបស់អ្នក' : 'Your word',
                           style: Theme.of(context).textTheme.labelLarge
                               ?.copyWith(
                                 color: angkor.inkText,
@@ -305,7 +314,9 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                             child: _selectedTileIndices.isEmpty
                                 ? Center(
                                     child: Text(
-                                      'Tap syllables below in order',
+                                      khmer
+                                          ? 'ចុចព្យាង្គខាងក្រោមតាមលំដាប់។'
+                                          : 'Tap syllables below in order',
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodyMedium
@@ -338,7 +349,9 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'Available syllables',
+                          khmer
+                              ? 'ព្យាង្គសម្រាប់ជ្រើសរើស'
+                              : 'Available syllables',
                           style: Theme.of(context).textTheme.labelLarge
                               ?.copyWith(
                                 color: angkor.inkText,
@@ -369,10 +382,11 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                         ],
                         if (_lastResult != null) ...[
                           const SizedBox(height: 14),
-                          PuzzleFeedbackBanner(
-                            message: _lastResult!.feedbackMessage,
-                            isCorrect: _lastResult!.isSolved,
-                            educationalNote: _lastResult!.educationalNote,
+                          PuzzleFeedbackBanner.forAnswer(
+                            context: context,
+                            result: _lastResult!,
+                            finished: _isCompleted,
+                            exampleKm: puzzle.targetVocabulary.exampleKm,
                           ),
                         ],
                         const SizedBox(height: 16),
@@ -406,7 +420,7 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                                 ),
                               ),
                               icon: const Icon(Icons.refresh),
-                              label: const Text('Reset'),
+                              label: Text(khmer ? 'រៀបឡើងវិញ' : 'Reset'),
                             ),
                             FilledButton(
                               onPressed:
@@ -419,7 +433,9 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                                 backgroundColor: angkor.inkText,
                                 foregroundColor: angkor.parchmentSurface,
                               ),
-                              child: const Text('Check Answer'),
+                              child: Text(
+                                khmer ? 'ពិនិត្យចម្លើយ' : 'Check Answer',
+                              ),
                             ),
                           ],
                         ),
@@ -483,7 +499,13 @@ class _SyllableTileButton extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: enabled,
-      label: selected ? 'Remove syllable $label' : 'Select syllable $label',
+      label: usesKhmer(context)
+          ? selected
+                ? 'ដកព្យាង្គ $label ចេញ'
+                : 'ជ្រើសព្យាង្គ $label'
+          : selected
+          ? 'Remove syllable $label'
+          : 'Select syllable $label',
       child: TactilePressScale(
         enabled: enabled,
         child: Material(

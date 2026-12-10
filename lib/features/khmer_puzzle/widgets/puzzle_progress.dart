@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/khmer.dart';
 import 'angkor_puzzle_theme.dart';
 
 /// Reusable progress and remaining-attempts indicator for M3 puzzles.
@@ -10,22 +11,31 @@ class PuzzleProgress extends StatelessWidget {
     required this.maxAttempts,
     this.completedSteps,
     this.totalSteps,
-    this.stepLabel = 'Pairs matched',
+    this.stepLabel,
   });
 
   final int attemptsUsed;
   final int maxAttempts;
   final int? completedSteps;
   final int? totalSteps;
-  final String stepLabel;
+  final String? stepLabel;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final angkor = AngkorPuzzleTheme.of(context);
+    final khmer = usesKhmer(context);
+    String number(int value) => khmer ? khmerNumber(value) : '$value';
+    final steps = stepLabel ?? (khmer ? 'គូដែលបានផ្គូផ្គង' : 'Pairs matched');
+    final attempts = khmer ? 'ឱកាសនៅសល់' : 'Attempts left';
     final remaining = (maxAttempts - attemptsUsed).clamp(0, maxAttempts);
     final hasSteps =
         completedSteps != null && totalSteps != null && totalSteps! > 0;
+    final attemptsText =
+        '$attempts: ${number(remaining)}/${number(maxAttempts)}';
+    final stepsText = hasSteps
+        ? '$steps: ${number(completedSteps!)}/${number(totalSteps!)}'
+        : null;
     final progressValue = hasSteps
         ? (completedSteps! / totalSteps!).clamp(0.0, 1.0)
         : (maxAttempts > 0 ? (remaining / maxAttempts).clamp(0.0, 1.0) : 0.0);
@@ -35,9 +45,7 @@ class PuzzleProgress extends StatelessWidget {
         : (lowAttempts ? angkor.terracottaAccent : angkor.goldAccent);
 
     return Semantics(
-      label: hasSteps
-          ? '$stepLabel: $completedSteps of $totalSteps. Attempts left: $remaining of $maxAttempts.'
-          : 'Attempts left: $remaining of $maxAttempts.',
+      label: [?stepsText, attemptsText].join('. '),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: Column(
@@ -48,16 +56,16 @@ class PuzzleProgress extends StatelessWidget {
               spacing: 12,
               runSpacing: 4,
               children: [
-                if (hasSteps)
+                if (stepsText != null)
                   Text(
-                    '$stepLabel: $completedSteps/$totalSteps',
+                    stepsText,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: angkor.inkText,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 Text(
-                  'Attempts left: $remaining/$maxAttempts',
+                  attemptsText,
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: lowAttempts ? FontWeight.w700 : FontWeight.w500,
                     color: lowAttempts

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/khmer.dart';
 import '../utils/khmer_puzzle_assets.dart';
 import '../utils/khmer_text_utils.dart';
 import 'angkor_puzzle_theme.dart';
@@ -23,11 +24,17 @@ class HintButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final canTap = enabled && remainingHints > 0 && onPressed != null;
     final angkor = AngkorPuzzleTheme.of(context);
+    final khmer = usesKhmer(context);
+    final label = khmer
+        ? 'តម្រុយ (${khmerNumber(remainingHints)}/${khmerNumber(maxHints)})'
+        : 'Hint ($remainingHints/$maxHints)';
 
     return Semantics(
       button: true,
       enabled: canTap,
-      label: 'Hint, $remainingHints of $maxHints remaining',
+      label: khmer
+          ? 'នៅសល់តម្រុយ ${khmerNumber(remainingHints)} ក្នុងចំណោម ${khmerNumber(maxHints)}'
+          : 'Hint, $remainingHints of $maxHints remaining',
       child: OutlinedButton.icon(
         onPressed: canTap ? onPressed : null,
         style: OutlinedButton.styleFrom(
@@ -52,7 +59,7 @@ class HintButton extends StatelessWidget {
             ),
           ),
         ),
-        label: Text('Hint ($remainingHints/$maxHints)'),
+        label: Text(label),
       ),
     );
   }

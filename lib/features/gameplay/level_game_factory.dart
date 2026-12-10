@@ -139,6 +139,8 @@ class VillageTrailGame extends KidMovementGame
       Kid(movement: movement, initialPosition: _center(_level.kidSpawn)),
     );
     setElephantGoal(ElephantGoal(position: _center(_level.elephantGoal)));
+    // Keep the one-shot goal detector idle until every gate is solved.
+    elephantGoal!.visitor = null;
     for (final tiger in _level.tigers) {
       addTiger(
         Tiger(
@@ -210,6 +212,9 @@ class VillageTrailGame extends KidMovementGame
         _lockedPaths.remove(cell)?.removeFromParent();
       }
       _updateWalls();
+      if (_solved.length == gateCount) {
+        elephantGoal!.visitor = kid;
+      }
       _clearedGates.value = _solved.length;
     } finally {
       _openingPuzzle = false;

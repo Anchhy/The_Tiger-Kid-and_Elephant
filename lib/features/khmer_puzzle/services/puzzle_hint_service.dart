@@ -1,3 +1,4 @@
+import '../../../l10n/khmer.dart';
 import '../models/puzzle_enums.dart';
 import '../models/vocabulary_item.dart';
 import 'puzzle_difficulty_service.dart';
@@ -45,7 +46,7 @@ class HintSession {
     final maxHints = _hintService.maxHintsFor(difficulty);
     if (_deliveredHints.length >= maxHints) {
       return HintResponse(
-        text: 'No more hints available for this difficulty level.',
+        text: _hintService._noMoreHints,
         hintsUsed: _deliveredHints.length,
         maxHints: maxHints,
         hasHint: false,
@@ -63,7 +64,7 @@ class HintSession {
       _nextCandidateIndex++;
 
       if (candidate.isNotEmpty &&
-          !candidate.startsWith('No more hints') &&
+          candidate != _hintService._noMoreHints &&
           !_deliveredHints.contains(candidate)) {
         _deliveredHints.add(candidate);
         return HintResponse(
@@ -76,7 +77,9 @@ class HintSession {
     }
 
     return HintResponse(
-      text: 'No additional hints are available for this word.',
+      text: _hintService.useKhmer
+          ? 'មិនមានតម្រុយបន្ថែមសម្រាប់ពាក្យនេះទេ។'
+          : 'No additional hints are available for this word.',
       hintsUsed: _deliveredHints.length,
       maxHints: maxHints,
       hasHint: false,
@@ -86,10 +89,18 @@ class HintSession {
 
 /// Shared progressive hint service for all three Khmer puzzle modes.
 class PuzzleHintService {
-  const PuzzleHintService({PuzzleDifficultyService? difficultyService})
-    : _difficultyService = difficultyService ?? const PuzzleDifficultyService();
+  const PuzzleHintService({
+    PuzzleDifficultyService? difficultyService,
+    this.useKhmer = false,
+  }) : _difficultyService =
+           difficultyService ?? const PuzzleDifficultyService();
 
   final PuzzleDifficultyService _difficultyService;
+  final bool useKhmer;
+
+  String get _noMoreHints => useKhmer
+      ? 'អស់តម្រុយហើយ។'
+      : 'No more hints available for this difficulty level.';
 
   /// Returns the configured hint cap for [difficulty].
   int maxHintsFor(PuzzleDifficulty difficulty) {
@@ -122,8 +133,10 @@ class PuzzleHintService {
   }) {
     final settings = _difficultyService.getSettings(difficulty);
     if (hintIndex < 0 || hintIndex >= settings.maxHints) {
-      return 'No more hints available for this difficulty level.';
+      return _noMoreHints;
     }
+
+    if (useKhmer) return _khmerHint(target, puzzleType, hintIndex);
 
     return switch (puzzleType) {
       PuzzleType.pictureMatching => _pictureMatchingHint(
@@ -142,6 +155,36 @@ class PuzzleHintService {
         hintIndex: hintIndex,
       ),
     };
+  }
+
+  String _khmerHint(VocabularyItem target, PuzzleType type, int index) {
+    final syllables = target.syllables;
+    final definition = target.definitionKm;
+    final word = type == PuzzleType.wordMatching && definition.isNotEmpty
+        ? 'ពាក្យសម្រាប់និយមន័យ «$definition»'
+        : 'ពាក្យនេះ';
+
+    if (index == 0 &&
+        type == PuzzleType.pictureMatching &&
+        definition.isNotEmpty) {
+      return definition;
+    }
+    if (index == 0 && syllables.isNotEmpty) {
+      return '$word មាន ${khmerNumber(syllables.length)} ព្យាង្គ។';
+    }
+    if (index == 1 && syllables.length > 1) {
+      return '$word ចាប់ផ្ដើមដោយព្យាង្គ «${syllables.first}»។';
+    }
+    if (index == 2) {
+      final example = target.exampleKm;
+      if (example.contains(target.khmerWord)) {
+        final sentence = example.replaceAll(target.khmerWord, '…');
+        return '$word អាចប្រើក្នុងប្រយោគនេះ៖ $sentence';
+      }
+      return 'អាននិយមន័យម្ដងទៀត ហើយគិតពីពាក្យដែលអ្នកធ្លាប់ប្រើ។';
+    }
+    final firstLetter = String.fromCharCode(target.khmerWord.runes.first);
+    return '$word ចាប់ផ្ដើមដោយអក្សរ «$firstLetter»។';
   }
 
   String _pickStructuredClue(VocabularyItem target, int hintIndex) {

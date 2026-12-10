@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/khmer.dart';
+import '../models/puzzle_result.dart';
 import '../utils/khmer_text_utils.dart';
 import 'angkor_puzzle_theme.dart';
 
@@ -11,6 +13,28 @@ class PuzzleFeedbackBanner extends StatelessWidget {
     required this.isCorrect,
     this.educationalNote = '',
   });
+
+  factory PuzzleFeedbackBanner.forAnswer({
+    required BuildContext context,
+    required PuzzleResult result,
+    required bool finished,
+    String exampleKm = '',
+  }) {
+    final khmer = usesKhmer(context);
+    return PuzzleFeedbackBanner(
+      message: !khmer
+          ? result.feedbackMessage
+          : switch ((result.isSolved, finished)) {
+              (true, _) => 'ត្រឹមត្រូវ!',
+              (false, true) => 'អស់ឱកាសសាកល្បងហើយ។',
+              (false, false) => 'មិនត្រឹមត្រូវទេ។ សូមសាកម្ដងទៀត។',
+            },
+      isCorrect: result.isSolved,
+      educationalNote: khmer
+          ? (result.isSolved ? exampleKm : '')
+          : result.educationalNote,
+    );
+  }
 
   final String message;
   final bool isCorrect;

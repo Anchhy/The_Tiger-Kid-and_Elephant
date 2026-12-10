@@ -7,6 +7,7 @@ import '../features/gameplay/input/kid_input_game.dart';
 import '../features/gameplay/level_game_factory.dart';
 import '../features/gameplay/level_outcome_events.dart';
 import '../features/khmer_puzzle/khmer_puzzle.dart';
+import '../l10n/khmer.dart';
 import '../ui/direction_pad.dart';
 import '../ui/game_theme.dart';
 import '../ui/gameplay_hud.dart';
@@ -110,13 +111,13 @@ class _GameScreenState extends State<GameScreen> {
       if (request.levelId != widget.levelId) {
         throw const PuzzleRequestException(
           'INVALID_REQUEST',
-          'This puzzle belongs to a different level.',
+          'ល្បែងផ្គុំនេះស្ថិតនៅកម្រិតផ្សេង។',
         );
       }
-    } on PuzzleRequestException catch (error) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.message)));
+    } on PuzzleRequestException {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('មិនអាចបើកល្បែងផ្គុំនៅកម្រិតនេះបានទេ។')),
+      );
       return null;
     }
 
@@ -137,6 +138,7 @@ class _GameScreenState extends State<GameScreen> {
             request: request,
             adapter: widget.puzzleAdapter,
             onCompletionEvent: (event) => completion ??= event,
+            completionActionLabel: 'ត្រឡប់ទៅផ្លូវខ្វាត់ខ្វែង',
           ),
         ),
       );
@@ -148,9 +150,9 @@ class _GameScreenState extends State<GameScreen> {
       final result = completion;
       setState(() {
         _puzzleMessage = switch (result) {
-          null => 'Step off the gate and return to try again.',
-          _ when result.isCorrect => 'Puzzle solved',
-          _ => 'Puzzle attempts exhausted',
+          null => 'ចាកចេញពីច្រក រួចដើរចូលវិញដើម្បីសាកម្ដងទៀត។',
+          _ when result.isCorrect => 'ដោះស្រាយល្បែងផ្គុំបានហើយ!',
+          _ => 'អស់ឱកាសហើយ។ ចាកចេញពីច្រក រួចដើរចូលវិញដើម្បីសាកម្ដងទៀត។',
         };
       });
       return result;
@@ -170,8 +172,8 @@ class _GameScreenState extends State<GameScreen> {
   Widget build(BuildContext context) {
     final levelNumber = int.tryParse(widget.levelId.split('_').last);
     final levelTitle = levelNumber == null
-        ? widget.levelId
-        : 'Level $levelNumber';
+        ? 'កម្រិតល្បែង'
+        : levelTitleKm(levelNumber);
     final game = _game;
     final outcome = _levelOutcome;
     final playfield = GameWidget<FlameGame>(
@@ -179,7 +181,7 @@ class _GameScreenState extends State<GameScreen> {
       game: game,
       errorBuilder: (_, _) => const Center(
         child: Text(
-          'This level could not be loaded. Go back and try again.',
+          'មិនអាចបើកកម្រិតនេះបានទេ។ សូមត្រឡប់ក្រោយ រួចសាកម្ដងទៀត។',
           textAlign: TextAlign.center,
           style: TextStyle(color: parchment),
         ),
@@ -194,9 +196,7 @@ class _GameScreenState extends State<GameScreen> {
         : null;
     final status =
         _puzzleMessage ??
-        (game is VillageTrailGame
-            ? 'Step onto a stone gate to open a puzzle.'
-            : null);
+        (game is VillageTrailGame ? 'ដើរទៅច្រកថ្មដើម្បីបើកល្បែងផ្គុំ។' : null);
 
     return Scaffold(
       backgroundColor: darkJungle,

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/khmer.dart';
 import 'angkor_puzzle_theme.dart';
 
 /// Signature allowing M4 to supply custom vocabulary image rendering.
@@ -8,12 +9,9 @@ typedef VocabularyImageBuilder =
 
 /// Shared loading placeholder for puzzle widgets.
 class PuzzleLoadingView extends StatelessWidget {
-  const PuzzleLoadingView({
-    super.key,
-    this.message = 'Loading Khmer puzzle...',
-  });
+  const PuzzleLoadingView({super.key, this.message});
 
-  final String message;
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +25,10 @@ class PuzzleLoadingView extends StatelessWidget {
             CircularProgressIndicator(color: angkor.goldAccent),
             const SizedBox(height: 16),
             Text(
-              message,
+              message ??
+                  (usesKhmer(context)
+                      ? 'កំពុងបើកល្បែងផ្គុំ…'
+                      : 'Loading Khmer puzzle...'),
               textAlign: TextAlign.center,
               style: Theme.of(
                 context,
@@ -57,6 +58,7 @@ class PuzzleErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final angkor = AngkorPuzzleTheme.of(context);
+    final khmer = usesKhmer(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -80,11 +82,16 @@ class PuzzleErrorView extends StatelessWidget {
                   foregroundColor: angkor.parchmentSurface,
                 ),
                 icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
+                label: Text(khmer ? 'សាកម្ដងទៀត' : 'Retry'),
               ),
             ],
             if (onClose != null)
-              TextButton(onPressed: onClose, child: const Text('Close')),
+              TextButton(
+                onPressed: onClose,
+                child: Text(
+                  MaterialLocalizations.of(context).closeButtonTooltip,
+                ),
+              ),
           ],
         ),
       ),
@@ -97,12 +104,12 @@ class VocabularyImageFrame extends StatelessWidget {
   const VocabularyImageFrame({
     super.key,
     required this.imagePath,
-    this.semanticLabel = 'Vocabulary illustration',
+    this.semanticLabel,
     this.imageBuilder,
   });
 
   final String imagePath;
-  final String semanticLabel;
+  final String? semanticLabel;
   final VocabularyImageBuilder? imageBuilder;
 
   @override
@@ -111,7 +118,9 @@ class VocabularyImageFrame extends StatelessWidget {
 
     return Semantics(
       image: true,
-      label: semanticLabel,
+      label:
+          semanticLabel ??
+          (usesKhmer(context) ? 'រូបភាពពាក្យ' : 'Vocabulary illustration'),
       child: Container(
         constraints: const BoxConstraints(maxHeight: 158, minHeight: 114),
         width: double.infinity,
@@ -181,7 +190,7 @@ class VocabularyImageFrame extends StatelessWidget {
             Icon(Icons.image_outlined, size: 40, color: angkor.mutedInk),
             const SizedBox(height: 8),
             Text(
-              'Image unavailable',
+              usesKhmer(context) ? 'មិនមានរូបភាពទេ' : 'Image unavailable',
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: angkor.mutedInk),

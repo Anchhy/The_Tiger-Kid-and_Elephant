@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/khmer.dart';
 import '../ui/game_theme.dart';
 import 'level_selection_screen.dart';
 
@@ -35,13 +36,13 @@ class HomeScreen extends StatelessWidget {
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= 600;
                 final title = Text(
-                  'The Tiger, Kid, and Elephant',
+                  gameTitleKm,
                   textAlign: wide ? TextAlign.start : TextAlign.center,
                   style: theme.textTheme.headlineLarge?.copyWith(
                     fontSize: wide ? 46 : 36,
                     fontWeight: FontWeight.w800,
                     color: parchment,
-                    height: 1.12,
+                    height: 1.4,
                   ),
                 );
                 final play = FilledButton.icon(
@@ -54,7 +55,7 @@ class HomeScreen extends StatelessWidget {
                     );
                   },
                   icon: const Icon(Icons.play_arrow_rounded),
-                  label: const Text('Play Game'),
+                  label: const Text('ចាប់ផ្ដើមលេង'),
                 );
                 final content = Column(
                   mainAxisSize: MainAxisSize.min,
