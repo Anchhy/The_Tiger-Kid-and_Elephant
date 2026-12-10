@@ -5,7 +5,7 @@ import '../models/puzzle_enums.dart';
 import '../models/vocabulary_item.dart';
 import '../services/puzzle_difficulty_service.dart';
 
-/// Generates Word Matching puzzles (shuffled Khmer words paired with English).
+/// Generates Word Matching puzzles with English meanings or Khmer definitions.
 class WordMatchingGenerator {
   WordMatchingGenerator({
     PuzzleDifficultyService? difficultyService,
@@ -20,13 +20,14 @@ class WordMatchingGenerator {
   /// Builds a Word Matching [Puzzle] from [vocabularyPool].
   ///
   /// Ensures unique vocabulary IDs, unique Khmer words, and unambiguous
-  /// English meanings within the generated round.
+  /// meanings within the generated round.
   Puzzle generate({
     required List<VocabularyItem> vocabularyPool,
     required PuzzleDifficulty difficulty,
     int? pairCountOverride,
     Set<String> excludeVocabularyIds = const {},
     String? puzzleId,
+    bool useKhmerDefinitions = false,
   }) {
     final settings = _difficultyService.getSettings(difficulty);
     final pairCount = pairCountOverride ?? settings.matchingPairCount;
@@ -36,10 +37,13 @@ class WordMatchingGenerator {
       );
     }
 
+    String meaningOf(VocabularyItem item) =>
+        useKhmerDefinitions ? item.definitionKm : item.englishMeaning;
+
     final cleanPool = sanitizeVocabularyPool(
       vocabularyPool,
-      requireEnglish: true,
-    );
+      requireEnglish: !useKhmerDefinitions,
+    ).where((item) => meaningOf(item).trim().isNotEmpty).toList();
     final preferred = cleanPool
         .where(
           (item) => settings.allowedVocabularyTiers.contains(item.difficulty),
@@ -61,21 +65,21 @@ class WordMatchingGenerator {
     final chosen = <VocabularyItem>[];
     final usedIds = <String>{};
     final usedKhmer = <String>{};
-    final usedEnglish = <String>{};
+    final usedMeanings = <String>{};
 
     for (final item in sourceOrder) {
       if (chosen.length >= pairCount) {
         break;
       }
-      final englishKey = item.englishMeaning.trim().toLowerCase();
+      final meaning = meaningOf(item).trim().toLowerCase();
       if (usedIds.contains(item.id) ||
           usedKhmer.contains(item.khmerWord) ||
-          usedEnglish.contains(englishKey)) {
+          usedMeanings.contains(meaning)) {
         continue;
       }
       usedIds.add(item.id);
       usedKhmer.add(item.khmerWord);
-      usedEnglish.add(englishKey);
+      usedMeanings.add(meaning);
       chosen.add(item);
     }
 
@@ -99,7 +103,7 @@ class WordMatchingGenerator {
       rightOptions.add(
         PuzzleOption(
           id: rightId,
-          label: item.englishMeaning,
+          label: meaningOf(item),
           imagePath: item.imagePath,
         ),
       );
@@ -124,7 +128,9 @@ class WordMatchingGenerator {
         puzzleId: resolvedId,
         type: PuzzleType.wordMatching,
         difficulty: difficulty,
-        instruction: 'Match each Khmer word with its English meaning.',
+        instruction: useKhmerDefinitions
+            ? 'ផ្គូផ្គងពាក្យនីមួយៗជាមួយនឹងនិយមន័យរបស់វា។'
+            : 'Match each Khmer word with its English meaning.',
         options: List<PuzzleOption>.unmodifiable(leftOptions),
         rightOptions: List<PuzzleOption>.unmodifiable(rightOptions),
         maxAttempts: settings.maxAttempts,

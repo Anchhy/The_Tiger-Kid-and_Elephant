@@ -318,7 +318,7 @@ class VocabularyItem {
       partOfSpeech: _optionalString(json, 'part_of_speech'),
       definitionKm: _optionalString(json, 'definition_km'),
       definitionEn: _optionalString(json, 'definition_en'),
-      exampleKm: _optionalString(json, 'example_km'),
+      exampleKm: _optionalString(json, 'example_km', fallbackKey: 'exampleKm'),
       exampleEn: _optionalString(json, 'example_en'),
       hints: hints,
       hint: _optionalString(json, 'hint'),

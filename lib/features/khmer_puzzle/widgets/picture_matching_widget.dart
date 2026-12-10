@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/khmer.dart';
 import '../models/puzzle.dart';
 import '../models/puzzle_result.dart';
 import '../services/puzzle_hint_service.dart';
@@ -157,6 +158,7 @@ class _PictureMatchingWidgetState extends State<PictureMatchingWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final khmer = usesKhmer(context);
     if (widget.isLoading) {
       return const PuzzleLoadingView();
     }
@@ -171,7 +173,9 @@ class _PictureMatchingWidgetState extends State<PictureMatchingWidget> {
     final puzzle = widget.puzzle;
     if (puzzle == null) {
       return PuzzleErrorView(
-        message: 'No Picture Matching puzzle is available.',
+        message: khmer
+            ? 'មិនមានល្បែងផ្គូផ្គងរូបភាពទេ។'
+            : 'No Picture Matching puzzle is available.',
         onRetry: widget.onRetry,
         onClose: widget.onClose,
       );
@@ -206,9 +210,11 @@ class _PictureMatchingWidgetState extends State<PictureMatchingWidget> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   PuzzleHeader(
-                    title: 'Picture Matching',
+                    title: khmer ? 'ផ្គូផ្គងរូបភាព' : 'Picture Matching',
                     difficulty: prompt.difficulty,
-                    instruction: prompt.instruction,
+                    instruction: khmer
+                        ? 'ជ្រើសរើសពាក្យដែលត្រូវនឹងរូបភាព។'
+                        : prompt.instruction,
                     onClosePressed: widget.onClose,
                   ),
                   PuzzleProgress(
@@ -222,7 +228,9 @@ class _PictureMatchingWidgetState extends State<PictureMatchingWidget> {
                       children: [
                         VocabularyImageFrame(
                           imagePath: prompt.promptImagePath,
-                          semanticLabel: 'Picture to match with a Khmer word',
+                          semanticLabel: khmer
+                              ? 'រូបភាពសម្រាប់ផ្គូផ្គងជាមួយពាក្យ'
+                              : 'Picture to match with a Khmer word',
                           imageBuilder: widget.imageBuilder,
                         ),
                         const SizedBox(height: 16),
@@ -256,10 +264,11 @@ class _PictureMatchingWidgetState extends State<PictureMatchingWidget> {
                         ],
                         if (_lastResult != null) ...[
                           const SizedBox(height: 14),
-                          PuzzleFeedbackBanner(
-                            message: _lastResult!.feedbackMessage,
-                            isCorrect: _lastResult!.isSolved,
-                            educationalNote: _lastResult!.educationalNote,
+                          PuzzleFeedbackBanner.forAnswer(
+                            context: context,
+                            result: _lastResult!,
+                            finished: _isCompleted,
+                            exampleKm: puzzle.targetVocabulary.exampleKm,
                           ),
                         ],
                         const SizedBox(height: 16),
@@ -285,7 +294,9 @@ class _PictureMatchingWidgetState extends State<PictureMatchingWidget> {
                                   context,
                                 ).parchmentSurface,
                               ),
-                              child: const Text('Submit Answer'),
+                              child: Text(
+                                khmer ? 'ដាក់ចម្លើយ' : 'Submit Answer',
+                              ),
                             ),
                           ],
                         ),

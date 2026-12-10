@@ -1,11 +1,12 @@
 {
-    "name": "tiger_kid_elephant",
-    "short_name": "tiger_kid_elephant",
+    "name": "ខ្លា កុមារ និងដំរី",
+    "short_name": "ខ្លា កុមារ និងដំរី",
+    "lang": "km",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "ល្បែងផ្សងព្រេងសម្រាប់រៀនភាសាខ្មែរ។",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

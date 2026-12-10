@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n/khmer.dart';
 import 'screens/home_screen.dart';
 import 'ui/game_theme.dart';
 
@@ -21,7 +22,10 @@ class TigerKidElephantApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'The Tiger, Kid, and Elephant',
+      title: gameTitleKm,
+      locale: khmerLocale,
+      supportedLocales: const [khmerLocale],
+      localizationsDelegates: khmerLocalizationDelegates,
       debugShowCheckedModeBanner: false,
       theme: gameTheme(),
       home: const HomeScreen(),

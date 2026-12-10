@@ -140,7 +140,10 @@ class PuzzleIntegrationAdapter {
   }
 
   /// Validates [request] and generates a puzzle with structured error handling.
-  Future<PuzzleLoadOutcome> loadPuzzle(PuzzleRequest request) async {
+  Future<PuzzleLoadOutcome> loadPuzzle(
+    PuzzleRequest request, {
+    bool useKhmerDefinitions = false,
+  }) async {
     try {
       request.validate();
       final puzzle = await _generator.generate(
@@ -153,6 +156,7 @@ class PuzzleIntegrationAdapter {
         requireVerifiedSyllables:
             request.configuration.requireVerifiedSyllables,
         requireImage: request.configuration.requireImage,
+        useKhmerDefinitions: useKhmerDefinitions,
       );
       return PuzzleLoadOutcome.success(puzzle);
     } on PuzzleRequestException catch (e) {

@@ -6,6 +6,7 @@ import 'package:tiger_kid_elephant/features/gameplay/config/level_config.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_game_factory.dart';
 import 'package:tiger_kid_elephant/features/khmer_puzzle/khmer_puzzle.dart';
 import 'package:tiger_kid_elephant/main.dart' as app;
+import 'package:tiger_kid_elephant/l10n/khmer.dart';
 import 'package:tiger_kid_elephant/screens/game_screen.dart';
 import 'package:tiger_kid_elephant/ui/direction_pad.dart';
 
@@ -18,36 +19,67 @@ void main() {
   ) async {
     await app.main();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Play Game'));
+    await tester.tap(find.text('ចាប់ផ្ដើមលេង'));
     await tester.pumpAndSettle();
-    expect(find.text('Select Level'), findsOneWidget);
+    expect(find.text('ជ្រើសរើសកម្រិត'), findsOneWidget);
 
-    await tester.tap(find.text('Level 1'));
+    await tester.tap(find.text('កម្រិតទី១'));
     final scene = find.byType(GameWidget<FlameGame>);
-    await _pumpUntil(tester, () => scene.evaluate().length == 1, 'Level 1');
+    await _pumpUntil(tester, () => scene.evaluate().length == 1, 'កម្រិតទី១');
     var game =
         tester.widget<GameWidget<FlameGame>>(scene).game! as VillageTrailGame;
     await _pumpUntil(
       tester,
-      () => game.kid?.isMounted == true,
-      'the player sprite',
+      () => game.kid?.isMounted == true && game.tigers.single.isMounted,
+      'the player and tiger sprites',
     );
 
-    expect(find.text('0 / 3 gates'), findsOneWidget);
+    expect(find.text('ច្រក ០ / ៣'), findsOneWidget);
     const config = level1VillageTrailConfig;
     final tileSize = game.size.x / config.cols;
     final firstGateX = (config.puzzleGates.first.location.col + 0.5) * tileSize;
     final matching = find.byType(WordMatchingWidget);
-    final solved = find.text('Puzzle solved');
+    final solved = find.text('ដោះស្រាយល្បែងផ្គុំបានហើយ!');
+    bool gatesShown(int count) =>
+        find.text('ច្រក ${khmerNumber(count)} / ៣').evaluate().length == 1;
     bool puzzleReady() =>
         matching.evaluate().isNotEmpty &&
         tester.widget<WordMatchingWidget>(matching).puzzle != null;
 
-    await _walk(tester, 1, () => game.paused, 'the checkpoint to open');
-    await _pumpUntil(tester, puzzleReady, 'the word matching puzzle');
-    expect(find.text('Word Matching'), findsOneWidget);
+    Future<void> walkTo(IconData arrow, GridCoord cell) {
+      final x = (cell.col + 0.5) * tileSize;
+      final y = (cell.row + 0.5) * tileSize;
+      bool reached() {
+        if (!game.isPlaying) return true;
+        final position = game.kid!.position;
+        return switch (arrow) {
+          Icons.keyboard_arrow_left => position.x <= x,
+          Icons.keyboard_arrow_right => position.x >= x,
+          Icons.keyboard_arrow_up => position.y <= y,
+          _ => position.y >= y,
+        };
+      }
 
-    final close = find.byTooltip('Close');
+      return _walk(tester, arrow, reached, 'the player to reach $cell');
+    }
+
+    await _walk(
+      tester,
+      Icons.keyboard_arrow_right,
+      () => game.paused,
+      'the checkpoint to open',
+    );
+    await _pumpUntil(tester, puzzleReady, 'the word matching puzzle');
+    expect(find.text('ផ្គូផ្គងពាក្យ'), findsOneWidget);
+    expect(find.text('និយមន័យ'), findsOneWidget);
+    await _tapOption(tester, 'តម្រុយ (៣/៣)');
+    final hint = tester.widget<PuzzleHintBanner>(find.byType(PuzzleHintBanner));
+    expect(hint.hintText, contains('ព្យាង្គ'));
+    _expectKhmerText();
+
+    final close = find.byTooltip('បិទ');
+    await tester.ensureVisible(close);
+    await tester.pump();
     await tester.tap(close);
     await _pumpUntil(tester, () => !game.paused, 'gameplay to resume');
     expect(matching, findsNothing);
@@ -56,65 +88,92 @@ void main() {
     bool leftOfCheckpoint() => game.kid!.position.x < firstGateX - 38;
     await _walk(
       tester,
-      -1,
+      Icons.keyboard_arrow_left,
       leftOfCheckpoint,
       'the player to leave the checkpoint',
     );
-    await _walk(tester, 1, () => game.paused, 'the checkpoint to reopen');
+    await _walk(
+      tester,
+      Icons.keyboard_arrow_right,
+      () => game.paused,
+      'the checkpoint to reopen',
+    );
     await _pumpUntil(tester, puzzleReady, 'the retried word matching puzzle');
 
-    await _solveAndClose(tester, matching, close);
+    await _solveAndReturn(tester, matching);
     await _pumpUntil(
       tester,
-      () =>
-          !game.paused &&
-          solved.evaluate().isNotEmpty &&
-          game.clearedGates.value == 1,
+      () => !game.paused && solved.evaluate().isNotEmpty && gatesShown(1),
       'gameplay to resume with the solved puzzle status',
     );
 
-    expect(find.text('1 / 3 gates'), findsOneWidget);
     await _walk(
       tester,
-      -1,
+      Icons.keyboard_arrow_left,
       leftOfCheckpoint,
       'the player to leave the solved checkpoint',
     );
     await _walk(
       tester,
-      1,
+      Icons.keyboard_arrow_right,
       () => game.kid!.position.x > firstGateX + 82,
       'the player to pass the solved checkpoint',
     );
     expect(matching, findsNothing);
 
-    // Place the Kid at the later gates so the test is stable across emulator
-    // speeds. Flame still detects each gate, tiger collision and goal arrival.
-    for (final gate in config.puzzleGates.skip(1)) {
-      game.kid!.position.setValues(
-        (gate.location.col + 0.5) * tileSize,
-        (gate.location.row + 0.5) * tileSize,
-      );
-      await _pumpUntil(tester, puzzleReady, 'the next word matching puzzle');
-      await _solveAndClose(tester, matching, close);
-      await _pumpUntil(tester, () => !game.paused, 'the next path to open');
-    }
+    await walkTo(Icons.keyboard_arrow_right, const GridCoord(1, 5));
+    final tiger = game.tigers.single;
+    final lastWaypoint = config.tigers.single.patrolWaypoints.last;
+    // Cross the patrol loop after the tiger turns west along its bottom edge.
     await _pumpUntil(
       tester,
-      () => game.clearedGates.value == 3,
+      () =>
+          tiger.brain.patrolIndex == 0 &&
+          tiger.position.x >= lastWaypoint.col * tileSize,
+      'the tiger to leave the crossing',
+      timeout: const Duration(seconds: 15),
+    );
+    await walkTo(Icons.keyboard_arrow_down, const GridCoord(3, 5));
+    await walkTo(Icons.keyboard_arrow_left, const GridCoord(3, 4));
+    await walkTo(Icons.keyboard_arrow_down, const GridCoord(5, 4));
+
+    await _walk(
+      tester,
+      Icons.keyboard_arrow_right,
+      puzzleReady,
+      'the second gate to open',
+    );
+    await _solveAndReturn(tester, matching);
+    await _pumpUntil(
+      tester,
+      () => !game.paused && gatesShown(2),
+      'the second path to open',
+    );
+    await walkTo(Icons.keyboard_arrow_right, const GridCoord(5, 7));
+    await walkTo(Icons.keyboard_arrow_down, const GridCoord(7, 7));
+
+    await _walk(
+      tester,
+      Icons.keyboard_arrow_left,
+      puzzleReady,
+      'the final gate to open',
+    );
+    await _solveAndReturn(tester, matching);
+    await _pumpUntil(
+      tester,
+      () => !game.paused && gatesShown(3),
       'all gates cleared',
     );
-    expect(find.text('3 / 3 gates'), findsOneWidget);
-    game.kid!.position.setFrom(game.elephantGoal!.position);
-    await _pumpUntil(
+    await _walk(
       tester,
-      () => find.text('Victory').evaluate().isNotEmpty,
-      'Victory',
+      Icons.keyboard_arrow_left,
+      () => find.text('ជ័យជម្នះ').evaluate().isNotEmpty,
+      'ជ័យជម្នះ',
     );
     expect(game.paused, isTrue);
 
     final completedGame = game;
-    await tester.tap(find.text('Replay'));
+    await tester.tap(find.text('លេងម្ដងទៀត'));
     await _pumpUntil(tester, () {
       final current = tester.widget<GameWidget<FlameGame>>(scene).game;
       return current is VillageTrailGame &&
@@ -124,21 +183,32 @@ void main() {
     }, 'the new attempt');
     game =
         tester.widget<GameWidget<FlameGame>>(scene).game! as VillageTrailGame;
-    expect(find.text('0 / 3 gates'), findsOneWidget);
+    expect(find.text('ច្រក ០ / ៣'), findsOneWidget);
 
     Future<void> catchKid() async {
-      game.kid!.position.setFrom(game.tigers.single.position);
+      await _walk(
+        tester,
+        Icons.keyboard_arrow_right,
+        puzzleReady,
+        'the first gate to open',
+      );
+      await _solveAndReturn(tester, matching);
+      await _pumpUntil(tester, () => !game.paused, 'the first path to open');
+      await walkTo(Icons.keyboard_arrow_right, const GridCoord(1, 5));
+      await walkTo(Icons.keyboard_arrow_down, const GridCoord(3, 5));
+      // Wait in the open crossing for the patrolling tiger to spot the Kid.
       await _pumpUntil(
         tester,
-        () => find.text('Game Over').evaluate().isNotEmpty,
-        'Game Over',
+        () => find.text('ល្បែងបានបញ្ចប់').evaluate().isNotEmpty,
+        'ល្បែងបានបញ្ចប់',
+        timeout: const Duration(seconds: 15),
       );
       expect(game.paused, isTrue);
     }
 
     await catchKid();
     final lostGame = game;
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('សាកម្ដងទៀត'));
     await _pumpUntil(tester, () {
       final current = tester.widget<GameWidget<FlameGame>>(scene).game;
       return current is VillageTrailGame &&
@@ -149,18 +219,14 @@ void main() {
     game =
         tester.widget<GameWidget<FlameGame>>(scene).game! as VillageTrailGame;
     await catchKid();
-    await tester.tap(find.text('Home').last);
+    await tester.tap(find.text('ទំព័រដើម').last);
     await tester.pumpAndSettle();
-    expect(find.text('Play Game'), findsOneWidget);
+    expect(find.text('ចាប់ផ្ដើមលេង'), findsOneWidget);
     expect(find.byType(GameScreen), findsNothing);
   });
 }
 
-Future<void> _solveAndClose(
-  WidgetTester tester,
-  Finder matching,
-  Finder close,
-) async {
+Future<void> _solveAndReturn(WidgetTester tester, Finder matching) async {
   final puzzle = tester.widget<WordMatchingWidget>(matching).puzzle!;
   expect(puzzle.answerKey.expectedPairs, hasLength(3));
   for (final pair in puzzle.answerKey.expectedPairs.entries) {
@@ -170,14 +236,26 @@ Future<void> _solveAndClose(
     final meaning = puzzle.prompt.rightOptions.singleWhere(
       (option) => option.id == pair.value,
     );
+    expect(
+      meaning.label,
+      puzzle.answerKey.itemsByOptionId[pair.key]!.definitionKm,
+    );
     await _tapOption(tester, word.label);
     await _tapOption(tester, meaning.label);
   }
 
-  expect(find.text('Pairs matched: 3/3'), findsOneWidget);
-  await tester.ensureVisible(close);
-  await tester.pump();
-  await tester.tap(close);
+  expect(find.text('គូដែលបានផ្គូផ្គង: ៣/៣'), findsOneWidget);
+  _expectKhmerText();
+  await tester.tap(find.text('ត្រឡប់ទៅផ្លូវខ្វាត់ខ្វែង'));
+}
+
+void _expectKhmerText() {
+  final latin = RegExp(r'[A-Za-z]');
+  final english = find.byType(Text).evaluate().where((element) {
+    final text = element.widget as Text;
+    return latin.hasMatch(text.data ?? text.textSpan?.toPlainText() ?? '');
+  });
+  expect(english, isEmpty);
 }
 
 Future<void> _tapOption(WidgetTester tester, String label) async {
@@ -190,7 +268,7 @@ Future<void> _tapOption(WidgetTester tester, String label) async {
 
 Future<void> _walk(
   WidgetTester tester,
-  int direction,
+  IconData direction,
   bool Function() reached,
   String description,
 ) async {
@@ -201,9 +279,7 @@ Future<void> _walk(
         pad.evaluate().length == 1 && tester.widget<DirectionPad>(pad).enabled,
     'the touch controls to be enabled',
   );
-  final arrow = find.byIcon(
-    direction < 0 ? Icons.keyboard_arrow_left : Icons.keyboard_arrow_right,
-  );
+  final arrow = find.byIcon(direction);
   final touch = await tester.startGesture(tester.getCenter(arrow));
   try {
     await _pumpUntil(tester, reached, description);
@@ -215,14 +291,15 @@ Future<void> _walk(
 Future<void> _pumpUntil(
   WidgetTester tester,
   bool Function() ready,
-  String description,
-) async {
+  String description, {
+  Duration timeout = const Duration(seconds: 10),
+}) async {
   // Flame schedules frames continuously, so wait for the specific state.
   final timer = Stopwatch()..start();
   while (!ready()) {
-    if (timer.elapsed >= const Duration(seconds: 10)) {
+    if (timer.elapsed >= timeout) {
       fail('Timed out waiting for $description.');
     }
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 25));
   }
 }

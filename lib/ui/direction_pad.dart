@@ -67,7 +67,12 @@ class _DirectionPadState extends State<DirectionPad> {
   Widget _button(MovementDirection direction, IconData icon) {
     final held = _pointers.containsValue(direction);
     return Semantics(
-      label: 'Move ${direction.name}',
+      label: switch (direction) {
+        MovementDirection.up => 'ដើរឡើងលើ',
+        MovementDirection.down => 'ដើរចុះក្រោម',
+        MovementDirection.left => 'ដើរទៅឆ្វេង',
+        MovementDirection.right => 'ដើរទៅស្ដាំ',
+      },
       button: true,
       enabled: widget.enabled,
       child: Listener(

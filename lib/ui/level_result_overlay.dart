@@ -49,15 +49,15 @@ class LevelResultOverlay extends StatelessWidget {
                               excludeFromSemantics: true,
                             ),
                             Text(
-                              won ? 'Victory' : 'Game Over',
+                              won ? 'ជ័យជម្នះ' : 'ល្បែងបានបញ្ចប់',
                               style: Theme.of(context).textTheme.headlineMedium,
                             ),
-                            Text(won ? '$levelTitle completed' : levelTitle),
+                            Text(won ? 'បានបញ្ចប់$levelTitle' : levelTitle),
                             const SizedBox(height: 4),
                             Text(
                               won
-                                  ? 'The Kid reached the elephant'
-                                  : 'The tiger caught the Kid',
+                                  ? 'កុមារបានទៅដល់ដំរីហើយ។'
+                                  : 'ខ្លាចាប់កុមារបានហើយ។',
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 12),
@@ -69,12 +69,14 @@ class LevelResultOverlay extends StatelessWidget {
                                 FilledButton.icon(
                                   onPressed: onRestart,
                                   icon: const Icon(Icons.replay),
-                                  label: Text(won ? 'Replay' : 'Retry'),
+                                  label: Text(
+                                    won ? 'លេងម្ដងទៀត' : 'សាកម្ដងទៀត',
+                                  ),
                                 ),
                                 OutlinedButton.icon(
                                   onPressed: onHome,
                                   icon: const Icon(Icons.home_outlined),
-                                  label: const Text('Home'),
+                                  label: const Text('ទំព័រដើម'),
                                 ),
                               ],
                             ),

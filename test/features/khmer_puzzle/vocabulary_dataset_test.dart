@@ -25,7 +25,7 @@ void main() {
 
   group('Khmer vocabulary dataset', () {
     test(
-      'loads valid Khmer Unicode words and verified syllable segments',
+      'loads Khmer words, definitions, and verified syllable segments',
       () async {
         final loader = KhmerVocabularyLoader();
         final items = await loader.loadVocabulary();
@@ -33,6 +33,7 @@ void main() {
         expect(items, isNotEmpty);
 
         final ids = <String>{};
+        final latin = RegExp(r'[A-Za-z]');
         for (final item in items) {
           expect(ids.add(item.id), isTrue, reason: 'Duplicate id: ${item.id}');
           expect(item.englishMeaning.trim(), isNotEmpty);
@@ -41,6 +42,12 @@ void main() {
             KhmerTextUtils.containsKhmer(item.khmerWord),
             isTrue,
             reason: '${item.id} must contain Khmer Unicode characters',
+          );
+          expect(
+            KhmerTextUtils.containsKhmer(item.definitionKm) &&
+                !latin.hasMatch(item.definitionKm),
+            isTrue,
+            reason: '${item.id} must have a Khmer definition',
           );
           expect(
             KhmerTextUtils.hasValidSyllableSegments(

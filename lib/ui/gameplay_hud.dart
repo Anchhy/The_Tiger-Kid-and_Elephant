@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/khmer.dart';
 import 'game_theme.dart';
 
 class GameplayHud extends StatelessWidget {
@@ -19,7 +20,8 @@ class GameplayHud extends StatelessWidget {
       valueListenable: clearedGates,
       builder: (context, cleared, _) => Semantics(
         liveRegion: true,
-        label: '$cleared of $gateCount puzzle gates cleared',
+        label:
+            'បានបើក ${khmerNumber(cleared)} ក្នុងចំណោមច្រកទាំង ${khmerNumber(gateCount)}',
         excludeSemantics: true,
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -38,7 +40,7 @@ class GameplayHud extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  '$cleared / $gateCount gates',
+                  'ច្រក ${khmerNumber(cleared)} / ${khmerNumber(gateCount)}',
                   style: const TextStyle(color: parchment),
                 ),
               ],

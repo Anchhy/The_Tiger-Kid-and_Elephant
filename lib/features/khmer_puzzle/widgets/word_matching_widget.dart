@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/khmer.dart';
 import '../models/puzzle.dart';
 import '../models/puzzle_result.dart';
 import '../services/puzzle_hint_service.dart';
@@ -195,6 +196,7 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final khmer = usesKhmer(context);
     if (widget.isLoading) {
       return const PuzzleLoadingView();
     }
@@ -209,7 +211,9 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
     final puzzle = widget.puzzle;
     if (puzzle == null) {
       return PuzzleErrorView(
-        message: 'No Word Matching puzzle is available.',
+        message: khmer
+            ? 'មិនមានល្បែងផ្គូផ្គងពាក្យទេ។'
+            : 'No Word Matching puzzle is available.',
         onRetry: widget.onRetry,
         onClose: widget.onClose,
       );
@@ -226,8 +230,8 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
         final contentWidth = constraints.maxWidth.clamp(280.0, 720.0);
         final sideBySide = contentWidth >= 360;
 
-        final khmerColumn = _MatchingColumn(
-          heading: 'Khmer Words',
+        final words = _MatchingColumn(
+          heading: khmer ? 'ពាក្យ' : 'Khmer Words',
           options: prompt.options,
           selectedId: _selectedLeftId,
           matchedIds: _matchedOptionIds,
@@ -236,13 +240,13 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
           onTap: _tapLeft,
         );
 
-        final englishColumn = _MatchingColumn(
-          heading: 'Meanings',
+        final meanings = _MatchingColumn(
+          heading: khmer ? 'និយមន័យ' : 'Meanings',
           options: prompt.rightOptions,
           selectedId: _selectedRightId,
           matchedIds: _matchedOptionIds,
           enabled: !_isCompleted,
-          isKhmer: false,
+          isKhmer: khmer,
           onTap: _tapRight,
         );
 
@@ -256,7 +260,7 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   PuzzleHeader(
-                    title: 'Word Matching',
+                    title: khmer ? 'ផ្គូផ្គងពាក្យ' : 'Word Matching',
                     difficulty: prompt.difficulty,
                     instruction: prompt.instruction,
                     onClosePressed: widget.onClose,
@@ -278,18 +282,18 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
                               ? Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Expanded(child: khmerColumn),
+                                    Expanded(child: words),
                                     const SizedBox(width: 12),
-                                    Expanded(child: englishColumn),
+                                    Expanded(child: meanings),
                                   ],
                                 )
                               : Column(
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    khmerColumn,
+                                    words,
                                     const SizedBox(height: 16),
-                                    englishColumn,
+                                    meanings,
                                   ],
                                 ),
                         ),
@@ -299,10 +303,10 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
                         ],
                         if (_lastResult != null) ...[
                           const SizedBox(height: 14),
-                          PuzzleFeedbackBanner(
-                            message: _lastResult!.feedbackMessage,
-                            isCorrect: _lastResult!.isSolved,
-                            educationalNote: _lastResult!.educationalNote,
+                          PuzzleFeedbackBanner.forAnswer(
+                            context: context,
+                            result: _lastResult!,
+                            finished: _isCompleted,
                           ),
                         ],
                         const SizedBox(height: 16),
@@ -429,7 +433,9 @@ class _MatchingTile extends StatelessWidget {
       button: true,
       selected: isSelected,
       enabled: canTap,
-      label: isMatched ? '$label (matched)' : label,
+      label: isMatched
+          ? '$label (${usesKhmer(context) ? 'បានផ្គូផ្គង' : 'matched'})'
+          : label,
       child: TactilePressScale(
         enabled: canTap,
         child: Material(

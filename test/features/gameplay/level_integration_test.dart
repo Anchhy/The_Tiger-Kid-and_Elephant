@@ -10,6 +10,7 @@ import 'package:tiger_kid_elephant/features/gameplay/level_game_factory.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_outcome_events.dart';
 import 'package:tiger_kid_elephant/features/gameplay/movement/movement_state.dart';
 import 'package:tiger_kid_elephant/features/khmer_puzzle/khmer_puzzle.dart';
+import 'package:tiger_kid_elephant/l10n/khmer.dart';
 import 'package:tiger_kid_elephant/screens/game_screen.dart';
 
 const _levelId = 'level_01';
@@ -167,11 +168,15 @@ void main() {
           .where((item) => {'bus', 'lamp', 'lemon'}.contains(item.id))
           .toList(),
       difficulty: PuzzleDifficulty.easy,
+      useKhmerDefinitions: true,
     );
     for (final viewport in [const Size(320, 640), const Size(640, 320)]) {
       await tester.binding.setSurfaceSize(viewport);
       await tester.pumpWidget(
         MaterialApp(
+          locale: khmerLocale,
+          supportedLocales: const [khmerLocale],
+          localizationsDelegates: khmerLocalizationDelegates,
           theme: AngkorPuzzleTheme.storybookThemeData(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
@@ -189,6 +194,12 @@ void main() {
       await tester.ensureVisible(word);
       expect(word.hitTestable(), findsOneWidget);
       expect(tester.widget<Text>(word).style?.height, 1.5);
+      final definition = find.text(
+        vocabulary.singleWhere((item) => item.id == 'bus').definitionKm,
+      );
+      await tester.ensureVisible(definition);
+      expect(definition.hitTestable(), findsOneWidget);
+      expect(tester.widget<Text>(definition).style?.height, 1.5);
       expect(tester.takeException(), isNull);
     }
   });
@@ -216,7 +227,7 @@ void main() {
       await finger.up();
     }
 
-    expect(find.text('0 / 3 gates'), findsOneWidget);
+    expect(find.text('ច្រក ០ / ៣'), findsOneWidget);
     await walk(Icons.keyboard_arrow_right, const Duration(milliseconds: 1600));
     await _finishRouteTransition(tester);
     expect(find.byType(KhmerPuzzleScreen), findsOneWidget);
@@ -233,12 +244,36 @@ void main() {
     await walk(Icons.keyboard_arrow_right, shortWalk);
     await _finishRouteTransition(tester);
     expect(find.byType(KhmerPuzzleScreen), findsOneWidget);
-    await _solveWordMatching(tester);
-    await tester.binding.handlePopRoute();
+    final puzzle = tester
+        .widget<WordMatchingWidget>(find.byType(WordMatchingWidget))
+        .puzzle!;
+    final word = puzzle.prompt.options.first;
+    final wrongMeaning = puzzle.prompt.rightOptions.firstWhere(
+      (option) => option.id != puzzle.answerKey.expectedPairs[word.id],
+    );
+    for (var attempt = 0; attempt < puzzle.prompt.maxAttempts; attempt++) {
+      await _matchWordPair(
+        tester,
+        khmerWord: word.label,
+        englishMeaning: wrongMeaning.label,
+      );
+    }
+    await tester.tap(find.text('ត្រឡប់ទៅផ្លូវខ្វាត់ខ្វែង'));
     await _finishRouteTransition(tester);
     expect(game.paused, isFalse);
-    expect(find.text('Puzzle solved'), findsOneWidget);
-    expect(find.text('1 / 3 gates'), findsOneWidget);
+    expect(find.text('ច្រក ០ / ៣'), findsOneWidget);
+    expect(find.textContaining('អស់ឱកាសហើយ'), findsOneWidget);
+
+    await walk(Icons.keyboard_arrow_left, shortWalk);
+    await walk(Icons.keyboard_arrow_right, shortWalk);
+    await _finishRouteTransition(tester);
+    expect(find.byType(WordMatchingWidget), findsOneWidget);
+    await _solveWordMatching(tester);
+    await tester.tap(find.text('ត្រឡប់ទៅផ្លូវខ្វាត់ខ្វែង'));
+    await _finishRouteTransition(tester);
+    expect(game.paused, isFalse);
+    expect(find.text('ដោះស្រាយល្បែងផ្គុំបានហើយ!'), findsOneWidget);
+    expect(find.text('ច្រក ១ / ៣'), findsOneWidget);
 
     await walk(Icons.keyboard_arrow_left, shortWalk);
     await walk(Icons.keyboard_arrow_right, shortWalk);
@@ -274,6 +309,15 @@ void main() {
     final tileSize = game.size.x / config.cols;
     Vector2 center(GridCoord cell) =>
         Vector2((cell.col + 0.5) * tileSize, (cell.row + 0.5) * tileSize);
+
+    // Check the goal detector before the final path opens, then restore spawn.
+    final player = game.kid!;
+    final goal = game.elephantGoal!;
+    player.position.setFrom(goal.position);
+    goal.update(0);
+    expect(goal.reached, isFalse);
+    expect(game.outcome, isNull);
+    player.position.setFrom(center(config.kidSpawn));
 
     // The separate loss test exercises the moving tiger. Hold its patrol here
     // so this test can verify the complete route through the walls and gates.
@@ -321,30 +365,33 @@ void main() {
       await _finishRouteTransition(tester);
       expect(game.paused, isFalse);
       expect(game.walls.overlaps(path.x, path.y, 1, 1), isFalse);
-      expect(find.text('${i + 1} / 3 gates'), findsOneWidget);
+      expect(
+        find.text(['ច្រក ១ / ៣', 'ច្រក ២ / ៣', 'ច្រក ៣ / ៣'][i]),
+        findsOneWidget,
+      );
     }
 
     await walkTo(config.elephantGoal);
     expect(game.outcome, LevelOutcome.elephantReached);
     expect(game.paused, isTrue);
-    expect(find.text('Victory'), findsOneWidget);
-    expect(find.text('Level 1 completed'), findsOneWidget);
-    expect(find.text('Next Level'), findsNothing);
+    expect(find.text('ជ័យជម្នះ'), findsOneWidget);
+    expect(find.text('បានបញ្ចប់កម្រិតទី១'), findsOneWidget);
+    expect(find.text('កម្រិតបន្ទាប់'), findsNothing);
     expect(tester.takeException(), isNull);
 
     var oldOutcomeStreamClosed = false;
     game.outcomes.listen((_) {}, onDone: () => oldOutcomeStreamClosed = true);
-    await tester.tap(find.text('Replay'));
+    await tester.tap(find.text('លេងម្ដងទៀត'));
     await _finishRouteTransition(tester);
     final replay = _villageGame(tester);
     expect(replay, isNot(same(game)));
     expect(oldOutcomeStreamClosed, isTrue);
     expect(replay.kid!.position, center(config.kidSpawn));
     expect(replay.outcome, isNull);
-    expect(find.text('0 / 3 gates'), findsOneWidget);
+    expect(find.text('ច្រក ០ / ៣'), findsOneWidget);
     final locked = center(config.puzzleGates.first.tilesToReveal.first);
     expect(replay.walls.overlaps(locked.x, locked.y, 1, 1), isTrue);
-    expect(find.text('Victory'), findsNothing);
+    expect(find.text('ជ័យជម្នះ'), findsNothing);
   });
 
   testWidgets('real tiger catch supports fresh retry and a single route home', (
@@ -391,19 +438,19 @@ void main() {
       expect(game.outcome, LevelOutcome.tigerCaughtKid);
       expect(game.paused, isTrue);
       expect(game.movement.direction.x, 0);
-      expect(find.text('Game Over'), findsOneWidget);
+      expect(find.text('ល្បែងបានបញ្ចប់'), findsOneWidget);
       await finger.cancel();
       return game;
     }
 
     final firstGame = await catchKid();
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('សាកម្ដងទៀត'));
     await _finishRouteTransition(tester);
-    expect(find.text('Game Over'), findsNothing);
+    expect(find.text('ល្បែងបានបញ្ចប់'), findsNothing);
     expect(_villageGame(tester), isNot(same(firstGame)));
     await catchKid();
 
-    await tester.tap(find.text('Home'));
+    await tester.tap(find.text('ទំព័រដើម'));
     await tester.pumpAndSettle();
     expect(find.text('Test Home'), findsOneWidget);
     expect(find.byType(GameScreen, skipOffstage: false), findsNothing);
@@ -430,12 +477,12 @@ void main() {
       expect(find.byType(KhmerPuzzleScreen), findsNothing);
       final (status, otherStatus) = switch (outcome) {
         LevelOutcome.tigerCaughtKid => (
-          'The tiger caught the Kid',
-          'The Kid reached the elephant',
+          'ខ្លាចាប់កុមារបានហើយ។',
+          'កុមារបានទៅដល់ដំរីហើយ។',
         ),
         LevelOutcome.elephantReached => (
-          'The Kid reached the elephant',
-          'The tiger caught the Kid',
+          'កុមារបានទៅដល់ដំរីហើយ។',
+          'ខ្លាចាប់កុមារបានហើយ។',
         ),
       };
       expect(find.text(status), findsOneWidget);
@@ -462,7 +509,7 @@ void main() {
 
     expect(await puzzle, isNull);
     expect(game.paused, isTrue);
-    expect(find.text('The Kid reached the elephant'), findsOneWidget);
+    expect(find.text('កុមារបានទៅដល់ដំរីហើយ។'), findsOneWidget);
   });
 
   for (final solve in [true, false]) {
@@ -523,7 +570,9 @@ void main() {
         expect(game.paused, isFalse);
         expect(find.byType(KhmerPuzzleScreen), findsNothing);
         expect(
-          find.text(solve ? 'Puzzle solved' : 'Puzzle attempts exhausted'),
+          solve
+              ? find.text('ដោះស្រាយល្បែងផ្គុំបានហើយ!')
+              : find.textContaining('អស់ឱកាសហើយ'),
           findsOneWidget,
         );
       },
@@ -545,10 +594,7 @@ void main() {
     expect(result, isNull);
     expect(game.paused, isFalse);
     expect(find.byType(KhmerPuzzleScreen), findsNothing);
-    expect(
-      find.text('This puzzle belongs to a different level.'),
-      findsOneWidget,
-    );
+    expect(find.text('មិនអាចបើកល្បែងផ្គុំនៅកម្រិតនេះបានទេ។'), findsOneWidget);
   });
 
   testWidgets('missing puzzle data can be retried or closed', (tester) async {
@@ -588,7 +634,7 @@ void main() {
   testWidgets('a failed game load displays a recovery message', (tester) async {
     await _mountGame(tester, _MissingLevelGame());
     expect(
-      find.text('This level could not be loaded. Go back and try again.'),
+      find.text('មិនអាចបើកកម្រិតនេះបានទេ។ សូមត្រឡប់ក្រោយ រួចសាកម្ដងទៀត។'),
       findsOneWidget,
     );
   });
