@@ -11,7 +11,7 @@ import '../l10n/khmer.dart';
 import '../ui/direction_pad.dart';
 import '../ui/game_theme.dart';
 import '../ui/gameplay_hud.dart';
-import '../ui/level_result_overlay.dart';
+import '../ui/level_result_dialog.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({
@@ -34,8 +34,13 @@ class _GameScreenState extends State<GameScreen> {
   late Object _attempt;
   StreamSubscription<LevelOutcome>? _outcomeSubscription;
   LevelOutcome? _levelOutcome;
-  bool _puzzleOpen = false;
+  MaterialPageRoute<void>? _puzzleRoute;
   String? _puzzleMessage;
+
+  String get _levelTitle {
+    final levelNumber = int.tryParse(widget.levelId.split('_').last);
+    return levelNumber == null ? 'កម្រិតល្បែង' : levelTitleKm(levelNumber);
+  }
 
   LevelOutcome? get _gameOutcome {
     final game = _game;
@@ -55,17 +60,11 @@ class _GameScreenState extends State<GameScreen> {
       (request) => _requestPuzzle(attempt, request),
     );
     _levelOutcome = null;
-    _puzzleOpen = false;
+    _puzzleRoute = null;
     _puzzleMessage = null;
     if (game is LevelOutcomeEvents) {
       _outcomeSubscription = game.outcomes.listen((outcome) {
-        if (mounted &&
-            _attempt == attempt &&
-            _levelOutcome == null &&
-            ModalRoute.of(context)?.isActive == true) {
-          game.pauseEngine();
-          setState(() => _levelOutcome = outcome);
-        }
+        unawaited(_showResult(attempt, outcome));
       });
     }
   }
@@ -77,12 +76,44 @@ class _GameScreenState extends State<GameScreen> {
     if (game is KidMovementGame) game.movement.clear();
   }
 
-  void _restart() {
-    if (_levelOutcome == null || ModalRoute.of(context)?.isCurrent != true) {
-      return;
+  Future<void> _showResult(Object attempt, LevelOutcome outcome) async {
+    if (!mounted || attempt != _attempt || _levelOutcome != null) return;
+    final gameRoute = ModalRoute.of(context);
+    if (gameRoute == null || !gameRoute.isActive) return;
+
+    _game.pauseEngine();
+    setState(() => _levelOutcome = outcome);
+    final navigator = Navigator.of(context);
+    final puzzleRoute = _puzzleRoute;
+    if (puzzleRoute != null) {
+      if (puzzleRoute.isCurrent) navigator.pop();
+      await puzzleRoute.completed;
     }
-    _endAttempt();
-    setState(_startAttempt);
+    if (!mounted || attempt != _attempt || !gameRoute.isCurrent) return;
+
+    final resultRoute = DialogRoute<LevelResultAction>(
+      context: context,
+      barrierColor: const Color(0xC910281D),
+      barrierDismissible: false,
+      builder: (_) => LevelResultDialog(
+        levelTitle: _levelTitle,
+        outcome: outcome,
+        canLeaveLevel: !gameRoute.isFirst,
+      ),
+    );
+    final action = await navigator.push(resultRoute);
+    await resultRoute.completed;
+    if (!mounted || attempt != _attempt || !gameRoute.isCurrent) return;
+
+    switch (action) {
+      case LevelResultAction.restart:
+        _endAttempt();
+        setState(_startAttempt);
+      case LevelResultAction.home:
+        navigator.popUntil((route) => route.isFirst);
+      case LevelResultAction.levels || null:
+        if (!gameRoute.isFirst) navigator.pop();
+    }
   }
 
   @override
@@ -99,7 +130,7 @@ class _GameScreenState extends State<GameScreen> {
     await Future<void>.value();
     if (!mounted ||
         attempt != _attempt ||
-        _puzzleOpen ||
+        _puzzleRoute != null ||
         _gameOutcome != null) {
       return null;
     }
@@ -124,27 +155,30 @@ class _GameScreenState extends State<GameScreen> {
     final game = _game;
     final shouldResume = !game.paused;
     game.pauseEngine();
+    PuzzleCompletionEvent? completion;
+    final route = MaterialPageRoute<void>(
+      builder: (_) => Theme(
+        data: AngkorPuzzleTheme.storybookThemeData(),
+        child: KhmerPuzzleScreen.fromRequest(
+          request: request,
+          adapter: widget.puzzleAdapter,
+          onCompletionEvent: (event) => completion ??= event,
+          completionActionLabel: 'ត្រឡប់ទៅផ្លូវខ្វាត់ខ្វែង',
+        ),
+      ),
+    );
     setState(() {
-      _puzzleOpen = true;
+      _puzzleRoute = route;
       _puzzleMessage = null;
     });
 
-    PuzzleCompletionEvent? completion;
     try {
-      final route = MaterialPageRoute<void>(
-        builder: (_) => Theme(
-          data: AngkorPuzzleTheme.storybookThemeData(),
-          child: KhmerPuzzleScreen.fromRequest(
-            request: request,
-            adapter: widget.puzzleAdapter,
-            onCompletionEvent: (event) => completion ??= event,
-            completionActionLabel: 'ត្រឡប់ទៅផ្លូវខ្វាត់ខ្វែង',
-          ),
-        ),
-      );
       await Navigator.of(context).push(route);
       await route.completed;
-      if (!mounted || attempt != _attempt || gameRoute?.isActive != true) {
+      if (!mounted ||
+          attempt != _attempt ||
+          gameRoute?.isActive != true ||
+          _gameOutcome != null) {
         return null;
       }
       final result = completion;
@@ -158,7 +192,7 @@ class _GameScreenState extends State<GameScreen> {
       return result;
     } finally {
       if (mounted && attempt == _attempt && gameRoute?.isActive == true) {
-        setState(() => _puzzleOpen = false);
+        setState(() => _puzzleRoute = null);
         if (shouldResume && _gameOutcome == null) {
           game.resumeEngine();
           final appState = WidgetsBinding.instance.lifecycleState;
@@ -170,12 +204,7 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final levelNumber = int.tryParse(widget.levelId.split('_').last);
-    final levelTitle = levelNumber == null
-        ? 'កម្រិតល្បែង'
-        : levelTitleKm(levelNumber);
     final game = _game;
-    final outcome = _levelOutcome;
     final playfield = GameWidget<FlameGame>(
       key: ObjectKey(_attempt),
       game: game,
@@ -191,7 +220,7 @@ class _GameScreenState extends State<GameScreen> {
         ? DirectionPad(
             key: ObjectKey(game),
             movement: game.movement,
-            enabled: !_puzzleOpen && outcome == null,
+            enabled: _puzzleRoute == null && _levelOutcome == null,
           )
         : null;
     final status =
@@ -201,7 +230,7 @@ class _GameScreenState extends State<GameScreen> {
     return Scaffold(
       backgroundColor: darkJungle,
       appBar: AppBar(
-        title: Text(levelTitle),
+        title: Text(_levelTitle),
         actions: [
           if (game is VillageTrailGame)
             Padding(
@@ -213,57 +242,44 @@ class _GameScreenState extends State<GameScreen> {
             ),
         ],
       ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          SafeArea(
-            top: false,
-            child: Column(
-              children: [
-                Expanded(
-                  child: controls == null
-                      ? playfield
-                      : LayoutBuilder(
-                          builder: (context, constraints) {
-                            final wide = constraints.maxWidth >= 500;
-                            return Flex(
-                              direction: wide ? Axis.horizontal : Axis.vertical,
-                              verticalDirection: VerticalDirection.up,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.all(8),
-                                  child: controls,
-                                ),
-                                Expanded(child: playfield),
-                              ],
-                            );
-                          },
-                        ),
-                ),
-                if (status != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 5, 12, 8),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        status,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: parchment),
-                      ),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Expanded(
+              child: controls == null
+                  ? playfield
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        final wide = constraints.maxWidth >= 500;
+                        return Flex(
+                          direction: wide ? Axis.horizontal : Axis.vertical,
+                          verticalDirection: VerticalDirection.up,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: controls,
+                            ),
+                            Expanded(child: playfield),
+                          ],
+                        );
+                      },
                     ),
+            ),
+            if (status != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 5, 12, 8),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    status,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: parchment),
                   ),
-              ],
-            ),
-          ),
-          if (outcome != null)
-            LevelResultOverlay(
-              levelTitle: levelTitle,
-              outcome: outcome,
-              onRestart: _restart,
-              onHome: () =>
-                  Navigator.of(context).popUntil((route) => route.isFirst),
-            ),
-        ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
