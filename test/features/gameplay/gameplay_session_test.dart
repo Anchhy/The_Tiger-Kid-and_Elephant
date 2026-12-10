@@ -3,6 +3,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:tiger_kid_elephant/features/gameplay/character_sprites.dart';
 import 'package:tiger_kid_elephant/features/gameplay/gameplay.dart';
 
 /// Flame's Vector2 stores float32; compare positions to well below a pixel.
@@ -48,16 +49,13 @@ Future<_Scene> _mount(
 }) async {
   await tester.runAsync(() async {
     for (final image in [
-      'kid_idle_map',
-      'kid_walk_map',
-      'kid_run',
-      'tiger_walk_1',
-      'tiger_walk_2',
-      'tiger_walk_3',
-      'tiger_walk_4',
-      'elephant_hero',
+      CharacterSprites.kidReadMap,
+      ...CharacterSprites.kidWalk,
+      ...CharacterSprites.kidRun,
+      ...CharacterSprites.tigerWalk,
+      CharacterSprites.elephant,
     ]) {
-      await Sprite.load('characters/$image.png');
+      await Sprite.load(image);
     }
   });
 

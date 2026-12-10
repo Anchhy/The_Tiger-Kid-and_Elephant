@@ -1,24 +1,16 @@
 import 'package:flame/components.dart';
 
 import '../ai/tiger_brain.dart';
+import '../character_sprites.dart';
 import '../collision/wall_map.dart';
 
-// Flame's Sprite.load resolves paths relative to `assets/images/`.
-const List<String> _walkFrames = [
-  'characters/tiger_walk_1.png',
-  'characters/tiger_walk_2.png',
-  'characters/tiger_walk_3.png',
-  'characters/tiger_walk_4.png',
-];
-
-/// Default wall-collision box, centred on the Tiger. Fixed (like the Kid's)
-/// because the walk frames have different widths.
+/// Default wall-collision box, centred on the Tiger.
 const double defaultTigerCollisionWidth = 64;
 const double defaultTigerCollisionHeight = 44;
 
 /// The Tiger character.
 ///
-/// Renders the existing four-frame walk cycle and moves according to its
+/// Renders a six-frame walk cycle and moves according to its
 /// [TigerBrain] (detection, chase, patrol). Walls and world bounds are handled
 /// by the same collision routine as the Kid.
 ///
@@ -55,7 +47,7 @@ class Tiger extends SpriteComponent {
   /// Solid geometry the Tiger cannot walk through.
   WallMap walls;
 
-  /// Rendered height; width follows each frame's aspect ratio.
+  /// Rendered height; width follows the walk cycle's shared frame size.
   final double targetHeight;
 
   /// Seconds per walk frame while prowling and while chasing.
@@ -79,9 +71,18 @@ class Tiger extends SpriteComponent {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    for (final path in _walkFrames) {
-      _frames.add(await Sprite.load(path));
-    }
+    _frames.addAll(
+      await Future.wait([
+        for (final path in CharacterSprites.tigerWalk)
+          Sprite.load(
+            path,
+            srcPosition: Vector2(0, 66),
+            srcSize: Vector2(250, 168),
+          ),
+      ]),
+    );
+    final frameSize = _frames.first.srcSize;
+    size = frameSize * (targetHeight / frameSize.y);
     _spawnPosition = position.clone();
     _showFrame(0);
   }
@@ -111,8 +112,6 @@ class Tiger extends SpriteComponent {
       return;
     }
 
-    // Advance the walk cycle before moving: the frames differ in width, and
-    // the world bounds below must use the size actually drawn.
     _advanceFrame(dt);
 
     final hunted = target;
@@ -162,9 +161,6 @@ class Tiger extends SpriteComponent {
       return;
     }
     _frameIndex = index;
-    final frame = _frames[index];
-    sprite = frame;
-    // Same height for every frame while keeping each frame's aspect ratio.
-    size = frame.srcSize * (targetHeight / frame.srcSize.y);
+    sprite = _frames[index];
   }
 }

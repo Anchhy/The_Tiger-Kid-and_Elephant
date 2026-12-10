@@ -1,8 +1,7 @@
 import 'package:flame/components.dart';
 
+import '../character_sprites.dart';
 import '../goal/goal_detector.dart';
-
-const String _elephantSprite = 'characters/elephant_hero.png';
 
 /// The Elephant waiting at the level exit, and the goal the Kid must reach.
 ///
@@ -64,7 +63,11 @@ class ElephantGoal extends SpriteComponent {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    final art = await Sprite.load(_elephantSprite);
+    final art = await Sprite.load(
+      CharacterSprites.elephant,
+      srcPosition: Vector2(10, 62),
+      srcSize: Vector2(232, 172),
+    );
     sprite = art;
     size = art.srcSize * (targetHeight / art.srcSize.y);
   }

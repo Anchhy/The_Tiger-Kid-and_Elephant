@@ -1,25 +1,21 @@
 import 'package:flame/components.dart';
+import 'package:flame/sprite.dart';
 
+import '../character_sprites.dart';
 import '../collision/wall_map.dart';
 import '../movement/movement_state.dart';
 
-// Flame's Sprite.load resolves paths relative to `assets/images/`.
-const String _spriteDirectory = 'characters';
 const double _targetHeight = 100;
 
 /// Default wall-collision box, centred on the Kid.
 ///
-/// It is fixed rather than taken from the sprite because the idle, walk and
-/// run artwork have different widths (about 59, 61 and 78 px at 100 px tall);
-/// a sprite-sized box would grow into a wall when the Kid starts running.
+/// It stays fixed while the Kid's pose changes during movement.
 const double defaultKidCollisionWidth = 48;
 const double defaultKidCollisionHeight = 84;
 
 /// The player character.
 ///
-/// Renders one of the existing Kid illustrations depending on whether the
-/// player is idle, walking, or sprinting, and moves according to the supplied
-/// [MovementState].
+/// Shows the Kid reading a map, walking, or running according to [MovementState].
 class Kid extends SpriteComponent {
   Kid({
     required MovementState movement,
@@ -45,7 +41,7 @@ class Kid extends SpriteComponent {
   WallMap walls;
 
   // Empty until loaded, so disabling the Kid before onLoad is safe.
-  Map<KidMotionState, Sprite> _sprites = const {};
+  Map<KidMotionState, SpriteAnimationTicker> _animations = const {};
   Vector2? _spawnPosition;
   KidMotionState _motion = KidMotionState.idle;
   bool _enabled = true;
@@ -67,15 +63,17 @@ class Kid extends SpriteComponent {
   Future<void> onLoad() async {
     await super.onLoad();
 
-    _sprites = <KidMotionState, Sprite>{
-      KidMotionState.idle: await Sprite.load(
-        '$_spriteDirectory/kid_idle_map.png',
+    _animations = {
+      KidMotionState.idle: await _loadAnimation([
+        CharacterSprites.kidReadMap,
+      ], stepTime: 1),
+      KidMotionState.walking: await _loadAnimation(
+        CharacterSprites.kidWalk,
+        stepTime: 0.12,
       ),
-      KidMotionState.walking: await Sprite.load(
-        '$_spriteDirectory/kid_walk_map.png',
-      ),
-      KidMotionState.running: await Sprite.load(
-        '$_spriteDirectory/kid_run.png',
+      KidMotionState.running: await _loadAnimation(
+        CharacterSprites.kidRun,
+        stepTime: 0.075,
       ),
     };
 
@@ -84,6 +82,28 @@ class Kid extends SpriteComponent {
     }
     _spawnPosition = position.clone();
     _applyMotion(_movement.motionState);
+    final frameSize = sprite!.srcSize;
+    size = frameSize * (_targetHeight / frameSize.y);
+  }
+
+  Future<SpriteAnimationTicker> _loadAnimation(
+    List<String> paths, {
+    required double stepTime,
+  }) async {
+    // Use the same crop for every pose so the feet keep their alignment.
+    final frames = await Future.wait([
+      for (final path in paths)
+        Sprite.load(
+          path,
+          srcPosition: Vector2(28, 28),
+          srcSize: Vector2(182, 206),
+        ),
+    ]);
+    return SpriteAnimation.spriteList(
+      frames,
+      stepTime: stepTime,
+      loop: frames.length > 1,
+    ).createTicker();
   }
 
   /// Where the Kid started the level: [initialPosition], or the centre of the
@@ -111,9 +131,7 @@ class Kid extends SpriteComponent {
     }
 
     final direction = _movement.direction;
-    // Pick the sprite before moving: the idle, walk and run artwork differ in
-    // width, and the world bounds below must use the size actually drawn.
-    _applyMotion(_movement.motionState);
+    _applyMotion(_movement.motionState, dt: dt);
 
     final gameSize = findGame()!.size;
     final next = _movement.step(
@@ -136,14 +154,12 @@ class Kid extends SpriteComponent {
     }
   }
 
-  void _applyMotion(KidMotionState motion) {
-    final nextSprite = _sprites[motion];
-    if (nextSprite == null || (motion == _motion && sprite == nextSprite)) {
-      return;
-    }
-    sprite = nextSprite;
-    // Keep the artwork's aspect ratio while giving all states the same height.
-    size = nextSprite.srcSize * (_targetHeight / nextSprite.srcSize.y);
+  void _applyMotion(KidMotionState motion, {double dt = 0}) {
+    final animation = _animations[motion];
+    if (animation == null) return;
+    if (motion != _motion) animation.reset();
+    animation.update(dt);
+    sprite = animation.getSprite();
     _motion = motion;
   }
 }

@@ -3,6 +3,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:tiger_kid_elephant/features/gameplay/character_sprites.dart';
 import 'package:tiger_kid_elephant/features/gameplay/gameplay.dart';
 
 /// The default test surface is 800x600, so the game is the same size.
@@ -22,9 +23,9 @@ Future<Kid> _mount(WidgetTester tester, KidMovementGame game) async {
   // real IO first, so loading inside the widget tree needs no real async.
   await tester.runAsync(() async {
     for (final image in [
-      'characters/kid_idle_map.png',
-      'characters/kid_walk_map.png',
-      'characters/kid_run.png',
+      CharacterSprites.kidReadMap,
+      ...CharacterSprites.kidWalk,
+      ...CharacterSprites.kidRun,
     ]) {
       await Sprite.load(image);
     }
@@ -167,15 +168,21 @@ void main() {
         await _holding(tester, keys, () {
           for (var i = 0; i < 600; i++) {
             game.update(1 / 60);
-            expect(kid.position.x - kid.size.x / 2, greaterThanOrEqualTo(0));
-            expect(kid.position.y - kid.size.y / 2, greaterThanOrEqualTo(0));
+            expect(
+              kid.position.x - kid.size.x / 2,
+              greaterThanOrEqualTo(-_tolerance),
+            );
+            expect(
+              kid.position.y - kid.size.y / 2,
+              greaterThanOrEqualTo(-_tolerance),
+            );
             expect(
               kid.position.x + kid.size.x / 2,
-              lessThanOrEqualTo(_worldWidth + 1e-9),
+              lessThanOrEqualTo(_worldWidth + _tolerance),
             );
             expect(
               kid.position.y + kid.size.y / 2,
-              lessThanOrEqualTo(_worldHeight + 1e-9),
+              lessThanOrEqualTo(_worldHeight + _tolerance),
             );
           }
         });
@@ -266,37 +273,43 @@ void main() {
       expect(replacement.walls, same(wall));
     });
 
-    testWidgets('changing sprite state does not change the collision box', (
-      tester,
-    ) async {
-      final game = _gameWithKidAt(Vector2(300, 300))..walls = wall;
-      final kid = await _mount(tester, game);
-      final box = kid.collisionSize.clone();
+    testWidgets(
+      'walk and run frames advance without changing the collision box',
+      (tester) async {
+        final game = _gameWithKidAt(Vector2(300, 300))..walls = wall;
+        final kid = await _mount(tester, game);
+        final box = kid.collisionSize.clone();
 
-      // Walk up to the wall, then start sprinting against it.
-      await _holding(tester, [LogicalKeyboardKey.keyD], () {
-        _advance(game, frames: 120);
-      });
-      final idleWidth = kid.size.x;
-      await _holding(
-        tester,
-        [LogicalKeyboardKey.shiftLeft, LogicalKeyboardKey.keyD],
-        () {
-          for (var i = 0; i < 30; i++) {
-            game.update(1 / 60);
-            expectOutsideWalls(kid, wall);
-          }
-          expect(kid.size.x, isNot(idleWidth)); // the run sprite is wider
-        },
-      );
+        // Walk up to the wall, then start sprinting against it.
+        await _holding(tester, [LogicalKeyboardKey.keyD], () {
+          game.update(0);
+          final firstWalkFrame = kid.sprite;
+          _advance(game, frames: 120);
+          expect(kid.sprite, isNot(same(firstWalkFrame)));
+        });
+        final walkingSize = kid.size.clone();
+        final firstRunArt = await Sprite.load(CharacterSprites.kidRun.first);
+        await _holding(
+          tester,
+          [LogicalKeyboardKey.shiftLeft, LogicalKeyboardKey.keyD],
+          () {
+            game.update(0);
+            expect(kid.sprite!.image, same(firstRunArt.image));
+            for (var i = 0; i < 12; i++) {
+              game.update(1 / 60);
+              expectOutsideWalls(kid, wall);
+            }
+            expect(kid.sprite!.image, isNot(same(firstRunArt.image)));
+            expect(kid.size, walkingSize);
+          },
+        );
 
-      expect(kid.collisionSize, box);
-    });
+        expect(kid.collisionSize, box);
+      },
+    );
   });
 
   group('regressions', () {
-    // B1: the step was bounded with the previous sprite's width, so starting
-    // to run at the right edge pushed the wider run sprite 8.7px off-screen.
     testWidgets('the sprite stays inside the world when switching to run', (
       tester,
     ) async {

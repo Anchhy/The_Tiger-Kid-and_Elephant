@@ -5,6 +5,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tiger_kid_elephant/features/gameplay/character_sprites.dart';
 import 'package:tiger_kid_elephant/features/gameplay/config/level_config.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_game_factory.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_outcome_events.dart';
@@ -118,12 +119,11 @@ Future<void> _finishRouteTransition(WidgetTester tester) async {
 Future<void> _loadVillageSprites(WidgetTester tester) async {
   await tester.runAsync(() async {
     for (final image in [
-      'characters/kid_idle_map.png',
-      'characters/kid_walk_map.png',
-      'characters/kid_run.png',
-      'characters/elephant_hero.png',
-      for (var frame = 1; frame <= 4; frame++)
-        'characters/tiger_walk_$frame.png',
+      CharacterSprites.kidReadMap,
+      ...CharacterSprites.kidWalk,
+      ...CharacterSprites.kidRun,
+      CharacterSprites.elephant,
+      ...CharacterSprites.tigerWalk,
       'levels/level_stele_checkpoint.png',
     ]) {
       await Sprite.load(image);

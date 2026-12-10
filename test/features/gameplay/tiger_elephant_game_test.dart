@@ -3,6 +3,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:tiger_kid_elephant/features/gameplay/character_sprites.dart';
 import 'package:tiger_kid_elephant/features/gameplay/gameplay.dart';
 
 /// Flame's Vector2 stores float32; compare positions to well below a pixel.
@@ -36,14 +37,11 @@ Future<_Scene> _mount(
 }) async {
   await tester.runAsync(() async {
     for (final image in [
-      'characters/kid_idle_map.png',
-      'characters/kid_walk_map.png',
-      'characters/kid_run.png',
-      'characters/tiger_walk_1.png',
-      'characters/tiger_walk_2.png',
-      'characters/tiger_walk_3.png',
-      'characters/tiger_walk_4.png',
-      'characters/elephant_hero.png',
+      CharacterSprites.kidReadMap,
+      ...CharacterSprites.kidWalk,
+      ...CharacterSprites.kidRun,
+      ...CharacterSprites.tigerWalk,
+      CharacterSprites.elephant,
     ]) {
       await Sprite.load(image);
     }
@@ -339,8 +337,6 @@ void main() {
   });
 
   group('regressions', () {
-    // B2: walk frames differ in width and were swapped after moving, so the
-    // Tiger's sprite poked up to 5.8px past the world edge.
     testWidgets('the Tiger sprite stays inside the world while animating', (
       tester,
     ) async {
