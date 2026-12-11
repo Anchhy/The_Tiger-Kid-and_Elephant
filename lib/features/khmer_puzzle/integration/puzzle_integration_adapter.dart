@@ -8,6 +8,7 @@ import '../services/puzzle_difficulty_service.dart';
 import '../services/puzzle_generator.dart';
 import '../services/puzzle_hint_service.dart';
 import '../services/puzzle_validation_service.dart';
+import '../services/score_calculator.dart';
 import 'puzzle_completion_event.dart';
 import 'puzzle_request.dart';
 
@@ -270,7 +271,10 @@ class PuzzleIntegrationAdapter {
             levelId: request.levelId,
             result: result,
             isCompleted: true,
-            score: roundSolved ? scoreCalculator?.call(result) : null,
+            score: roundSolved
+                ? (scoreCalculator?.call(result) ??
+                      const ScoreCalculator().calculateForResult(result))
+                : null,
           )
         : null;
 

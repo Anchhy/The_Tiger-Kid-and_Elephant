@@ -248,6 +248,12 @@ void main() {
                 puzzle.prompt.syllableChips.length,
                 greaterThanOrEqualTo(2),
               );
+            case PuzzleType.shortWordBuilding:
+              expect(puzzle.prompt.expectedTileCount, greaterThanOrEqualTo(2));
+              expect(
+                puzzle.prompt.syllableChips.length,
+                greaterThanOrEqualTo(puzzle.prompt.expectedTileCount!),
+              );
           }
         }
       }

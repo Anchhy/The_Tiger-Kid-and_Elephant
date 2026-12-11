@@ -39,9 +39,16 @@ class HintButton extends StatelessWidget {
         onPressed: canTap ? onPressed : null,
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 48),
-          backgroundColor: angkor.stoneTile,
+          backgroundColor: canTap
+              ? angkor.stoneSelected.withValues(alpha: 0.55)
+              : angkor.recessedTray,
           foregroundColor: angkor.inkText,
-          side: BorderSide(color: angkor.sandstoneBorder, width: 1.5),
+          side: BorderSide(
+            color: canTap
+                ? angkor.goldAccent
+                : angkor.sandstoneBorder.withValues(alpha: 0.6),
+            width: 1.5,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -67,21 +74,45 @@ class HintButton extends StatelessWidget {
 
 /// Reusable card displaying active hint text with Khmer-safe line height.
 class PuzzleHintBanner extends StatelessWidget {
-  const PuzzleHintBanner({super.key, required this.hintText});
+  const PuzzleHintBanner({
+    super.key,
+    required this.hintText,
+    this.hintNumber,
+    this.maxHints,
+    this.isExhausted = false,
+  });
 
   final String hintText;
+  final int? hintNumber;
+  final int? maxHints;
+  final bool isExhausted;
 
   @override
   Widget build(BuildContext context) {
     final angkor = AngkorPuzzleTheme.of(context);
+    final khmer = usesKhmer(context);
+    final hasStepCount =
+        hintNumber != null && maxHints != null && maxHints! > 0;
+    final badgeTitle = khmer
+        ? (hasStepCount
+              ? 'តម្រុយចង្កៀង ${khmerNumber(hintNumber!)}/${khmerNumber(maxHints!)}'
+              : 'តម្រុយចង្កៀង')
+        : (hasStepCount
+              ? 'Lantern Hint $hintNumber/$maxHints'
+              : 'Lantern Hint');
+
     return Semantics(
       liveRegion: true,
       child: Container(
         decoration: BoxDecoration(
-          color: angkor.stoneSelected.withValues(alpha: 0.48),
+          color: isExhausted
+              ? angkor.recessedTray
+              : angkor.stoneSelected.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: angkor.goldAccent.withValues(alpha: 0.7),
+            color: isExhausted
+                ? angkor.sandstoneBorder
+                : angkor.goldAccent.withValues(alpha: 0.8),
             width: 1.5,
           ),
         ),
@@ -99,14 +130,40 @@ class PuzzleHintBanner extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                hintText,
-                style: KhmerTextUtils.khmerTextStyle(
-                  Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: angkor.inkText,
-                    fontWeight: FontWeight.w500,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: angkor.goldAccent.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      badgeTitle,
+                      style: KhmerTextUtils.khmerTextStyle(
+                        Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: angkor.inkText,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 6),
+                  Text(
+                    hintText,
+                    style: KhmerTextUtils.khmerTextStyle(
+                      Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: angkor.inkText,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

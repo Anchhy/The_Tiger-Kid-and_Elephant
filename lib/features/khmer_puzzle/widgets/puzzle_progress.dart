@@ -53,8 +53,9 @@ class PuzzleProgress extends StatelessWidget {
           children: [
             Wrap(
               alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 12,
-              runSpacing: 4,
+              runSpacing: 6,
               children: [
                 if (stepsText != null)
                   Text(
@@ -64,13 +65,64 @@ class PuzzleProgress extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                Text(
-                  attemptsText,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: lowAttempts ? FontWeight.w700 : FontWeight.w500,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
                     color: lowAttempts
-                        ? angkor.terracottaAccent
-                        : angkor.mutedInk,
+                        ? angkor.terracottaAccent.withValues(alpha: 0.14)
+                        : angkor.stoneTile.withValues(alpha: 0.7),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: lowAttempts
+                          ? angkor.terracottaAccent.withValues(alpha: 0.6)
+                          : angkor.sandstoneBorder.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (maxAttempts > 0 && maxAttempts <= 6) ...[
+                        Row(
+                          key: const Key('puzzle_attempt_hearts'),
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (var i = 0; i < maxAttempts; i++)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 2),
+                                child: Icon(
+                                  i < remaining
+                                      ? Icons.favorite
+                                      : Icons.favorite_border,
+                                  size: 13,
+                                  color: i < remaining
+                                      ? (lowAttempts
+                                            ? angkor.terracottaAccent
+                                            : angkor.terracottaAccent
+                                                  .withValues(alpha: 0.85))
+                                      : angkor.mutedInk.withValues(alpha: 0.45),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      Flexible(
+                        child: Text(
+                          attemptsText,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontWeight: lowAttempts
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                            color: lowAttempts
+                                ? angkor.terracottaAccent
+                                : angkor.inkText,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

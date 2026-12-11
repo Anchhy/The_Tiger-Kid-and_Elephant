@@ -63,6 +63,7 @@ class PuzzlePrompt {
     this.options = const [],
     this.rightOptions = const [],
     this.syllableChips = const [],
+    this.expectedTileCount,
     this.maxAttempts = 3,
     this.maxHints = 2,
   });
@@ -80,8 +81,11 @@ class PuzzlePrompt {
   /// Right-column items for Word Matching.
   final List<PuzzleOption> rightOptions;
 
-  /// Shuffled Khmer syllable segments for Syllable Ordering.
+  /// Shuffled Khmer syllable segments for Syllable Ordering or formation tiles.
   final List<String> syllableChips;
+
+  /// Target tile count when [syllableChips] includes distractors (short words).
+  final int? expectedTileCount;
 
   final int maxAttempts;
   final int maxHints;

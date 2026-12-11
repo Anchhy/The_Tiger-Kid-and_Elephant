@@ -413,6 +413,13 @@ class GameSessionManager extends ChangeNotifier {
                 item.verification.areSyllablesVerified) &&
             allowedTiers.contains(item.difficulty),
       ),
+      PuzzleType.shortWordBuilding => pool.where(
+        (item) =>
+            item.supportsShortWordBuilding &&
+            (!_config.requireVerifiedSyllables ||
+                item.verification.areSyllablesVerified) &&
+            allowedTiers.contains(item.difficulty),
+      ),
     };
     return filtered.length;
   }

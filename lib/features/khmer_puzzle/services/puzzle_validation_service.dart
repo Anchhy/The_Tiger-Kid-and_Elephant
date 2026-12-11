@@ -136,6 +136,34 @@ class PuzzleValidationService {
           isDuplicate: check.isDuplicate,
           validationStatus: check.status,
         );
+
+      case PuzzleType.shortWordBuilding:
+        final expectedTiles = puzzle.answerKey.expectedSyllables.isNotEmpty
+            ? puzzle.answerKey.expectedSyllables
+            : puzzle.targetVocabulary.formationTiles;
+        final expectedWord = puzzle.answerKey.expectedKhmerWord.isNotEmpty
+            ? puzzle.answerKey.expectedKhmerWord
+            : puzzle.targetVocabulary.khmerWord;
+        final check = validateShortWordTiles(
+          target: puzzle.targetVocabulary,
+          selectedTiles: selectedSyllables ?? const [],
+          expectedTiles: expectedTiles,
+          expectedKhmerWord: expectedWord,
+          availableTiles: puzzle.prompt.syllableChips,
+        );
+        return PuzzleResult(
+          puzzleId: puzzle.id,
+          puzzleType: puzzle.type,
+          difficulty: puzzle.difficulty,
+          vocabularyId: puzzle.targetVocabulary.id,
+          isSolved: check.isCorrect,
+          attempts: attempts,
+          hintsUsed: hintsUsed,
+          feedbackMessage: check.feedbackMessage,
+          educationalNote: check.educationalNote,
+          isDuplicate: check.isDuplicate,
+          validationStatus: check.status,
+        );
     }
   }
 
@@ -455,6 +483,78 @@ class PuzzleValidationService {
     return const ValidationResult(
       isCorrect: false,
       feedbackMessage: 'Incorrect syllable order. Try rearranging them!',
+    );
+  }
+
+  /// Validates an ordered selection of Khmer consonant/vowel tiles building
+  /// a short Khmer word against [expectedTiles] and [expectedKhmerWord].
+  ValidationResult validateShortWordTiles({
+    required VocabularyItem target,
+    required List<String> selectedTiles,
+    required List<String> expectedTiles,
+    String? expectedKhmerWord,
+    List<String>? availableTiles,
+  }) {
+    final goalWord = (expectedKhmerWord != null && expectedKhmerWord.isNotEmpty)
+        ? expectedKhmerWord
+        : target.khmerWord;
+
+    if (selectedTiles.isEmpty) {
+      return const ValidationResult(
+        isCorrect: false,
+        status: AnswerValidationStatus.invalidInput,
+        feedbackMessage: 'Please tap tiles to build the short Khmer word.',
+      );
+    }
+
+    if (selectedTiles.any((tile) => tile.isEmpty)) {
+      return const ValidationResult(
+        isCorrect: false,
+        status: AnswerValidationStatus.invalidInput,
+        feedbackMessage: 'Empty Khmer tiles are not allowed.',
+      );
+    }
+
+    final pool = availableTiles ?? expectedTiles;
+    if (!_usesValidSegmentCounts(selectedTiles, pool)) {
+      return const ValidationResult(
+        isCorrect: false,
+        isDuplicate: true,
+        status: AnswerValidationStatus.invalidInput,
+        feedbackMessage: 'Only available Khmer tiles may be used once each.',
+      );
+    }
+
+    if (selectedTiles.length < expectedTiles.length) {
+      return ValidationResult(
+        isCorrect: false,
+        status: AnswerValidationStatus.invalidInput,
+        feedbackMessage:
+            'Incomplete word: place all ${expectedTiles.length} tiles.',
+      );
+    }
+
+    if (selectedTiles.length != expectedTiles.length) {
+      return const ValidationResult(
+        isCorrect: false,
+        status: AnswerValidationStatus.invalidInput,
+        feedbackMessage: 'Tile count does not match the target short word.',
+      );
+    }
+
+    final assembledWord = selectedTiles.join();
+    if (_listsEqual(selectedTiles, expectedTiles) &&
+        assembledWord == goalWord) {
+      return ValidationResult(
+        isCorrect: true,
+        feedbackMessage: 'Well done! $goalWord (${target.englishMeaning}).',
+        educationalNote: target.educationalNote,
+      );
+    }
+
+    return const ValidationResult(
+      isCorrect: false,
+      feedbackMessage: 'Not quite right. Check the consonant and vowel tiles!',
     );
   }
 

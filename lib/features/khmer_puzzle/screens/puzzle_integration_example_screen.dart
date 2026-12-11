@@ -11,7 +11,9 @@ import '../repositories/khmer_puzzle_repository.dart';
 import '../services/puzzle_hint_service.dart';
 import '../widgets/angkor_puzzle_theme.dart';
 import '../widgets/game_ui_components.dart';
-import 'khmer_puzzle_screen.dart';
+import 'picture_matching_screen.dart';
+import 'short_word_building_screen.dart';
+import 'syllable_ordering_screen.dart';
 import 'word_matching_screen.dart';
 
 /// Checkpoint status tracked by the example host simulating M2/M5 maze state.
@@ -77,18 +79,31 @@ class _PuzzleIntegrationExampleScreenState
         'requireImage': false,
       },
     },
+    {
+      'levelId': 'level_01_village_short_word',
+      'puzzleType': 'short_word_building',
+      'difficulty': 'easy',
+      'category': 'daily_life',
+      'configuration': {
+        'targetVocabularyId': 'hand',
+        'requireVerifiedSyllables': true,
+        'requireImage': false,
+      },
+    },
   ];
 
   static const Map<String, String> _checkpointTitles = {
     'level_01_village_picture': 'Village Gate (Picture)',
     'level_02_tonle_sap_words': 'Tonle Sap Dock (Words)',
     'level_03_angkor_syllables': 'Angkor Stele (Syllables)',
+    'level_01_village_short_word': 'Village Trail (Short Word)',
   };
 
   final Map<String, CheckpointGateState> _gateStates = {
     'level_01_village_picture': CheckpointGateState.locked,
     'level_02_tonle_sap_words': CheckpointGateState.locked,
     'level_03_angkor_syllables': CheckpointGateState.locked,
+    'level_01_village_short_word': CheckpointGateState.locked,
   };
 
   final List<String> _feedbackLog = [];
@@ -126,9 +141,9 @@ class _PuzzleIntegrationExampleScreenState
       );
     });
 
-    if (request.puzzleType == PuzzleType.wordMatching) {
-      if (_useDialogMode) {
-        await WordMatchingScreen.showAsOverlay(
+    if (_useDialogMode) {
+      await switch (request.puzzleType) {
+        PuzzleType.wordMatching => WordMatchingScreen.showAsOverlay(
           context,
           request: request,
           repository: widget.repository,
@@ -139,33 +154,57 @@ class _PuzzleIntegrationExampleScreenState
           onHintRequested: _onHintRequested,
           onLoadError: _onLoadError,
           onCompletionEvent: _onCompletionEvent,
-        );
-      } else {
-        await Navigator.of(context).push<void>(
-          MaterialPageRoute<void>(
-            builder: (_) => Theme(
-              data: AngkorPuzzleTheme.storybookThemeData(),
-              child: WordMatchingScreen.fromRequest(
-                request: request,
-                repository: widget.repository,
-                adapter: widget.adapter,
-                scoreCalculator: widget.scoreCalculator,
-                onAnswerFeedback: _onAnswerFeedback,
-                onPairMatched: _onPairMatched,
-                onHintRequested: _onHintRequested,
-                onLoadError: _onLoadError,
-                onCompletionEvent: _onCompletionEvent,
-              ),
-            ),
-          ),
-        );
-      }
+        ),
+        PuzzleType.pictureMatching => PictureMatchingScreen.showAsOverlay(
+          context,
+          request: request,
+          repository: widget.repository,
+          adapter: widget.adapter,
+          scoreCalculator: widget.scoreCalculator,
+          onAnswerFeedback: _onAnswerFeedback,
+          onHintRequested: _onHintRequested,
+          onLoadError: _onLoadError,
+          onCompletionEvent: _onCompletionEvent,
+        ),
+        PuzzleType.syllableOrdering => SyllableOrderingScreen.showAsOverlay(
+          context,
+          request: request,
+          repository: widget.repository,
+          adapter: widget.adapter,
+          scoreCalculator: widget.scoreCalculator,
+          onAnswerFeedback: _onAnswerFeedback,
+          onHintRequested: _onHintRequested,
+          onLoadError: _onLoadError,
+          onCompletionEvent: _onCompletionEvent,
+        ),
+        PuzzleType.shortWordBuilding => ShortWordBuildingScreen.showAsOverlay(
+          context,
+          request: request,
+          repository: widget.repository,
+          adapter: widget.adapter,
+          scoreCalculator: widget.scoreCalculator,
+          onAnswerFeedback: _onAnswerFeedback,
+          onHintRequested: _onHintRequested,
+          onLoadError: _onLoadError,
+          onCompletionEvent: _onCompletionEvent,
+        ),
+      };
       return;
     }
 
-    if (_useDialogMode) {
-      await KhmerPuzzleScreen.showAsDialog(
-        context,
+    final Widget screen = switch (request.puzzleType) {
+      PuzzleType.wordMatching => WordMatchingScreen.fromRequest(
+        request: request,
+        repository: widget.repository,
+        adapter: widget.adapter,
+        scoreCalculator: widget.scoreCalculator,
+        onAnswerFeedback: _onAnswerFeedback,
+        onPairMatched: _onPairMatched,
+        onHintRequested: _onHintRequested,
+        onLoadError: _onLoadError,
+        onCompletionEvent: _onCompletionEvent,
+      ),
+      PuzzleType.pictureMatching => PictureMatchingScreen.fromRequest(
         request: request,
         repository: widget.repository,
         adapter: widget.adapter,
@@ -174,26 +213,35 @@ class _PuzzleIntegrationExampleScreenState
         onHintRequested: _onHintRequested,
         onLoadError: _onLoadError,
         onCompletionEvent: _onCompletionEvent,
-      );
-    } else {
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) => Theme(
-            data: AngkorPuzzleTheme.storybookThemeData(),
-            child: KhmerPuzzleScreen.fromRequest(
-              request: request,
-              repository: widget.repository,
-              adapter: widget.adapter,
-              scoreCalculator: widget.scoreCalculator,
-              onAnswerFeedback: _onAnswerFeedback,
-              onHintRequested: _onHintRequested,
-              onLoadError: _onLoadError,
-              onCompletionEvent: _onCompletionEvent,
-            ),
-          ),
-        ),
-      );
-    }
+      ),
+      PuzzleType.syllableOrdering => SyllableOrderingScreen.fromRequest(
+        request: request,
+        repository: widget.repository,
+        adapter: widget.adapter,
+        scoreCalculator: widget.scoreCalculator,
+        onAnswerFeedback: _onAnswerFeedback,
+        onHintRequested: _onHintRequested,
+        onLoadError: _onLoadError,
+        onCompletionEvent: _onCompletionEvent,
+      ),
+      PuzzleType.shortWordBuilding => ShortWordBuildingScreen.fromRequest(
+        request: request,
+        repository: widget.repository,
+        adapter: widget.adapter,
+        scoreCalculator: widget.scoreCalculator,
+        onAnswerFeedback: _onAnswerFeedback,
+        onHintRequested: _onHintRequested,
+        onLoadError: _onLoadError,
+        onCompletionEvent: _onCompletionEvent,
+      ),
+    };
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            Theme(data: AngkorPuzzleTheme.storybookThemeData(), child: screen),
+      ),
+    );
   }
 
   Future<void> _triggerInvalidRequest() async {

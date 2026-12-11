@@ -65,4 +65,22 @@ class KhmerTextUtils {
     }
     return syllables.join() == khmerWord;
   }
+
+  /// Verifies curated Consonant/Vowel/Subscript formation tiles form [khmerWord].
+  ///
+  /// Unlike syllables, dependent vowel tiles (`ា`, `ៃ`, `ោ`) naturally appear
+  /// after the onset tile, so only the opening onset tile must avoid leading
+  /// combining marks, and at least 2 tiles must join identically to [khmerWord].
+  static bool hasValidFormationTiles(String khmerWord, List<String> tiles) {
+    if (khmerWord.isEmpty || tiles.length < 2) {
+      return false;
+    }
+    if (tiles.any((tile) => tile.isEmpty)) {
+      return false;
+    }
+    if (_leadingCombiningMark.hasMatch(tiles.first)) {
+      return false;
+    }
+    return tiles.join() == khmerWord;
+  }
 }

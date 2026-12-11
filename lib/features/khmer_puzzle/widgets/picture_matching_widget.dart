@@ -260,7 +260,12 @@ class _PictureMatchingWidgetState extends State<PictureMatchingWidget> {
                         ),
                         if (_activeHint != null) ...[
                           const SizedBox(height: 14),
-                          PuzzleHintBanner(hintText: _activeHint!),
+                          PuzzleHintBanner(
+                            hintText: _activeHint!,
+                            hintNumber: hintsUsed,
+                            maxHints: maxHints,
+                            isExhausted: remainingHints == 0,
+                          ),
                         ],
                         if (_lastResult != null) ...[
                           const SizedBox(height: 14),
@@ -269,6 +274,12 @@ class _PictureMatchingWidgetState extends State<PictureMatchingWidget> {
                             result: _lastResult!,
                             finished: _isCompleted,
                             exampleKm: puzzle.targetVocabulary.exampleKm,
+                            remainingAttempts:
+                                (prompt.maxAttempts - _attemptsUsed).clamp(
+                                  0,
+                                  prompt.maxAttempts,
+                                ),
+                            maxAttempts: prompt.maxAttempts,
                           ),
                         ],
                         const SizedBox(height: 16),
@@ -287,12 +298,24 @@ class _PictureMatchingWidgetState extends State<PictureMatchingWidget> {
                               onPressed: canSubmit ? _submitAnswer : null,
                               style: FilledButton.styleFrom(
                                 minimumSize: const Size(140, 48),
-                                backgroundColor: AngkorPuzzleTheme.of(
-                                  context,
-                                ).inkText,
-                                foregroundColor: AngkorPuzzleTheme.of(
-                                  context,
-                                ).parchmentSurface,
+                                backgroundColor:
+                                    Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? AngkorPuzzleTheme.of(context).goldAccent
+                                    : const Color(0xFFF1CE7F),
+                                foregroundColor:
+                                    Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? AngkorPuzzleTheme.of(
+                                        context,
+                                      ).parchmentSurface
+                                    : const Color(0xFF10281D),
+                                side: BorderSide(
+                                  color: AngkorPuzzleTheme.of(
+                                    context,
+                                  ).goldAccent,
+                                  width: 1.5,
+                                ),
                               ),
                               child: Text(
                                 khmer ? 'ដាក់ចម្លើយ' : 'Submit Answer',

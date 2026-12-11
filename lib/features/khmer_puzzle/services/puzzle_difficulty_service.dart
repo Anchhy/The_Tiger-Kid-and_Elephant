@@ -10,6 +10,8 @@ class DifficultySettings {
     required this.maxHints,
     required this.allowDirectClue,
     required this.allowedVocabularyTiers,
+    this.maxSyllables = 2,
+    this.preferSingleSyllable = false,
   });
 
   /// Number of choices in Picture Matching.
@@ -30,6 +32,12 @@ class DifficultySettings {
   /// Vocabulary difficulty tiers eligible for selection at this level.
   final Set<PuzzleDifficulty> allowedVocabularyTiers;
 
+  /// Preferred maximum Khmer syllable count for short-word focus (`1`–`2`).
+  final int maxSyllables;
+
+  /// Whether single-syllable Khmer words should be prioritized first.
+  final bool preferSingleSyllable;
+
   DifficultySettings copyWith({
     int? optionCount,
     int? matchingPairCount,
@@ -37,6 +45,8 @@ class DifficultySettings {
     int? maxHints,
     bool? allowDirectClue,
     Set<PuzzleDifficulty>? allowedVocabularyTiers,
+    int? maxSyllables,
+    bool? preferSingleSyllable,
   }) {
     return DifficultySettings(
       optionCount: optionCount ?? this.optionCount,
@@ -46,6 +56,8 @@ class DifficultySettings {
       allowDirectClue: allowDirectClue ?? this.allowDirectClue,
       allowedVocabularyTiers:
           allowedVocabularyTiers ?? this.allowedVocabularyTiers,
+      maxSyllables: maxSyllables ?? this.maxSyllables,
+      preferSingleSyllable: preferSingleSyllable ?? this.preferSingleSyllable,
     );
   }
 
@@ -59,6 +71,8 @@ class DifficultySettings {
       'allowedVocabularyTiers': allowedVocabularyTiers
           .map((tier) => tier.name)
           .toList(growable: false),
+      'maxSyllables': maxSyllables,
+      'preferSingleSyllable': preferSingleSyllable,
     };
   }
 
@@ -67,6 +81,26 @@ class DifficultySettings {
     final matchingPairCount = _readInt(json, 'matchingPairCount', min: 2);
     final maxAttempts = _readInt(json, 'maxAttempts', min: 1);
     final maxHints = _readInt(json, 'maxHints', min: 0);
+
+    final rawMaxSyllables = json['maxSyllables'];
+    final int maxSyllables;
+    if (rawMaxSyllables == null) {
+      maxSyllables = 2;
+    } else if (rawMaxSyllables is int && rawMaxSyllables >= 1) {
+      maxSyllables = rawMaxSyllables;
+    } else {
+      throw const FormatException('"maxSyllables" must be an integer >= 1.');
+    }
+
+    final rawPreferSingle = json['preferSingleSyllable'];
+    final bool preferSingleSyllable;
+    if (rawPreferSingle == null) {
+      preferSingleSyllable = false;
+    } else if (rawPreferSingle is bool) {
+      preferSingleSyllable = rawPreferSingle;
+    } else {
+      throw const FormatException('"preferSingleSyllable" must be a boolean.');
+    }
 
     final rawAllowDirectClue = json['allowDirectClue'];
     if (rawAllowDirectClue is! bool) {
@@ -97,6 +131,8 @@ class DifficultySettings {
       maxHints: maxHints,
       allowDirectClue: rawAllowDirectClue,
       allowedVocabularyTiers: Set.unmodifiable(tiers),
+      maxSyllables: maxSyllables,
+      preferSingleSyllable: preferSingleSyllable,
     );
   }
 
@@ -200,6 +236,10 @@ class LevelDifficultyProfile {
       'picturematching' || 'picture_matching' => PuzzleType.pictureMatching,
       'wordmatching' || 'word_matching' => PuzzleType.wordMatching,
       'syllableordering' || 'syllable_ordering' => PuzzleType.syllableOrdering,
+      'shortwordbuilding' ||
+      'short_word_building' ||
+      'wordbuilding' ||
+      'word_building' => PuzzleType.shortWordBuilding,
       _ => throw FormatException('Unknown puzzleType: $raw'),
     };
   }
@@ -223,6 +263,8 @@ class PuzzleDifficultyService {
       maxHints: 3,
       allowDirectClue: true,
       allowedVocabularyTiers: {PuzzleDifficulty.easy},
+      maxSyllables: 2,
+      preferSingleSyllable: true,
     ),
     PuzzleDifficulty.medium: DifficultySettings(
       optionCount: 4,
@@ -231,6 +273,8 @@ class PuzzleDifficultyService {
       maxHints: 2,
       allowDirectClue: true,
       allowedVocabularyTiers: {PuzzleDifficulty.easy, PuzzleDifficulty.medium},
+      maxSyllables: 2,
+      preferSingleSyllable: false,
     ),
     PuzzleDifficulty.hard: DifficultySettings(
       optionCount: 5,
@@ -239,6 +283,8 @@ class PuzzleDifficultyService {
       maxHints: 1,
       allowDirectClue: false,
       allowedVocabularyTiers: {PuzzleDifficulty.medium, PuzzleDifficulty.hard},
+      maxSyllables: 2,
+      preferSingleSyllable: false,
     ),
   };
 

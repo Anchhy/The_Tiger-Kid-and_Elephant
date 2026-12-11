@@ -10,6 +10,7 @@ import '../models/puzzle_result.dart';
 import '../repositories/khmer_puzzle_repository.dart';
 import '../services/puzzle_hint_service.dart';
 import '../services/puzzle_validation_service.dart';
+import '../services/score_calculator.dart';
 import '../widgets/angkor_puzzle_theme.dart';
 import '../widgets/picture_matching_widget.dart';
 import '../widgets/puzzle_state_views.dart';
@@ -277,7 +278,7 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
     final computedScore = result.isSolved
         ? (widget.scoreCalculator?.call(result) ??
               _adapter.scoreCalculator?.call(result) ??
-              result.score)
+              const ScoreCalculator().calculateForResult(result))
         : null;
 
     final event = PuzzleCompletionEvent.fromResult(
@@ -329,7 +330,8 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
         validator: validator,
         hintService: hintService,
       ),
-      PuzzleType.syllableOrdering => SyllableOrderingWidget(
+      PuzzleType.syllableOrdering ||
+      PuzzleType.shortWordBuilding => SyllableOrderingWidget(
         puzzle: _puzzle,
         isLoading: _isLoading,
         errorMessage: _errorMessage,
@@ -340,6 +342,7 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
         onHintRequested: widget.onHintRequested,
         validator: validator,
         hintService: hintService,
+        imageBuilder: widget.imageBuilder,
       ),
     };
 
