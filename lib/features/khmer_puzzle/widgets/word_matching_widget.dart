@@ -184,7 +184,9 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
     if (_hintsUsed >= maxHints) {
       widget.onHintRequested?.call(
         HintResponse(
-          text: 'No additional hints are available for this round.',
+          text: usesKhmer(context)
+              ? 'អស់តម្រុយសម្រាប់ជុំនេះហើយ។'
+              : 'No additional hints are available for this round.',
           hintsUsed: _hintsUsed,
           maxHints: maxHints,
           hasHint: false,
@@ -343,7 +345,12 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
                         ),
                         if (_activeHint != null) ...[
                           const SizedBox(height: 14),
-                          PuzzleHintBanner(hintText: _activeHint!),
+                          PuzzleHintBanner(
+                            hintText: _activeHint!,
+                            hintNumber: _hintsUsed,
+                            maxHints: maxHints,
+                            isExhausted: remainingHints == 0,
+                          ),
                         ],
                         if (_lastResult != null) ...[
                           const SizedBox(height: 14),
@@ -351,6 +358,12 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
                             context: context,
                             result: _lastResult!,
                             finished: _isCompleted,
+                            remainingAttempts:
+                                (prompt.maxAttempts - _attemptsUsed).clamp(
+                                  0,
+                                  prompt.maxAttempts,
+                                ),
+                            maxAttempts: prompt.maxAttempts,
                           ),
                         ],
                         const SizedBox(height: 16),

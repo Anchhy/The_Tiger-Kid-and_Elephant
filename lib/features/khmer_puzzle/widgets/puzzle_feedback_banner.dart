@@ -12,6 +12,9 @@ class PuzzleFeedbackBanner extends StatelessWidget {
     required this.message,
     required this.isCorrect,
     this.educationalNote = '',
+    this.remainingAttempts,
+    this.maxAttempts,
+    this.attemptsExhausted = false,
   });
 
   factory PuzzleFeedbackBanner.forAnswer({
@@ -19,8 +22,19 @@ class PuzzleFeedbackBanner extends StatelessWidget {
     required PuzzleResult result,
     required bool finished,
     String exampleKm = '',
+    int? remainingAttempts,
+    int? maxAttempts,
   }) {
     final khmer = usesKhmer(context);
+    final exhausted = !result.isSolved && finished;
+    final fallbackRetryNote = khmer
+        ? 'ព្យាយាមល្អណាស់! អ្នកអាចសាកល្បងម្ដងទៀតបាន។'
+        : 'Nice effort! Try again with a fresh word.';
+    final note = khmer
+        ? (result.isSolved ? exampleKm : (exhausted ? fallbackRetryNote : ''))
+        : (result.educationalNote.isNotEmpty
+              ? result.educationalNote
+              : (exhausted ? fallbackRetryNote : ''));
     return PuzzleFeedbackBanner(
       message: !khmer
           ? result.feedbackMessage
@@ -30,24 +44,48 @@ class PuzzleFeedbackBanner extends StatelessWidget {
               (false, false) => 'មិនត្រឹមត្រូវទេ។ សូមសាកម្ដងទៀត។',
             },
       isCorrect: result.isSolved,
-      educationalNote: khmer
-          ? (result.isSolved ? exampleKm : '')
-          : result.educationalNote,
+      educationalNote: note,
+      remainingAttempts: remainingAttempts,
+      maxAttempts: maxAttempts,
+      attemptsExhausted: exhausted,
     );
   }
 
   final String message;
   final bool isCorrect;
   final String educationalNote;
+  final int? remainingAttempts;
+  final int? maxAttempts;
+  final bool attemptsExhausted;
 
   @override
   Widget build(BuildContext context) {
     final angkor = AngkorPuzzleTheme.of(context);
+    final khmer = usesKhmer(context);
     final accent = isCorrect ? angkor.mossAccent : angkor.terracottaAccent;
     final containerColor = isCorrect
         ? angkor.stoneMatched
-        : angkor.terracottaAccent.withValues(alpha: 0.13);
+        : (attemptsExhausted
+              ? angkor.recessedTray
+              : angkor.terracottaAccent.withValues(alpha: 0.13));
     final foregroundColor = angkor.inkText;
+    final iconData = isCorrect
+        ? Icons.check_circle_outline
+        : (attemptsExhausted ? Icons.refresh_rounded : Icons.cancel_outlined);
+
+    final String? statusPill;
+    if (isCorrect) {
+      statusPill = khmer ? 'បានដោះស្រាយ' : 'Solved';
+    } else if (remainingAttempts != null &&
+        maxAttempts != null &&
+        maxAttempts! > 0) {
+      final left = remainingAttempts!.clamp(0, maxAttempts!);
+      statusPill = khmer
+          ? 'នៅសល់ ${khmerNumber(left)}/${khmerNumber(maxAttempts!)}'
+          : '$left/$maxAttempts left';
+    } else {
+      statusPill = null;
+    }
 
     return Semantics(
       liveRegion: true,
@@ -70,24 +108,51 @@ class PuzzleFeedbackBanner extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              isCorrect ? Icons.check_circle_outline : Icons.info_outline,
-              color: accent,
-            ),
+            Icon(iconData, color: accent),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    message,
-                    style: KhmerTextUtils.khmerTextStyle(
-                      Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: foregroundColor,
-                        fontWeight: FontWeight.w700,
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        message,
+                        style: KhmerTextUtils.khmerTextStyle(
+                          Theme.of(context).textTheme.titleSmall?.copyWith(
+                            color: foregroundColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                    ),
+                      if (statusPill != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: accent.withValues(alpha: 0.55),
+                            ),
+                          ),
+                          child: Text(
+                            statusPill,
+                            style: KhmerTextUtils.khmerTextStyle(
+                              Theme.of(context).textTheme.labelSmall?.copyWith(
+                                color: accent,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                   if (educationalNote.isNotEmpty) ...[
                     const SizedBox(height: 4),

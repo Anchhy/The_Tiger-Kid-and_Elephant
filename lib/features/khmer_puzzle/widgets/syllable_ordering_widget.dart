@@ -29,6 +29,7 @@ class SyllableOrderingWidget extends StatefulWidget {
     this.onHintRequested,
     this.validator = const PuzzleValidationService(),
     this.hintService = const PuzzleHintService(),
+    this.imageBuilder,
   });
 
   final Puzzle? puzzle;
@@ -41,6 +42,7 @@ class SyllableOrderingWidget extends StatefulWidget {
   final ValueChanged<HintResponse>? onHintRequested;
   final PuzzleValidationService validator;
   final PuzzleHintService hintService;
+  final VocabularyImageBuilder? imageBuilder;
 
   @override
   State<SyllableOrderingWidget> createState() => _SyllableOrderingWidgetState();
@@ -221,10 +223,44 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
         .join();
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final showShortWordImage =
+        isShortWordMode && prompt.promptImagePath.isNotEmpty;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final contentWidth = constraints.maxWidth.clamp(280.0, 680.0);
+        final imageSideBySide = showShortWordImage && contentWidth >= 460;
+
+        Widget buildMeaningCard() => Container(
+          decoration: BoxDecoration(
+            color: angkor.stoneTile,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: angkor.sandstoneBorder, width: 1.5),
+          ),
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                khmer ? 'និយមន័យ' : 'Target meaning',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: angkor.mutedInk,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                meaning,
+                style: KhmerTextUtils.khmerTextStyle(
+                  Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: angkor.inkText,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
 
         return Align(
           alignment: Alignment.topCenter,
@@ -265,40 +301,42 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (meaning.isNotEmpty)
-                          Container(
-                            decoration: BoxDecoration(
-                              color: angkor.stoneTile,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: angkor.sandstoneBorder,
-                                width: 1.5,
-                              ),
-                            ),
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  khmer ? 'និយមន័យ' : 'Target meaning',
-                                  style: Theme.of(context).textTheme.labelMedium
-                                      ?.copyWith(
-                                        color: angkor.mutedInk,
-                                        fontWeight: FontWeight.w700,
+                        if (showShortWordImage && meaning.isNotEmpty)
+                          imageSideBySide
+                              ? Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    SizedBox(
+                                      width: 120,
+                                      height: 96,
+                                      child: VocabularyImageFrame(
+                                        imagePath: prompt.promptImagePath,
+                                        semanticLabel: meaning,
+                                        imageBuilder: widget.imageBuilder,
                                       ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  meaning,
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(
-                                        color: angkor.inkText,
-                                        fontWeight: FontWeight.w700,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(child: buildMeaningCard()),
+                                  ],
+                                )
+                              : Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    SizedBox(
+                                      height: 112,
+                                      child: VocabularyImageFrame(
+                                        imagePath: prompt.promptImagePath,
+                                        semanticLabel: meaning,
+                                        imageBuilder: widget.imageBuilder,
                                       ),
-                                ),
-                              ],
-                            ),
-                          ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    buildMeaningCard(),
+                                  ],
+                                )
+                        else if (meaning.isNotEmpty)
+                          buildMeaningCard(),
                         const SizedBox(height: 16),
                         Text(
                           khmer ? 'ពាក្យរបស់អ្នក' : 'Your word',
@@ -405,6 +443,50 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                                           enabled: !_isCompleted,
                                           onTap: () => _removeSelectedAt(pos),
                                         ),
+                                      if (isShortWordMode &&
+                                          _selectedTileIndices.length <
+                                              targetSlotCount)
+                                        for (
+                                          var slot =
+                                              _selectedTileIndices.length;
+                                          slot < targetSlotCount;
+                                          slot++
+                                        )
+                                          Container(
+                                            key: Key('empty_slot_$slot'),
+                                            constraints: const BoxConstraints(
+                                              minWidth: 52,
+                                              minHeight: 48,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 14,
+                                              vertical: 10,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: angkor.parchmentSurface
+                                                  .withValues(alpha: 0.65),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              border: Border.all(
+                                                color: angkor.sandstoneBorder,
+                                                width: 1.5,
+                                              ),
+                                            ),
+                                            child: Center(
+                                              widthFactor: 1,
+                                              child: Text(
+                                                '?',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .titleMedium
+                                                    ?.copyWith(
+                                                      color: angkor.mutedInk,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                              ),
+                                            ),
+                                          ),
                                     ],
                                   ),
                           ),
@@ -446,7 +528,12 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                         ),
                         if (_activeHint != null) ...[
                           const SizedBox(height: 14),
-                          PuzzleHintBanner(hintText: _activeHint!),
+                          PuzzleHintBanner(
+                            hintText: _activeHint!,
+                            hintNumber: hintsUsed,
+                            maxHints: maxHints,
+                            isExhausted: remainingHints == 0,
+                          ),
                         ],
                         if (_lastResult != null) ...[
                           const SizedBox(height: 14),
@@ -455,6 +542,12 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                             result: _lastResult!,
                             finished: _isCompleted,
                             exampleKm: puzzle.targetVocabulary.exampleKm,
+                            remainingAttempts:
+                                (prompt.maxAttempts - _attemptsUsed).clamp(
+                                  0,
+                                  prompt.maxAttempts,
+                                ),
+                            maxAttempts: prompt.maxAttempts,
                           ),
                         ],
                         const SizedBox(height: 16),
@@ -498,8 +591,20 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                                   : null,
                               style: FilledButton.styleFrom(
                                 minimumSize: const Size(132, 48),
-                                backgroundColor: angkor.inkText,
-                                foregroundColor: angkor.parchmentSurface,
+                                backgroundColor:
+                                    Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? angkor.goldAccent
+                                    : const Color(0xFFF1CE7F),
+                                foregroundColor:
+                                    Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? angkor.parchmentSurface
+                                    : const Color(0xFF10281D),
+                                side: BorderSide(
+                                  color: angkor.goldAccent,
+                                  width: 1.5,
+                                ),
                               ),
                               child: Text(
                                 khmer ? 'ពិនិត្យចម្លើយ' : 'Check Answer',
@@ -613,14 +718,27 @@ class _SyllableTileButton extends StatelessWidget {
                 ),
                 child: Center(
                   widthFactor: 1,
-                  child: Text(
-                    label,
-                    style: KhmerTextUtils.khmerTextStyle(
-                      Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: textColor,
-                        fontWeight: FontWeight.w700,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        label,
+                        style: KhmerTextUtils.khmerTextStyle(
+                          Theme.of(context).textTheme.titleLarge?.copyWith(
+                            color: textColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                    ),
+                      if (selected && !solved && enabled) ...[
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.close,
+                          size: 14,
+                          color: textColor.withValues(alpha: 0.7),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),

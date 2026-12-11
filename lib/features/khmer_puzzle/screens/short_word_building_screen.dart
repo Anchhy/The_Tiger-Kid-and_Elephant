@@ -7,6 +7,7 @@ import '../models/puzzle_enums.dart';
 import '../models/puzzle_result.dart';
 import '../repositories/khmer_puzzle_repository.dart';
 import '../services/puzzle_hint_service.dart';
+import '../widgets/puzzle_state_views.dart';
 import 'khmer_puzzle_screen.dart';
 
 /// Screen wrapper for launching a short Khmer word-building puzzle
@@ -32,6 +33,7 @@ class ShortWordBuildingScreen extends StatelessWidget {
     this.onLoadError,
     this.onClose,
     this.completionActionLabel,
+    this.imageBuilder,
   });
 
   /// Creates a [ShortWordBuildingScreen] directly from an M1/M5 [PuzzleRequest].
@@ -48,6 +50,7 @@ class ShortWordBuildingScreen extends StatelessWidget {
     this.onLoadError,
     this.onClose,
     this.completionActionLabel,
+    this.imageBuilder,
   }) : assert(
          request.puzzleType == PuzzleType.shortWordBuilding,
          'ShortWordBuildingScreen.fromRequest requires PuzzleType.shortWordBuilding.',
@@ -82,6 +85,7 @@ class ShortWordBuildingScreen extends StatelessWidget {
 
   /// Optional return action displayed once the puzzle has ended.
   final String? completionActionLabel;
+  final VocabularyImageBuilder? imageBuilder;
 
   /// Effective M3 [PuzzleRequest] represented by this screen configuration.
   PuzzleRequest get effectiveRequest => PuzzleRequest(
@@ -109,6 +113,7 @@ class ShortWordBuildingScreen extends StatelessWidget {
     ValueChanged<PuzzleResult>? onAnswerFeedback,
     ValueChanged<HintResponse>? onHintRequested,
     ValueChanged<PuzzleIntegrationError>? onLoadError,
+    VocabularyImageBuilder? imageBuilder,
   }) {
     assert(
       request.puzzleType == PuzzleType.shortWordBuilding,
@@ -135,6 +140,7 @@ class ShortWordBuildingScreen extends StatelessWidget {
       onAnswerFeedback: onAnswerFeedback,
       onHintRequested: onHintRequested,
       onLoadError: onLoadError,
+      imageBuilder: imageBuilder,
     );
   }
 
@@ -160,6 +166,7 @@ class ShortWordBuildingScreen extends StatelessWidget {
       onLoadError: onLoadError,
       onClose: onClose,
       completionActionLabel: completionActionLabel,
+      imageBuilder: imageBuilder,
     );
   }
 }

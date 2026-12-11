@@ -342,6 +342,7 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
         onHintRequested: widget.onHintRequested,
         validator: validator,
         hintService: hintService,
+        imageBuilder: widget.imageBuilder,
       ),
     };
 
