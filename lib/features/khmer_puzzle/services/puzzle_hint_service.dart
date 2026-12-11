@@ -154,6 +154,11 @@ class PuzzleHintService {
         allowDirectClue: settings.allowDirectClue,
         hintIndex: hintIndex,
       ),
+      PuzzleType.shortWordBuilding => _shortWordBuildingHint(
+        target: target,
+        allowDirectClue: settings.allowDirectClue,
+        hintIndex: hintIndex,
+      ),
     };
   }
 
@@ -168,6 +173,15 @@ class PuzzleHintService {
         type == PuzzleType.pictureMatching &&
         definition.isNotEmpty) {
       return definition;
+    }
+    if (type == PuzzleType.shortWordBuilding &&
+        target.formationTiles.isNotEmpty) {
+      if (index == 0) {
+        return '$word ផ្សំឡើងពី ${khmerNumber(target.formationTiles.length)} ផ្នែក។';
+      }
+      if (index == 1) {
+        return '$word ចាប់ផ្ដើមដោយ «${target.formationTiles.first}»។';
+      }
     }
     if (index == 0 && syllables.isNotEmpty) {
       return '$word មាន ${khmerNumber(syllables.length)} ព្យាង្គ។';
@@ -283,5 +297,36 @@ class PuzzleHintService {
       return strongClue;
     }
     return 'This word has $syllableCount syllables meaning "${target.englishMeaning}".';
+  }
+
+  String _shortWordBuildingHint({
+    required VocabularyItem target,
+    required bool allowDirectClue,
+    required int hintIndex,
+  }) {
+    final tiles = target.formationTiles;
+    final tileCount = tiles.length;
+    if (hintIndex == 0 && !allowDirectClue) {
+      return 'Meaning: ${target.englishMeaning} ($tileCount tiles).';
+    }
+
+    if (hintIndex == 0) {
+      final clue = _pickStructuredClue(target, 0);
+      final suffix = clue.isNotEmpty && !clue.contains(target.khmerWord)
+          ? ' — $clue'
+          : '';
+      return 'Meaning: ${target.englishMeaning}$suffix';
+    }
+    if (hintIndex == 1 && tiles.isNotEmpty) {
+      return 'Start with the opening tile "${tiles.first}".';
+    }
+    final strongClue = _pickStructuredClue(target, 2);
+    if (strongClue.isNotEmpty && !strongClue.contains(target.khmerWord)) {
+      return strongClue;
+    }
+    if (tiles.length >= 2) {
+      return 'Pair "${tiles.first}" with the right vowel or ending tile ($tileCount tiles total).';
+    }
+    return 'Build the short word for "${target.englishMeaning}".';
   }
 }

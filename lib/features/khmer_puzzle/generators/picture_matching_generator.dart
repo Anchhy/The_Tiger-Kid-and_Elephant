@@ -54,7 +54,7 @@ class PictureMatchingGenerator {
       final preferred = candidates
           .where((item) => item.difficulty == difficulty)
           .toList(growable: false);
-      final basePool = preferred.isNotEmpty
+      final tierPool = preferred.isNotEmpty
           ? preferred
           : candidates
                 .where(
@@ -62,10 +62,26 @@ class PictureMatchingGenerator {
                       settings.allowedVocabularyTiers.contains(item.difficulty),
                 )
                 .toList(growable: false);
-      final nonExcluded = basePool
+      final nonExcludedTier = tierPool
           .where((item) => !excludeVocabularyIds.contains(item.id))
           .toList(growable: false);
-      final targetPool = nonExcluded.isNotEmpty ? nonExcluded : basePool;
+      final selectionTier = nonExcludedTier.isNotEmpty
+          ? nonExcludedTier
+          : tierPool;
+      final shortSelection = selectionTier
+          .where((item) => item.syllableCount <= settings.maxSyllables)
+          .toList(growable: false);
+      final lengthSelection = shortSelection.isNotEmpty
+          ? shortSelection
+          : selectionTier;
+      final singleSelection = settings.preferSingleSyllable
+          ? lengthSelection
+                .where((item) => item.isSingleSyllable)
+                .toList(growable: false)
+          : const <VocabularyItem>[];
+      final targetPool = singleSelection.isNotEmpty
+          ? singleSelection
+          : lengthSelection;
       if (targetPool.isEmpty) {
         throw PuzzleGenerationException(
           'No valid Picture Matching target vocabulary found for ${difficulty.name}.',
@@ -80,16 +96,28 @@ class PictureMatchingGenerator {
     final usedImages = <String>{if (requireImage) target.imagePath.trim()};
 
     final shuffledPool = List<VocabularyItem>.of(candidates)..shuffle(_random);
+    final shortShuffled = shuffledPool
+        .where((item) => item.syllableCount <= settings.maxSyllables)
+        .toList(growable: false);
+    final longShuffled = shuffledPool
+        .where((item) => item.syllableCount > settings.maxSyllables)
+        .toList(growable: false);
     final prioritizedPool = target.category.trim().isNotEmpty
         ? <VocabularyItem>[
-            ...shuffledPool.where(
+            ...shortShuffled.where(
               (item) => item.category.trim() == target.category.trim(),
             ),
-            ...shuffledPool.where(
+            ...shortShuffled.where(
+              (item) => item.category.trim() != target.category.trim(),
+            ),
+            ...longShuffled.where(
+              (item) => item.category.trim() == target.category.trim(),
+            ),
+            ...longShuffled.where(
               (item) => item.category.trim() != target.category.trim(),
             ),
           ]
-        : shuffledPool;
+        : <VocabularyItem>[...shortShuffled, ...longShuffled];
 
     for (final item in prioritizedPool) {
       if (distractors.length >= optionCount - 1) {

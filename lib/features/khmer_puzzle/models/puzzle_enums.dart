@@ -1,5 +1,10 @@
 /// Supported Khmer puzzle modes in the M3 module.
-enum PuzzleType { pictureMatching, wordMatching, syllableOrdering }
+enum PuzzleType {
+  pictureMatching,
+  wordMatching,
+  syllableOrdering,
+  shortWordBuilding,
+}
 
 /// Validation outcome classification across all Khmer puzzle modes.
 enum AnswerValidationStatus { correct, incorrect, invalidInput }

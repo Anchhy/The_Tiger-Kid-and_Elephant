@@ -27,7 +27,15 @@
       "syllables": "verified",
       "example": "needs_review"
     },
-    "exampleKm": "ខ្លារស់នៅក្នុងព្រៃធំ។"
+    "exampleKm": "ខ្លារស់នៅក្នុងព្រៃធំ។",
+    "formationTiles": [
+      "ខ្ល",
+      "ា"
+    ],
+    "distractorTiles": [
+      "ី",
+      "ោ"
+    ]
   },
   {
     "id": "water",
@@ -57,7 +65,16 @@
       "syllables": "verified",
       "example": "needs_review"
     },
-    "exampleKm": "កូនក្មេងផឹកទឹកស្អាតរាល់ថ្ងៃ។"
+    "exampleKm": "កូនក្មេងផឹកទឹកស្អាតរាល់ថ្ងៃ។",
+    "formationTiles": [
+      "ទ",
+      "ឹ",
+      "ក"
+    ],
+    "distractorTiles": [
+      "ា",
+      "ោ"
+    ]
   },
   {
     "id": "elephant",
@@ -150,7 +167,15 @@
       "syllables": "verified",
       "example": "needs_review"
     },
-    "exampleKm": "ផ្កាឈូករីកស្រស់ស្អាតលើទឹក។"
+    "exampleKm": "ផ្កាឈូករីកស្រស់ស្អាតលើទឹក។",
+    "formationTiles": [
+      "ផ្ក",
+      "ា"
+    ],
+    "distractorTiles": [
+      "ែ",
+      "ី"
+    ]
   },
   {
     "id": "book",
@@ -274,7 +299,15 @@
       "syllables": "verified",
       "example": "needs_review"
     },
-    "exampleKm": "ផ្ទះឈើខ្មែរមានខ្យល់អាកាសបរិសុទ្ធ។"
+    "exampleKm": "ផ្ទះឈើខ្មែរមានខ្យល់អាកាសបរិសុទ្ធ។",
+    "formationTiles": [
+      "ផ្ទ",
+      "ះ"
+    ],
+    "distractorTiles": [
+      "ា",
+      "ូ"
+    ]
   },
   {
     "id": "country",
@@ -492,7 +525,15 @@
       "meaning": "verified",
       "syllables": "verified",
       "example": "needs_review"
-    }
+    },
+    "formationTiles": [
+      "គ",
+      "ោ"
+    ],
+    "distractorTiles": [
+      "ៅ",
+      "េ"
+    ]
   },
   {
     "id": "dog",
@@ -522,7 +563,15 @@
       "meaning": "verified",
       "syllables": "verified",
       "example": "needs_review"
-    }
+    },
+    "formationTiles": [
+      "ឆ្ក",
+      "ែ"
+    ],
+    "distractorTiles": [
+      "ា",
+      "ោ"
+    ]
   },
   {
     "id": "cat",
@@ -552,7 +601,15 @@
       "meaning": "verified",
       "syllables": "verified",
       "example": "needs_review"
-    }
+    },
+    "formationTiles": [
+      "ឆ្ម",
+      "ា"
+    ],
+    "distractorTiles": [
+      "ែ",
+      "ូ"
+    ]
   },
   {
     "id": "fish",
@@ -581,7 +638,15 @@
       "meaning": "verified",
       "syllables": "verified",
       "example": "needs_review"
-    }
+    },
+    "formationTiles": [
+      "ត្រ",
+      "ី"
+    ],
+    "distractorTiles": [
+      "ា",
+      "ុ"
+    ]
   },
   {
     "id": "duck",
@@ -610,7 +675,15 @@
       "meaning": "verified",
       "syllables": "verified",
       "example": "needs_review"
-    }
+    },
+    "formationTiles": [
+      "ទ",
+      "ា"
+    ],
+    "distractorTiles": [
+      "ិ",
+      "ូ"
+    ]
   },
   {
     "id": "chicken",
@@ -671,7 +744,16 @@
       "meaning": "verified",
       "syllables": "verified",
       "example": "needs_review"
-    }
+    },
+    "formationTiles": [
+      "ប",
+      "ា",
+      "យ"
+    ],
+    "distractorTiles": [
+      "ិ",
+      "ូ"
+    ]
   },
   {
     "id": "banana",
@@ -700,7 +782,16 @@
       "meaning": "verified",
       "syllables": "verified",
       "example": "needs_review"
-    }
+    },
+    "formationTiles": [
+      "ច",
+      "េ",
+      "ក"
+    ],
+    "distractorTiles": [
+      "ា",
+      "ុ"
+    ]
   },
   {
     "id": "boat",
@@ -730,7 +821,16 @@
       "meaning": "verified",
       "syllables": "verified",
       "example": "needs_review"
-    }
+    },
+    "formationTiles": [
+      "ទ",
+      "ូ",
+      "ក"
+    ],
+    "distractorTiles": [
+      "ា",
+      "េ"
+    ]
   },
   {
     "id": "mountain",
@@ -943,7 +1043,16 @@
       "meaning": "verified",
       "syllables": "verified",
       "example": "needs_review"
-    }
+    },
+    "formationTiles": [
+      "ក្ត",
+      "ា",
+      "ម"
+    ],
+    "distractorTiles": [
+      "ិ",
+      "េ"
+    ]
   },
   {
     "id": "monkey",
@@ -972,7 +1081,15 @@
       "meaning": "verified",
       "syllables": "verified",
       "example": "needs_review"
-    }
+    },
+    "formationTiles": [
+      "ស្វ",
+      "ា"
+    ],
+    "distractorTiles": [
+      "ី",
+      "ោ"
+    ]
   },
   {
     "id": "bird",
@@ -1244,7 +1361,16 @@
       "meaning": "verified",
       "syllables": "verified",
       "example": "needs_review"
-    }
+    },
+    "formationTiles": [
+      "ផ្ក",
+      "ា",
+      "យ"
+    ],
+    "distractorTiles": [
+      "ី",
+      "ុ"
+    ]
   },
   {
     "id": "chair",
@@ -1831,5 +1957,194 @@
       "syllables": "verified",
       "example": "needs_review"
     }
+  },
+  {
+    "id": "ta",
+    "definition_km": "ឪពុករបស់ឪពុក ឬម្តាយ ឬបុរសចំណាស់។",
+    "khmerWord": "តា",
+    "syllables": [
+      "តា"
+    ],
+    "formationTiles": [
+      "ត",
+      "ា"
+    ],
+    "distractorTiles": [
+      "ិ",
+      "ុ"
+    ],
+    "englishMeaning": "Grandpa",
+    "acceptedAnswers": [
+      "Grandfather",
+      "Grandpa"
+    ],
+    "category": "family",
+    "difficulty": "easy",
+    "imagePath": "assets/images/vocabulary/grandfather.png",
+    "hint": "Pair consonant ត with vowel ា.",
+    "hints": {
+      "easy": "An older loving relative in the family.",
+      "medium": "Short Khmer word spelled with consonant ត.",
+      "strong": "Starts with consonant ត and ends with ា."
+    },
+    "educationalNote": "តា (taa) is the short Khmer word for grandfather, formed from ត + ា.",
+    "verification": {
+      "spelling": "verified",
+      "meaning": "verified",
+      "syllables": "verified",
+      "example": "needs_review"
+    },
+    "exampleKm": "តាខ្ញុំចូលចិត្តដើរលេង។"
+  },
+  {
+    "id": "hand",
+    "definition_km": "អវយវៈរបស់មនុស្ស សម្រាប់កាន់ ឬធ្វើការងារផ្សេងៗ។",
+    "khmerWord": "ដៃ",
+    "syllables": [
+      "ដៃ"
+    ],
+    "formationTiles": [
+      "ដ",
+      "ៃ"
+    ],
+    "distractorTiles": [
+      "ា",
+      "ូ"
+    ],
+    "englishMeaning": "Hand",
+    "acceptedAnswers": [
+      "Hand"
+    ],
+    "category": "daily_life",
+    "difficulty": "easy",
+    "imagePath": "assets/images/vocabulary/hand.png",
+    "hint": "Pair consonant ដ with vowel ៃ.",
+    "hints": {
+      "easy": "You use this part of your body to hold and wave.",
+      "medium": "Short Khmer word starting with consonant ដ.",
+      "strong": "Pair consonant ដ with vowel sign ៃ."
+    },
+    "educationalNote": "ដៃ (dai) means hand, built from consonant ដ + vowel ៃ.",
+    "verification": {
+      "spelling": "verified",
+      "meaning": "verified",
+      "syllables": "verified",
+      "example": "needs_review"
+    },
+    "exampleKm": "ក្មេងលាងដៃមុនញ៉ាំបាយ។"
+  },
+  {
+    "id": "mother",
+    "definition_km": "ស្ត្រីជាអ្នកផ្តល់កំណើត និងចិញ្ចឹមបីបាច់កូន។",
+    "khmerWord": "ម៉ែ",
+    "syllables": [
+      "ម៉ែ"
+    ],
+    "formationTiles": [
+      "ម៉",
+      "ែ"
+    ],
+    "distractorTiles": [
+      "ា",
+      "ូ"
+    ],
+    "englishMeaning": "Mom",
+    "acceptedAnswers": [
+      "Mother",
+      "Mom"
+    ],
+    "category": "family",
+    "difficulty": "easy",
+    "imagePath": "assets/images/vocabulary/mother.png",
+    "hint": "Short affectionate Khmer word for mother.",
+    "hints": {
+      "easy": "A loving parent who cares for the family.",
+      "medium": "Starts with ម៉.",
+      "strong": "Pair ម៉ with vowel ែ."
+    },
+    "educationalNote": "ម៉ែ (mae) is a warm short Khmer word for mom, formed from ម៉ + ែ.",
+    "verification": {
+      "spelling": "verified",
+      "meaning": "verified",
+      "syllables": "verified",
+      "example": "needs_review"
+    },
+    "exampleKm": "ម៉ែធ្វើម្ហូបឆ្ងាញ់ណាស់។"
+  },
+  {
+    "id": "dad",
+    "definition_km": "បុរសជាអ្នកផ្តល់កំណើត និងចិញ្ចឹមបីបាច់កូន។",
+    "khmerWord": "ប៉ា",
+    "syllables": [
+      "ប៉ា"
+    ],
+    "formationTiles": [
+      "ប៉",
+      "ា"
+    ],
+    "distractorTiles": [
+      "ី",
+      "ុ"
+    ],
+    "englishMeaning": "Dad",
+    "acceptedAnswers": [
+      "Father",
+      "Dad"
+    ],
+    "category": "family",
+    "difficulty": "easy",
+    "imagePath": "assets/images/vocabulary/father.png",
+    "hint": "Short affectionate Khmer word for father.",
+    "hints": {
+      "easy": "A caring parent in the family.",
+      "medium": "Starts with ប៉.",
+      "strong": "Pair ប៉ with vowel ា."
+    },
+    "educationalNote": "ប៉ា (paa) is a short Khmer word for dad, formed from ប៉ + ា.",
+    "verification": {
+      "spelling": "verified",
+      "meaning": "verified",
+      "syllables": "verified",
+      "example": "needs_review"
+    },
+    "exampleKm": "ប៉ានាំខ្ញុំទៅសាលារៀន។"
+  },
+  {
+    "id": "tree",
+    "definition_km": "រុក្ខជាតិមានដើម មែក និងស្លឹក ដុះនៅលើដី។",
+    "khmerWord": "ឈើ",
+    "syllables": [
+      "ឈើ"
+    ],
+    "formationTiles": [
+      "ឈ",
+      "ើ"
+    ],
+    "distractorTiles": [
+      "ា",
+      "ី"
+    ],
+    "englishMeaning": "Tree",
+    "acceptedAnswers": [
+      "Tree",
+      "Wood"
+    ],
+    "category": "nature",
+    "difficulty": "easy",
+    "imagePath": "assets/images/vocabulary/tree.png",
+    "hint": "A tall green plant in the village or forest.",
+    "hints": {
+      "easy": "Grows leaves and gives cool shade.",
+      "medium": "Starts with consonant ឈ.",
+      "strong": "Pair ឈ with vowel ើ."
+    },
+    "educationalNote": "ឈើ (chheu) means tree or wood, formed from consonant ឈ + vowel ើ.",
+    "verification": {
+      "spelling": "verified",
+      "meaning": "verified",
+      "syllables": "verified",
+      "example": "needs_review"
+    },
+    "exampleKm": "ដើមឈើផ្តល់ម្លប់ត្រជាក់។"
   }
 ]

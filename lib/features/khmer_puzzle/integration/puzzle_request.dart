@@ -164,6 +164,10 @@ class PuzzleRequest {
       'picturematching' || 'picture_matching' => PuzzleType.pictureMatching,
       'wordmatching' || 'word_matching' => PuzzleType.wordMatching,
       'syllableordering' || 'syllable_ordering' => PuzzleType.syllableOrdering,
+      'shortwordbuilding' ||
+      'short_word_building' ||
+      'wordbuilding' ||
+      'word_building' => PuzzleType.shortWordBuilding,
       _ => throw PuzzleRequestException(
         'UNSUPPORTED_PUZZLE_TYPE',
         'Unsupported puzzleType "$raw".',

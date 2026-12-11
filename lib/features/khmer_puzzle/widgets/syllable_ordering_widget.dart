@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/khmer.dart';
 import '../models/puzzle.dart';
+import '../models/puzzle_enums.dart';
 import '../models/puzzle_result.dart';
 import '../services/puzzle_hint_service.dart';
 import '../services/puzzle_validation_service.dart';
@@ -88,7 +89,14 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
   }
 
   void _selectTile(int tileIndex) {
-    if (_isCompleted || _selectedTileIndices.contains(tileIndex)) {
+    final puzzle = widget.puzzle;
+    final maxSlots =
+        puzzle?.prompt.expectedTileCount ??
+        puzzle?.prompt.syllableChips.length ??
+        0;
+    if (_isCompleted ||
+        _selectedTileIndices.contains(tileIndex) ||
+        _selectedTileIndices.length >= maxSlots) {
       return;
     }
     setState(() {
@@ -201,11 +209,16 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
         ? puzzle.targetVocabulary.definitionKm
         : prompt.promptText;
     final chips = prompt.syllableChips;
+    final isShortWordMode = prompt.type == PuzzleType.shortWordBuilding;
+    final targetSlotCount = prompt.expectedTileCount ?? chips.length;
     final maxHints = prompt.maxHints;
     final hintsUsed = _hintSession?.hintsUsed ?? 0;
     final remainingHints = (maxHints - hintsUsed).clamp(0, maxHints);
     final angkor = AngkorPuzzleTheme.of(context);
     final isSolved = _isCompleted && (_lastResult?.isSolved ?? false);
+    final joinedPreview = _selectedTileIndices
+        .map((index) => chips[index])
+        .join();
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
@@ -223,10 +236,14 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   PuzzleHeader(
-                    title: khmer ? 'រៀបព្យាង្គ' : 'Syllable Ordering',
+                    title: isShortWordMode
+                        ? (khmer ? 'បង្កើតពាក្យខ្លី' : 'Build Short Word')
+                        : (khmer ? 'រៀបព្យាង្គ' : 'Syllable Ordering'),
                     difficulty: prompt.difficulty,
                     instruction: khmer
-                        ? 'រៀបព្យាង្គតាមលំដាប់ដើម្បីបង្កើតជាពាក្យ។'
+                        ? (isShortWordMode
+                              ? 'ផ្គុំព្យញ្ជនៈ និងស្រៈដើម្បីបង្កើតពាក្យខ្លី។'
+                              : 'រៀបព្យាង្គតាមលំដាប់ដើម្បីបង្កើតជាពាក្យ។')
                         : prompt.instruction,
                     onClosePressed: widget.onClose,
                   ),
@@ -234,8 +251,14 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                     attemptsUsed: _attemptsUsed,
                     maxAttempts: prompt.maxAttempts,
                     completedSteps: _selectedTileIndices.length,
-                    totalSteps: chips.length,
-                    stepLabel: khmer ? 'ព្យាង្គដែលបានរៀប' : 'Syllables placed',
+                    totalSteps: targetSlotCount,
+                    stepLabel: khmer
+                        ? (isShortWordMode
+                              ? 'ផ្នែកដែលបានរៀប'
+                              : 'ព្យាង្គដែលបានរៀប')
+                        : (isShortWordMode
+                              ? 'Tiles placed'
+                              : 'Syllables placed'),
                   ),
                   Padding(
                     padding: const EdgeInsets.all(16),
@@ -315,8 +338,12 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                                 ? Center(
                                     child: Text(
                                       khmer
-                                          ? 'ចុចព្យាង្គខាងក្រោមតាមលំដាប់។'
-                                          : 'Tap syllables below in order',
+                                          ? (isShortWordMode
+                                                ? 'ចុចព្យញ្ជនៈ និងស្រៈតាមលំដាប់។'
+                                                : 'ចុចព្យាង្គខាងក្រោមតាមលំដាប់។')
+                                          : (isShortWordMode
+                                                ? 'Tap consonant and vowel tiles in order'
+                                                : 'Tap syllables below in order'),
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodyMedium
@@ -326,7 +353,42 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                                 : Wrap(
                                     spacing: 8,
                                     runSpacing: 8,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
                                     children: [
+                                      if (isShortWordMode)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: isSolved
+                                                ? angkor.mossAccent.withValues(
+                                                    alpha: 0.16,
+                                                  )
+                                                : angkor.goldAccent.withValues(
+                                                    alpha: 0.16,
+                                                  ),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            joinedPreview,
+                                            style:
+                                                KhmerTextUtils.khmerTextStyle(
+                                                  Theme.of(context)
+                                                      .textTheme
+                                                      .titleLarge
+                                                      ?.copyWith(
+                                                        color: angkor.inkText,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                ),
+                                          ),
+                                        ),
                                       for (
                                         var pos = 0;
                                         pos < _selectedTileIndices.length;
@@ -350,8 +412,12 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                         const SizedBox(height: 16),
                         Text(
                           khmer
-                              ? 'ព្យាង្គសម្រាប់ជ្រើសរើស'
-                              : 'Available syllables',
+                              ? (isShortWordMode
+                                    ? 'ផ្នែកសម្រាប់ជ្រើសរើស'
+                                    : 'ព្យាង្គសម្រាប់ជ្រើសរើស')
+                              : (isShortWordMode
+                                    ? 'Available tiles'
+                                    : 'Available syllables'),
                           style: Theme.of(context).textTheme.labelLarge
                               ?.copyWith(
                                 color: angkor.inkText,
@@ -371,7 +437,9 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
                                 solved: false,
                                 enabled:
                                     !_isCompleted &&
-                                    !_selectedTileIndices.contains(i),
+                                    !_selectedTileIndices.contains(i) &&
+                                    _selectedTileIndices.length <
+                                        targetSlotCount,
                                 onTap: () => _selectTile(i),
                               ),
                           ],

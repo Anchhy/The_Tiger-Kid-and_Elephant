@@ -7,6 +7,7 @@ import 'services/puzzle_validation_service.dart';
 
 export 'data/khmer_vocabulary_loader.dart';
 export 'generators/picture_matching_generator.dart';
+export 'generators/short_word_building_generator.dart';
 export 'generators/syllable_ordering_generator.dart';
 export 'generators/word_matching_generator.dart';
 export 'integration/puzzle_completion_event.dart';
@@ -22,6 +23,7 @@ export 'screens/khmer_puzzle_screen.dart';
 export 'screens/picture_matching_screen.dart';
 export 'screens/puzzle_integration_example_screen.dart';
 export 'screens/puzzle_preview_screen.dart';
+export 'screens/short_word_building_screen.dart';
 export 'screens/syllable_ordering_screen.dart';
 export 'screens/word_matching_screen.dart';
 export 'services/game_score_manager.dart';

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../generators/picture_matching_generator.dart';
+import '../generators/short_word_building_generator.dart';
 import '../generators/syllable_ordering_generator.dart';
 import '../generators/word_matching_generator.dart';
 import '../models/puzzle.dart';
@@ -25,12 +26,17 @@ class PuzzleGenerator {
        _syllableOrderingGenerator = SyllableOrderingGenerator(
          difficultyService: difficultyService,
          random: random,
+       ),
+       _shortWordBuildingGenerator = ShortWordBuildingGenerator(
+         difficultyService: difficultyService,
+         random: random,
        );
 
   final KhmerPuzzleRepository repository;
   final PictureMatchingGenerator _pictureMatchingGenerator;
   final WordMatchingGenerator _wordMatchingGenerator;
   final SyllableOrderingGenerator _syllableOrderingGenerator;
+  final ShortWordBuildingGenerator _shortWordBuildingGenerator;
 
   /// Generates a [Puzzle] of [type] and [difficulty] from repository data.
   Future<Puzzle> generate({
@@ -73,6 +79,12 @@ class PuzzleGenerator {
         targetVocabularyId: targetVocabularyId,
         excludeVocabularyIds: excludeVocabularyIds,
         requireVerifiedSyllables: requireVerifiedSyllables,
+      ),
+      PuzzleType.shortWordBuilding => _shortWordBuildingGenerator.generate(
+        vocabularyPool: pool,
+        difficulty: difficulty,
+        targetVocabularyId: targetVocabularyId,
+        excludeVocabularyIds: excludeVocabularyIds,
       ),
     };
   }

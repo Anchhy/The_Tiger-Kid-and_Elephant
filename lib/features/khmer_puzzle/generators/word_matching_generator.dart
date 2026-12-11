@@ -44,21 +44,36 @@ class WordMatchingGenerator {
       vocabularyPool,
       requireEnglish: !useKhmerDefinitions,
     ).where((item) => meaningOf(item).trim().isNotEmpty).toList();
-    final preferred = cleanPool
+    final shortPool = cleanPool
+        .where((item) => item.syllableCount <= settings.maxSyllables)
+        .toList(growable: false);
+    final singlePool = settings.preferSingleSyllable
+        ? shortPool
+              .where((item) => item.isSingleSyllable)
+              .toList(growable: false)
+        : const <VocabularyItem>[];
+
+    List<VocabularyItem> tierOnly(List<VocabularyItem> items) => items
         .where(
           (item) => settings.allowedVocabularyTiers.contains(item.difficulty),
         )
         .toList(growable: false);
-    final freshPreferred = preferred
+    List<VocabularyItem> freshOnly(List<VocabularyItem> items) => items
         .where((item) => !excludeVocabularyIds.contains(item.id))
         .toList(growable: false);
-    final freshAny = cleanPool
-        .where((item) => !excludeVocabularyIds.contains(item.id))
-        .toList(growable: false);
+
     final sourceOrder = <VocabularyItem>[
-      ...(List<VocabularyItem>.of(freshPreferred)..shuffle(_random)),
-      ...(List<VocabularyItem>.of(freshAny)..shuffle(_random)),
-      ...(List<VocabularyItem>.of(preferred)..shuffle(_random)),
+      ...(List<VocabularyItem>.of(freshOnly(tierOnly(singlePool)))
+        ..shuffle(_random)),
+      ...(List<VocabularyItem>.of(freshOnly(tierOnly(shortPool)))
+        ..shuffle(_random)),
+      ...(List<VocabularyItem>.of(freshOnly(singlePool))..shuffle(_random)),
+      ...(List<VocabularyItem>.of(freshOnly(shortPool))..shuffle(_random)),
+      ...(List<VocabularyItem>.of(freshOnly(tierOnly(cleanPool)))
+        ..shuffle(_random)),
+      ...(List<VocabularyItem>.of(freshOnly(cleanPool))..shuffle(_random)),
+      ...(List<VocabularyItem>.of(tierOnly(shortPool))..shuffle(_random)),
+      ...(List<VocabularyItem>.of(tierOnly(cleanPool))..shuffle(_random)),
       ...(List<VocabularyItem>.of(cleanPool)..shuffle(_random)),
     ];
 

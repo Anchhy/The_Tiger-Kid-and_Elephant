@@ -114,6 +114,8 @@ class VocabularyItem {
     this.hint = '',
     this.educationalNote = '',
     this.acceptedAnswers = const [],
+    this.formationTiles = const [],
+    this.distractorTiles = const [],
     this.verification = const VocabularyVerification(),
     this.sources = const [],
     this.notes = '',
@@ -169,6 +171,12 @@ class VocabularyItem {
   /// Optional accepted alternative meanings for flexible meaning validation.
   final List<String> acceptedAnswers;
 
+  /// Curated consonant/vowel/subscript tiles forming [khmerWord] in order.
+  final List<String> formationTiles;
+
+  /// Optional distractor Khmer tiles paired with [formationTiles].
+  final List<String> distractorTiles;
+
   /// Field-level verification metadata.
   final VocabularyVerification verification;
 
@@ -190,6 +198,20 @@ class VocabularyItem {
     }
     return List<String>.unmodifiable(meanings);
   }
+
+  /// Number of explicitly verified syllables in [khmerWord].
+  int get syllableCount => syllables.length;
+
+  /// Whether this entry is a single-syllable short Khmer word.
+  bool get isSingleSyllable => syllables.length == 1;
+
+  /// Whether this entry is a short Khmer word (1–2 syllables).
+  bool get isShortWord => syllables.isNotEmpty && syllables.length <= 2;
+
+  /// Whether this entry has curated consonant/vowel formation tiles for
+  /// short-word building mode.
+  bool get supportsShortWordBuilding =>
+      KhmerTextUtils.hasValidFormationTiles(khmerWord, formationTiles);
 
   /// Whether this entry has 2+ explicit syllable segments.
   bool get supportsSyllableOrdering => syllables.length > 1;
@@ -289,6 +311,24 @@ class VocabularyItem {
           )
         : const <String>[];
 
+    final formationTiles = _parseTileList(
+      json['formationTiles'],
+      itemId: id,
+      fieldName: 'formationTiles',
+    );
+    if (formationTiles.isNotEmpty &&
+        !KhmerTextUtils.hasValidFormationTiles(khmerWord, formationTiles)) {
+      throw FormatException(
+        'Vocabulary item "$id" formationTiles do not form "$khmerWord".',
+      );
+    }
+
+    final distractorTiles = _parseTileList(
+      json['distractorTiles'],
+      itemId: id,
+      fieldName: 'distractorTiles',
+    );
+
     final rawHints = json['hints'];
     final VocabularyHints hints;
     if (rawHints is Map<String, dynamic>) {
@@ -324,6 +364,8 @@ class VocabularyItem {
       hint: _optionalString(json, 'hint'),
       educationalNote: _optionalString(json, 'educationalNote'),
       acceptedAnswers: acceptedAnswers,
+      formationTiles: formationTiles,
+      distractorTiles: distractorTiles,
       verification: verification,
       sources: sources,
       notes: _optionalString(json, 'notes'),
@@ -349,10 +391,37 @@ class VocabularyItem {
       'verification': verification.toJson(),
       'sources': sources,
       if (acceptedAnswers.isNotEmpty) 'acceptedAnswers': acceptedAnswers,
+      if (formationTiles.isNotEmpty) 'formationTiles': formationTiles,
+      if (distractorTiles.isNotEmpty) 'distractorTiles': distractorTiles,
       if (hint.isNotEmpty) 'hint': hint,
       if (educationalNote.isNotEmpty) 'educationalNote': educationalNote,
       if (notes.isNotEmpty) 'notes': notes,
     };
+  }
+
+  static List<String> _parseTileList(
+    dynamic rawValue, {
+    required String itemId,
+    required String fieldName,
+  }) {
+    if (rawValue == null) {
+      return const <String>[];
+    }
+    if (rawValue is! List) {
+      throw FormatException(
+        'Vocabulary item "$itemId" field "$fieldName" must be a list.',
+      );
+    }
+    final tiles = <String>[];
+    for (final tile in rawValue) {
+      if (tile is! String || tile.isEmpty) {
+        throw FormatException(
+          'Vocabulary item "$itemId" contains an invalid tile in "$fieldName".',
+        );
+      }
+      tiles.add(tile);
+    }
+    return List<String>.unmodifiable(tiles);
   }
 
   static String _requireString(

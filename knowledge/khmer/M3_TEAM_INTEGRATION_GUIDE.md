@@ -34,7 +34,8 @@ M3 receives level puzzle requirements via `PuzzleRequest` (or raw JSON parsed by
 }
 ```
 
-- **Accepted `puzzleType` strings**: `"picture_matching"` (`"pictureMatching"`), `"word_matching"` (`"wordMatching"`), `"syllable_ordering"` (`"syllableOrdering"`).
+- **Accepted `puzzleType` strings**: `"picture_matching"` (`"pictureMatching"`), `"word_matching"` (`"wordMatching"`), `"syllable_ordering"` (`"syllableOrdering"`), `"short_word_building"` (`"shortWordBuilding"`).
+- **Short Khmer Word Focus**: M3 prioritizes 1-syllable words on `easy` (`preferSingleSyllable: true`, `maxSyllables: 2`) and 1–2 syllable words across `medium`/`hard`. Level 1 gate words (`តា`, `ដៃ`, `គោ`) and curated Consonant+Vowel tiles can be launched via `PuzzleType.shortWordBuilding` or `ShortWordBuildingGenerator.fromGateTiles(...)`.
 - **Accepted `difficulty` strings**: `"easy"`, `"medium"`, `"hard"`.
 - **Optional `category`**: `"animals"`, `"family"`, `"food"`, `"nature"`, `"education"`, `"daily_life"`, etc.
 

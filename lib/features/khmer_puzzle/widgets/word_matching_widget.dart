@@ -56,7 +56,8 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
   int _mismatchShakeCount = 0;
   bool _isCompleted = false;
   PuzzleResult? _lastResult;
-  HintSession? _hintSession;
+  final Map<String, HintSession> _hintSessionsByVocabId = {};
+  int _hintsUsed = 0;
   String? _activeHint;
 
   @override
@@ -83,14 +84,8 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
     _isCompleted = false;
     _lastResult = null;
     _activeHint = null;
-    final puzzle = widget.puzzle;
-    _hintSession = puzzle == null
-        ? null
-        : widget.hintService.startSession(
-            target: puzzle.targetVocabulary,
-            puzzleType: puzzle.type,
-            difficulty: puzzle.difficulty,
-          );
+    _hintSessionsByVocabId.clear();
+    _hintsUsed = 0;
   }
 
   void _tapLeft(String optionId) {
@@ -127,7 +122,7 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
       rightOptionId: rightId,
       completedPairIds: _matchedOptionIds,
       attempts: _attemptsUsed + 1,
-      hintsUsed: _hintSession?.hintsUsed ?? 0,
+      hintsUsed: _hintsUsed,
       alreadySolved: _isCompleted,
     );
 
@@ -181,15 +176,65 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
   }
 
   void _requestHint() {
-    final session = _hintSession;
-    if (session == null || _isCompleted) {
+    final puzzle = widget.puzzle;
+    if (puzzle == null || _isCompleted) {
       return;
     }
-    final response = session.requestNextHint();
+    final maxHints = puzzle.prompt.maxHints;
+    if (_hintsUsed >= maxHints) {
+      widget.onHintRequested?.call(
+        HintResponse(
+          text: 'No additional hints are available for this round.',
+          hintsUsed: _hintsUsed,
+          maxHints: maxHints,
+          hasHint: false,
+        ),
+      );
+      return;
+    }
+
+    final unmatchedOption = puzzle.prompt.options.where(
+      (option) => !_matchedOptionIds.contains(option.id),
+    );
+    if (unmatchedOption.isEmpty) {
+      return;
+    }
+
+    final targetOption = unmatchedOption.first;
+    final targetItem =
+        puzzle.answerKey.itemsByOptionId[targetOption.id] ??
+        puzzle.targetVocabulary;
+    final session = _hintSessionsByVocabId.putIfAbsent(
+      targetItem.id,
+      () => widget.hintService.startSession(
+        target: targetItem,
+        puzzleType: puzzle.type,
+        difficulty: puzzle.difficulty,
+      ),
+    );
+    final rawResponse = session.requestNextHint();
+    if (!rawResponse.hasHint) {
+      widget.onHintRequested?.call(
+        HintResponse(
+          text: rawResponse.text,
+          hintsUsed: _hintsUsed,
+          maxHints: maxHints,
+          hasHint: false,
+        ),
+      );
+      return;
+    }
+
+    final nextHintsUsed = _hintsUsed + 1;
+    final response = HintResponse(
+      text: rawResponse.text,
+      hintsUsed: nextHintsUsed,
+      maxHints: maxHints,
+      hasHint: true,
+    );
     setState(() {
-      if (response.hasHint) {
-        _activeHint = response.text;
-      }
+      _hintsUsed = nextHintsUsed;
+      _activeHint = response.text;
     });
     widget.onHintRequested?.call(response);
   }
@@ -222,8 +267,7 @@ class _WordMatchingWidgetState extends State<WordMatchingWidget> {
     final prompt = puzzle.prompt;
     final totalPairs = prompt.options.length;
     final maxHints = prompt.maxHints;
-    final hintsUsed = _hintSession?.hintsUsed ?? 0;
-    final remainingHints = (maxHints - hintsUsed).clamp(0, maxHints);
+    final remainingHints = (maxHints - _hintsUsed).clamp(0, maxHints);
 
     return LayoutBuilder(
       builder: (context, constraints) {
