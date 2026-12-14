@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'l10n/khmer.dart';
 import 'screens/home_screen.dart';
+import 'services/level_progress.dart';
 import 'ui/game_theme.dart';
 
 Future<void> main() async {
@@ -13,11 +14,13 @@ Future<void> main() async {
     DeviceOrientation.landscapeRight,
   ]);
 
-  runApp(const TigerKidElephantApp());
+  runApp(TigerKidElephantApp(progress: LevelProgress.local()));
 }
 
 class TigerKidElephantApp extends StatelessWidget {
-  const TigerKidElephantApp({super.key});
+  const TigerKidElephantApp({super.key, required this.progress});
+
+  final LevelProgress progress;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +31,7 @@ class TigerKidElephantApp extends StatelessWidget {
       localizationsDelegates: khmerLocalizationDelegates,
       debugShowCheckedModeBanner: false,
       theme: gameTheme(),
-      home: const HomeScreen(),
+      home: HomeScreen(progress: progress),
     );
   }
 }

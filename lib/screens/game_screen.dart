@@ -19,11 +19,13 @@ class GameScreen extends StatefulWidget {
     required this.levelId,
     this.gameFactory = createLevelGame,
     this.puzzleAdapter,
+    this.onVictory,
   });
 
   final String levelId;
   final LevelGameFactory gameFactory;
   final PuzzleIntegrationAdapter? puzzleAdapter;
+  final Future<void> Function(String levelId)? onVictory;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -32,10 +34,13 @@ class GameScreen extends StatefulWidget {
 class _GameScreenState extends State<GameScreen> {
   late FlameGame _game;
   late Object _attempt;
+  final _gameFocus = FocusNode();
   StreamSubscription<LevelOutcome>? _outcomeSubscription;
   LevelOutcome? _levelOutcome;
   MaterialPageRoute<void>? _puzzleRoute;
   String? _puzzleMessage;
+  bool? _puzzleCorrect;
+  bool _userPaused = false;
 
   String get _levelTitle {
     final levelNumber = int.tryParse(widget.levelId.split('_').last);
@@ -51,6 +56,14 @@ class _GameScreenState extends State<GameScreen> {
   void initState() {
     super.initState();
     _startAttempt();
+    _gameFocus.addListener(() {
+      final game = _game;
+      if (!_gameFocus.hasFocus && game is KidMovementGame) {
+        game.movement
+          ..clearKeyboard()
+          ..setSprinting(false);
+      }
+    });
   }
 
   void _startAttempt() {
@@ -62,6 +75,8 @@ class _GameScreenState extends State<GameScreen> {
     _levelOutcome = null;
     _puzzleRoute = null;
     _puzzleMessage = null;
+    _puzzleCorrect = null;
+    _userPaused = false;
     if (game is LevelOutcomeEvents) {
       _outcomeSubscription = game.outcomes.listen((outcome) {
         unawaited(_showResult(attempt, outcome));
@@ -72,8 +87,24 @@ class _GameScreenState extends State<GameScreen> {
   void _endAttempt() {
     unawaited(_outcomeSubscription?.cancel());
     _outcomeSubscription = null;
-    final game = _game;
-    if (game is KidMovementGame) game.movement.clear();
+    _game.pauseEngine();
+  }
+
+  void _resumeGame() {
+    _game.resumeEngine();
+    final appState = WidgetsBinding.instance.lifecycleState;
+    if (appState != null) _game.lifecycleStateChange(appState);
+    _gameFocus.requestFocus();
+  }
+
+  void _togglePause() {
+    if (_puzzleRoute != null || _gameOutcome != null) return;
+    setState(() => _userPaused = !_userPaused);
+    if (_userPaused) {
+      _game.pauseEngine();
+    } else {
+      _resumeGame();
+    }
   }
 
   Future<void> _showResult(Object attempt, LevelOutcome outcome) async {
@@ -83,6 +114,12 @@ class _GameScreenState extends State<GameScreen> {
 
     _game.pauseEngine();
     setState(() => _levelOutcome = outcome);
+    final onVictory = widget.onVictory;
+    final saveVictory =
+        outcome == LevelOutcome.elephantReached && onVictory != null
+        ? () => _saveProgress(onVictory)
+        : null;
+    final progressSaved = saveVictory?.call();
     final navigator = Navigator.of(context);
     final puzzleRoute = _puzzleRoute;
     if (puzzleRoute != null) {
@@ -99,6 +136,8 @@ class _GameScreenState extends State<GameScreen> {
         levelTitle: _levelTitle,
         outcome: outcome,
         canLeaveLevel: !gameRoute.isFirst,
+        progressSaved: progressSaved,
+        retrySave: saveVictory,
       ),
     );
     final action = await navigator.push(resultRoute);
@@ -116,9 +155,20 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
+  Future<bool> _saveProgress(Future<void> Function(String) onVictory) async {
+    try {
+      await onVictory(widget.levelId);
+      return true;
+    } catch (error) {
+      debugPrint('Could not save level progress: $error');
+      return false;
+    }
+  }
+
   @override
   void dispose() {
     _endAttempt();
+    _gameFocus.dispose();
     super.dispose();
   }
 
@@ -131,6 +181,7 @@ class _GameScreenState extends State<GameScreen> {
     if (!mounted ||
         attempt != _attempt ||
         _puzzleRoute != null ||
+        _userPaused ||
         _gameOutcome != null) {
       return null;
     }
@@ -158,7 +209,7 @@ class _GameScreenState extends State<GameScreen> {
     PuzzleCompletionEvent? completion;
     final route = MaterialPageRoute<void>(
       builder: (_) => Theme(
-        data: AngkorPuzzleTheme.storybookThemeData(),
+        data: gameTheme(),
         child: KhmerPuzzleScreen.fromRequest(
           request: request,
           adapter: widget.puzzleAdapter,
@@ -170,6 +221,7 @@ class _GameScreenState extends State<GameScreen> {
     setState(() {
       _puzzleRoute = route;
       _puzzleMessage = null;
+      _puzzleCorrect = null;
     });
 
     try {
@@ -183,6 +235,7 @@ class _GameScreenState extends State<GameScreen> {
       }
       final result = completion;
       setState(() {
+        _puzzleCorrect = result?.isCorrect;
         _puzzleMessage = switch (result) {
           null => 'ចាកចេញពីច្រក រួចដើរចូលវិញដើម្បីសាកម្ដងទៀត។',
           _ when result.isCorrect => 'ដោះស្រាយល្បែងផ្គុំបានហើយ!',
@@ -193,11 +246,7 @@ class _GameScreenState extends State<GameScreen> {
     } finally {
       if (mounted && attempt == _attempt && gameRoute?.isActive == true) {
         setState(() => _puzzleRoute = null);
-        if (shouldResume && _gameOutcome == null) {
-          game.resumeEngine();
-          final appState = WidgetsBinding.instance.lifecycleState;
-          if (appState != null) game.lifecycleStateChange(appState);
-        }
+        if (shouldResume && _gameOutcome == null) _resumeGame();
       }
     }
   }
@@ -205,9 +254,13 @@ class _GameScreenState extends State<GameScreen> {
   @override
   Widget build(BuildContext context) {
     final game = _game;
-    final playfield = GameWidget<FlameGame>(
-      key: ObjectKey(_attempt),
+    final maze = game is VillageTrailGame ? game : null;
+    final blocked = _puzzleRoute != null || _levelOutcome != null;
+    final navigator = Navigator.of(context);
+    final gameWidget = GameWidget<FlameGame>(
+      key: GlobalObjectKey(_attempt),
       game: game,
+      focusNode: _gameFocus,
       errorBuilder: (_, _) => const Center(
         child: Text(
           'មិនអាចបើកកម្រិតនេះបានទេ។ សូមត្រឡប់ក្រោយ រួចសាកម្ដងទៀត។',
@@ -216,68 +269,151 @@ class _GameScreenState extends State<GameScreen> {
         ),
       ),
     );
-    final controls = game is KidMovementGame
-        ? DirectionPad(
-            key: ObjectKey(game),
-            movement: game.movement,
-            enabled: _puzzleRoute == null && _levelOutcome == null,
-          )
-        : null;
+    final board = DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xFF86754D),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              gameWidget,
+              if (_userPaused && !blocked)
+                const IgnorePointer(
+                  child: ColoredBox(
+                    color: Color(0x9910281D),
+                    child: Center(
+                      child: Text(
+                        'បានផ្អាក',
+                        style: TextStyle(color: parchment, fontSize: 20),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final playfield = maze == null
+        ? board
+        : Center(
+            child: AspectRatio(
+              aspectRatio: maze.boardAspectRatio,
+              child: board,
+            ),
+          );
     final status =
         _puzzleMessage ??
-        (game is VillageTrailGame ? 'ដើរទៅច្រកថ្មដើម្បីបើកល្បែងផ្គុំ។' : null);
+        (maze == null ? null : 'ដើរទៅច្រកថ្មដើម្បីបើកល្បែងផ្គុំ។');
 
-    return Scaffold(
-      backgroundColor: darkJungle,
-      appBar: AppBar(
-        title: Text(_levelTitle),
-        actions: [
-          if (game is VillageTrailGame)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 12),
-              child: GameplayHud(
-                clearedGates: game.clearedGates,
-                gateCount: game.gateCount,
-              ),
-            ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: Column(
+    return PopScope<void>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) game.pauseEngine();
+      },
+      child: Scaffold(
+        backgroundColor: darkJungle,
+        body: Stack(
+          fit: StackFit.expand,
           children: [
-            Expanded(
-              child: controls == null
-                  ? playfield
-                  : LayoutBuilder(
+            const Image(
+              image: AssetImage(templeBackground),
+              fit: BoxFit.cover,
+              excludeFromSemantics: true,
+            ),
+            const ColoredBox(color: Color(0xE810281D)),
+            SafeArea(
+              minimum: const EdgeInsets.all(8),
+              child: Column(
+                children: [
+                  GameplayHud(
+                    levelTitle: _levelTitle,
+                    paused: _userPaused,
+                    onBack: navigator.canPop() ? navigator.maybePop : null,
+                    onPauseToggle: blocked ? null : _togglePause,
+                    clearedGates: maze?.clearedGates,
+                    gateCount: maze?.gateCount ?? 0,
+                    puzzleScore: maze?.puzzleScore,
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: LayoutBuilder(
                       builder: (context, constraints) {
-                        final wide = constraints.maxWidth >= 500;
+                        if (game is! KidMovementGame) return playfield;
+                        final landscape =
+                            MediaQuery.orientationOf(context) ==
+                            Orientation.landscape;
+                        final pad = DirectionPad(
+                          key: GlobalObjectKey(game),
+                          movement: game.movement,
+                          enabled: !blocked && !_userPaused,
+                          buttonSize: constraints.maxHeight >= 240 ? 58 : 48,
+                        );
                         return Flex(
-                          direction: wide ? Axis.horizontal : Axis.vertical,
-                          verticalDirection: VerticalDirection.up,
+                          direction: landscape
+                              ? Axis.horizontal
+                              : Axis.vertical,
+                          crossAxisAlignment: landscape
+                              ? CrossAxisAlignment.end
+                              : CrossAxisAlignment.center,
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: controls,
-                            ),
                             Expanded(child: playfield),
+                            const SizedBox(width: 12, height: 8),
+                            Padding(
+                              padding: EdgeInsets.only(
+                                right: landscape ? 8 : 0,
+                                bottom: landscape ? 8 : 0,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.bottomRight,
+                                child: pad,
+                              ),
+                            ),
                           ],
                         );
                       },
                     ),
-            ),
-            if (status != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 5, 12, 8),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    status,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: parchment),
                   ),
-                ),
+                  if (status != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6,
+                          children: [
+                            Icon(
+                              switch (_puzzleCorrect) {
+                                true => Icons.check_circle_outline,
+                                false => Icons.refresh_rounded,
+                                null => Icons.info_outline_rounded,
+                              },
+                              size: 18,
+                              color: _puzzleCorrect == true
+                                  ? const Color(0xFFB8DB9D)
+                                  : sandstoneGold,
+                            ),
+                            Text(
+                              status,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: parchment),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
               ),
+            ),
           ],
         ),
       ),

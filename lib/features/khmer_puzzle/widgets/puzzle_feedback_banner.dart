@@ -108,7 +108,16 @@ class PuzzleFeedbackBanner extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(iconData, color: accent),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(5),
+                child: Icon(iconData, color: accent, size: 22),
+              ),
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
