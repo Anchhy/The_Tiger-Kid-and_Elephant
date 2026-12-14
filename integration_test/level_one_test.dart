@@ -35,6 +35,37 @@ void main() {
     );
 
     expect(find.text('ច្រក ០ / ៣'), findsOneWidget);
+    final rightArrow = find.byIcon(Icons.keyboard_arrow_right);
+    final quickTap = await tester.startGesture(tester.getCenter(rightArrow));
+    expect(game.movement.direction.x, 1);
+    await quickTap.up();
+    expect(game.movement.direction.x, 0);
+
+    final cancelled = await tester.startGesture(tester.getCenter(rightArrow));
+    final spawnX = game.kid!.position.x;
+    await _pumpUntil(
+      tester,
+      () => game.kid!.position.x > spawnX + 8,
+      'the held touch to move the player',
+    );
+    await cancelled.cancel();
+    final stoppedX = game.kid!.position.x;
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(game.kid!.position.x, stoppedX);
+
+    final heldDuringPause = await tester.startGesture(
+      tester.getCenter(rightArrow),
+    );
+    await tester.tap(find.byTooltip('ផ្អាក'));
+    await tester.pump();
+    expect(game.paused, isTrue);
+    expect(game.movement.direction.x, 0);
+    await tester.tap(find.byTooltip('បន្តលេង'));
+    await tester.pump();
+    expect(game.paused, isFalse);
+    expect(game.movement.direction.x, 0);
+    await heldDuringPause.up();
+
     const config = level1VillageTrailConfig;
     final tileSize = game.size.x / config.cols;
     final firstGateX = (config.puzzleGates.first.location.col + 0.5) * tileSize;
@@ -63,12 +94,12 @@ void main() {
       return _walk(tester, arrow, reached, 'the player to reach $cell');
     }
 
-    await _walk(
-      tester,
-      Icons.keyboard_arrow_right,
-      () => game.paused,
-      'the checkpoint to open',
-    );
+    await _walk(tester, Icons.keyboard_arrow_right, () {
+      if (!game.paused) return false;
+      expect(game.movement.direction.x, 0);
+      expect(game.movement.direction.y, 0);
+      return true;
+    }, 'the checkpoint to open');
     await _pumpUntil(tester, puzzleReady, 'the word matching puzzle');
     expect(find.text('ផ្គូផ្គងពាក្យ'), findsOneWidget);
     expect(find.text('និយមន័យ'), findsOneWidget);
@@ -171,6 +202,8 @@ void main() {
       'ជ័យជម្នះ',
     );
     expect(game.paused, isTrue);
+    expect(game.puzzleScore.value, greaterThan(0));
+    expect(game.movement.direction.x, 0);
 
     final completedGame = game;
     await tester.tap(find.text('លេងម្ដងទៀត'));
@@ -223,6 +256,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ចាប់ផ្ដើមលេង'), findsOneWidget);
     expect(find.byType(GameScreen), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await app.main();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ចាប់ផ្ដើមលេង'));
+    await tester.pumpAndSettle();
+    expect(find.text('បានបញ្ចប់\nលេងម្ដងទៀត'), findsOneWidget);
+    expect(find.text('បានដោះសោ\nមិនទាន់អាចលេង'), findsOneWidget);
+    await tester.tap(find.text('កម្រិតទី២'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GameWidget<FlameGame>), findsNothing);
   });
 }
 

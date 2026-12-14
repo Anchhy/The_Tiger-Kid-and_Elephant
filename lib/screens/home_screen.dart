@@ -2,11 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/gameplay/character_sprites.dart';
 import '../l10n/khmer.dart';
+import '../services/level_progress.dart';
 import '../ui/game_theme.dart';
 import 'level_selection_screen.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, required this.progress});
+
+  final LevelProgress progress;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +54,8 @@ class HomeScreen extends StatelessWidget {
                     if (ModalRoute.of(context)?.isCurrent != true) return;
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => const LevelSelectionScreen(),
+                        builder: (_) =>
+                            LevelSelectionScreen(progress: progress),
                       ),
                     );
                   },

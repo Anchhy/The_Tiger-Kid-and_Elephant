@@ -275,6 +275,11 @@ void main() {
     expect(game.paused, isFalse);
     expect(find.text('ដោះស្រាយល្បែងផ្គុំបានហើយ!'), findsOneWidget);
     expect(find.text('ច្រក ១ / ៣'), findsOneWidget);
+    expect(game.puzzleScore.value, greaterThan(0));
+    expect(
+      find.text('ពិន្ទុ ${khmerNumber(game.puzzleScore.value!)}'),
+      findsOneWidget,
+    );
 
     await walk(Icons.keyboard_arrow_left, shortWalk);
     await walk(Icons.keyboard_arrow_right, shortWalk);
@@ -286,6 +291,54 @@ void main() {
     await tester.pump();
     expect(game.isAttached, isTrue);
     expect(game.clearedGates.value, gateCount);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pause clears held input and the landscape board stays square', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(520, 260));
+    await _loadVillageSprites(tester);
+    await tester.pumpWidget(
+      MaterialApp(home: const GameScreen(levelId: _levelId)),
+    );
+    await _finishRouteTransition(tester);
+    final game = _villageGame(tester);
+    final board = find.byType(GameWidget<FlameGame>);
+    final right = find.byIcon(Icons.keyboard_arrow_right);
+    expect(tester.getSize(board).aspectRatio, closeTo(1, 0.001));
+    expect(tester.getRect(board).right, lessThan(tester.getRect(right).left));
+    expect(tester.getSize(right).width, greaterThanOrEqualTo(48));
+
+    final finger = await tester.startGesture(tester.getCenter(right));
+    await tester.pump();
+    final start = game.kid!.position.x;
+    await tester.pump(const Duration(milliseconds: 130));
+    expect(game.kid!.position.x, greaterThan(start));
+    await tester.tap(find.byTooltip('ផ្អាក'));
+    await tester.pump();
+    final pausedAt = game.kid!.position.x;
+    await tester.pump(const Duration(seconds: 1));
+    expect(game.paused, isTrue);
+    expect(game.kid!.position.x, pausedAt);
+    expect(game.movement.direction.x, 0);
+
+    await tester.tap(find.byTooltip('បន្តលេង'));
+    await tester.pump(const Duration(milliseconds: 130));
+    expect(game.paused, isFalse);
+    expect(game.kid!.position.x, pausedAt);
+    await finger.up();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+    expect(game.movement.direction.x, 1);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+    expect(game.movement.direction.x, 0);
+
+    final disposing = await tester.startGesture(tester.getCenter(right));
+    expect(game.movement.direction.x, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(game.movement.direction.x, 0);
+    await disposing.up();
     expect(tester.takeException(), isNull);
   });
 

@@ -3,24 +3,64 @@ import 'package:material_ui/material_ui.dart';
 import '../features/gameplay/config/level_config.dart';
 import '../features/gameplay/level_game_factory.dart';
 import '../l10n/khmer.dart';
+import '../services/level_progress.dart';
 import '../ui/game_theme.dart';
 import 'game_screen.dart';
 
-class LevelSelectionScreen extends StatelessWidget {
-  const LevelSelectionScreen({super.key});
+class LevelSelectionScreen extends StatefulWidget {
+  const LevelSelectionScreen({super.key, required this.progress});
 
-  void _openFirstLevel(BuildContext context) {
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const GameScreen(levelId: firstLevelId),
+  final LevelProgress progress;
+
+  @override
+  State<LevelSelectionScreen> createState() => _LevelSelectionScreenState();
+}
+
+class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
+  late Future<int> _progress = widget.progress.highestCompleted();
+  bool _openingLevel = false;
+
+  void _refreshProgress() {
+    final progress = widget.progress.highestCompleted();
+    setState(() {
+      _progress = progress;
+    });
+  }
+
+  Future<void> _selectLevel(int index, int highestCompleted) async {
+    if (_openingLevel || ModalRoute.of(context)?.isCurrent != true) return;
+
+    final levelId = levelIds[index];
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    if (index > highestCompleted || !hasPlayableLevel(levelId)) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            index > highestCompleted
+                ? 'សូមបញ្ចប់${levelTitleKm(index)}ជាមុនសិន។'
+                : 'កម្រិតនេះបានដោះសោហើយ។ ល្បែងមិនទាន់រួចរាល់ទេ។',
+          ),
+        ),
+      );
+      return;
+    }
+
+    _openingLevel = true;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => GameScreen(
+          levelId: levelId,
+          onVictory: widget.progress.recordVictory,
+        ),
       ),
     );
+    if (!mounted) return;
+    _openingLevel = false;
+    _refreshProgress();
   }
 
   @override
   Widget build(BuildContext context) {
-    const level = level1VillageTrailConfig;
     return Scaffold(
       appBar: AppBar(title: const Text('ជ្រើសរើសកម្រិត')),
       backgroundColor: darkJungle,
@@ -32,59 +72,130 @@ class LevelSelectionScreen extends StatelessWidget {
             fit: BoxFit.cover,
             excludeFromSemantics: true,
           ),
-          const ColoredBox(color: Color(0xCF10281D)),
+          const ColoredBox(color: Color(0xD910281D)),
           SafeArea(
             top: false,
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Image.asset(
-                      'assets/images/levels/level_stele_checkpoint.png',
-                      height: 62,
-                      excludeFromSemantics: true,
+            child: FutureBuilder<int>(
+              future: _progress,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(
+                    child: FilledButton.icon(
+                      onPressed: _refreshProgress,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('សាកទាញយកវឌ្ឍនភាពម្ដងទៀត'),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      level.levelNameKm,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(
-                            color: sandstoneGold,
-                            fontWeight: FontWeight.w700,
-                          ),
-                    ),
-                    const SizedBox(height: 18),
-                    Wrap(
+                  );
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final completed = snapshot.requireData;
+                return Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Wrap(
                       alignment: WrapAlignment.center,
                       spacing: 10,
                       runSpacing: 10,
                       children: [
-                        FilledButton.icon(
-                          onPressed: () => _openFirstLevel(context),
-                          icon: const Icon(Icons.play_arrow_rounded),
-                          label: Text(levelTitleKm(level.levelNumber)),
-                        ),
-                        for (var level = 2; level <= 5; level++)
-                          FilledButton.icon(
-                            onPressed: null,
-                            style: FilledButton.styleFrom(
-                              disabledBackgroundColor: const Color(0xE244513F),
-                              disabledForegroundColor: parchment,
-                            ),
-                            icon: const Icon(Icons.lock),
-                            label: Text(levelTitleKm(level)),
+                        for (var index = 0; index < levelIds.length; index++)
+                          _LevelCard(
+                            number: index + 1,
+                            unlocked: index <= completed,
+                            completed: index < completed,
+                            playable:
+                                index <= completed &&
+                                hasPlayableLevel(levelIds[index]),
+                            onTap: () => _selectLevel(index, completed),
                           ),
                       ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _LevelCard extends StatelessWidget {
+  const _LevelCard({
+    required this.number,
+    required this.unlocked,
+    required this.completed,
+    required this.playable,
+    required this.onTap,
+  });
+
+  final int number;
+  final bool unlocked;
+  final bool completed;
+  final bool playable;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final foreground = playable ? darkJungle : parchment;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(
+        color: unlocked ? sandstoneGold : const Color(0xFF637361),
+      ),
+    );
+    final (icon, status) = switch ((unlocked, completed, playable)) {
+      (false, _, _) => (Icons.lock_outline, 'បានចាក់សោ'),
+      (true, _, false) => (Icons.lock_open_rounded, 'បានដោះសោ\nមិនទាន់អាចលេង'),
+      (true, true, true) => (
+        Icons.check_circle_outline,
+        'បានបញ្ចប់\nលេងម្ដងទៀត',
+      ),
+      _ => (Icons.play_circle_outline, 'បានដោះសោ\nអាចលេងបាន'),
+    };
+
+    return SizedBox(
+      width: 140,
+      child: Material(
+        color: playable ? sandstoneGold : const Color(0xFF263B30),
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: foreground, size: 26),
+                const SizedBox(height: 4),
+                Text(
+                  levelTitleKm(number),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: foreground,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 42),
+                  child: Text(
+                    status,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: foreground,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

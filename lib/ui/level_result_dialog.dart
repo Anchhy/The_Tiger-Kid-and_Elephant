@@ -6,21 +6,39 @@ import 'game_theme.dart';
 
 enum LevelResultAction { restart, levels, home }
 
-class LevelResultDialog extends StatelessWidget {
+class LevelResultDialog extends StatefulWidget {
   const LevelResultDialog({
     super.key,
     required this.levelTitle,
     required this.outcome,
     required this.canLeaveLevel,
+    this.progressSaved,
+    this.retrySave,
   });
 
   final String levelTitle;
   final LevelOutcome outcome;
   final bool canLeaveLevel;
+  final Future<bool>? progressSaved;
+  final Future<bool> Function()? retrySave;
+
+  @override
+  State<LevelResultDialog> createState() => _LevelResultDialogState();
+}
+
+class _LevelResultDialogState extends State<LevelResultDialog> {
+  late Future<bool>? _progressSaved = widget.progressSaved;
+
+  void _retrySave() {
+    final retry = widget.retrySave?.call();
+    setState(() {
+      _progressSaved = retry;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final won = outcome == LevelOutcome.elephantReached;
+    final won = widget.outcome == LevelOutcome.elephantReached;
 
     void choose(LevelResultAction action) {
       if (ModalRoute.of(context)?.isCurrent == true) {
@@ -29,11 +47,15 @@ class LevelResultDialog extends StatelessWidget {
     }
 
     return PopScope<LevelResultAction>(
-      canPop: canLeaveLevel,
+      canPop: widget.canLeaveLevel,
       child: Dialog(
         backgroundColor: parchment,
         insetPadding: const EdgeInsets.all(12),
-        constraints: const BoxConstraints(maxWidth: 360),
+        constraints: const BoxConstraints(maxWidth: 460),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: const BorderSide(color: sandstoneGold, width: 2),
+        ),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -51,7 +73,7 @@ class LevelResultDialog extends StatelessWidget {
                           : [CharacterSprites.kidStartled])
                     Image.asset(
                       CharacterSprites.asset(sprite),
-                      height: 84,
+                      height: 72,
                       excludeFromSemantics: true,
                     ),
                 ],
@@ -61,12 +83,36 @@ class LevelResultDialog extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
-              Text(won ? 'បានបញ្ចប់$levelTitle' : levelTitle),
+              Text(
+                won ? 'បានបញ្ចប់${widget.levelTitle}' : widget.levelTitle,
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 4),
               Text(
                 won ? 'កុមារបានទៅដល់ដំរីហើយ។' : 'ខ្លាចាប់កុមារបានហើយ។',
                 textAlign: TextAlign.center,
               ),
+              if (_progressSaved != null)
+                FutureBuilder<bool>(
+                  future: _progressSaved,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState != ConnectionState.done) {
+                      return const Text('កំពុងរក្សាទុកវឌ្ឍនភាព…');
+                    }
+                    if (snapshot.data == true) return const SizedBox.shrink();
+                    return Column(
+                      children: [
+                        const Text('មិនអាចរក្សាទុកវឌ្ឍនភាពបានទេ។'),
+                        TextButton(
+                          onPressed: widget.retrySave == null
+                              ? null
+                              : _retrySave,
+                          child: const Text('សាករក្សាទុកម្ដងទៀត'),
+                        ),
+                      ],
+                    );
+                  },
+                ),
               const SizedBox(height: 12),
               Wrap(
                 alignment: WrapAlignment.center,
@@ -78,7 +124,7 @@ class LevelResultDialog extends StatelessWidget {
                     icon: const Icon(Icons.replay),
                     label: Text(won ? 'លេងម្ដងទៀត' : 'សាកម្ដងទៀត'),
                   ),
-                  if (canLeaveLevel) ...[
+                  if (widget.canLeaveLevel) ...[
                     OutlinedButton.icon(
                       onPressed: () => choose(LevelResultAction.levels),
                       icon: const Icon(Icons.list_alt_rounded),

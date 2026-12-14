@@ -1,5 +1,8 @@
 import 'dart:convert';
 
+const firstLevelId = 'level_01';
+const levelIds = [firstLevelId, 'level_02', 'level_03', 'level_04', 'level_05'];
+
 /// Represents a discrete grid coordinate (Row, Column) on the 2D maze.
 class GridCoord {
   final int row;

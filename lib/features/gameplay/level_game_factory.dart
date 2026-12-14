@@ -18,15 +18,17 @@ import 'input/kid_input_game.dart';
 import 'level_outcome_events.dart';
 import 'session/gameplay_session.dart';
 
+export 'config/level_config.dart' show firstLevelId;
+
 typedef PuzzleLauncher =
     Future<PuzzleCompletionEvent?> Function(PuzzleRequest request);
 typedef LevelGameFactory =
     FlameGame Function(String levelId, PuzzleLauncher requestPuzzle);
 
-const firstLevelId = 'level_01';
+bool hasPlayableLevel(String levelId) => levelId == firstLevelId;
 
 FlameGame createLevelGame(String levelId, PuzzleLauncher requestPuzzle) {
-  if (levelId != firstLevelId) {
+  if (!hasPlayableLevel(levelId)) {
     throw ArgumentError.value(levelId, 'levelId', 'Level is unavailable');
   }
   return VillageTrailGame(levelId: levelId, requestPuzzle: requestPuzzle);
@@ -55,6 +57,7 @@ class VillageTrailGame extends KidMovementGame
   final String levelId;
   final PuzzleLauncher _requestPuzzle;
   final _clearedGates = ValueNotifier<int>(0);
+  final _puzzleScore = ValueNotifier<int?>(null);
   final _solidWalls = <WallRect>[];
   final _lockedPaths = <GridCoord, RectangleComponent>{};
   final _markers = <KhmerPuzzleGateConfig, SpriteComponent>{};
@@ -63,7 +66,9 @@ class VillageTrailGame extends KidMovementGame
   bool _openingPuzzle = false;
 
   ValueListenable<int> get clearedGates => _clearedGates;
+  ValueListenable<int?> get puzzleScore => _puzzleScore;
   int get gateCount => _level.puzzleGates.length;
+  double get boardAspectRatio => _level.cols / _level.rows;
 
   @override
   World get gameplayScene => world;
@@ -215,6 +220,9 @@ class VillageTrailGame extends KidMovementGame
       if (_solved.length == gateCount) {
         elephantGoal!.visitor = kid;
       }
+      if (result.score case final score?) {
+        _puzzleScore.value = (_puzzleScore.value ?? 0) + score;
+      }
       _clearedGates.value = _solved.length;
     } finally {
       _openingPuzzle = false;
@@ -224,6 +232,7 @@ class VillageTrailGame extends KidMovementGame
   @override
   void onDispose() {
     _clearedGates.dispose();
+    _puzzleScore.dispose();
     super.onDispose();
   }
 }
