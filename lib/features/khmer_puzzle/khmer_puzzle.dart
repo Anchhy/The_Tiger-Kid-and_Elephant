@@ -10,6 +10,7 @@ export 'generators/picture_matching_generator.dart';
 export 'generators/short_word_building_generator.dart';
 export 'generators/syllable_ordering_generator.dart';
 export 'generators/word_matching_generator.dart';
+export 'integration/puzzle_assignment.dart';
 export 'integration/puzzle_completion_event.dart';
 export 'integration/puzzle_integration_adapter.dart';
 export 'integration/puzzle_request.dart';

@@ -105,6 +105,30 @@ class PuzzleIntegrationAdapter {
   final PuzzleHintService _hintService;
   final PuzzleScoreCalculator? scoreCalculator;
 
+  /// Loads a curated question by gate ID or one-based checkpoint order.
+  /// An invalid selector never falls back to a random question.
+  Future<PuzzleLoadOutcome> loadPuzzleForCheckpoint({
+    required String levelId,
+    String? gateId,
+    int? checkpointOrder,
+  }) async {
+    final request = difficultyService.buildRequestForCheckpoint(
+      levelId: levelId,
+      gateId: gateId,
+      checkpointOrder: checkpointOrder,
+    );
+    if (request == null) {
+      return const PuzzleLoadOutcome.failure(
+        PuzzleIntegrationError(
+          code: 'INVALID_REQUEST',
+          message:
+              'Provide an assigned level and either a valid gate ID or checkpoint order.',
+        ),
+      );
+    }
+    return loadPuzzle(request);
+  }
+
   /// Generates a puzzle calibrated for [levelId] via [difficultyService].
   Future<PuzzleLoadOutcome> loadPuzzleForLevel({
     required String levelId,
