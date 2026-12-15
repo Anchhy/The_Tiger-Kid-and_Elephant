@@ -107,8 +107,8 @@ class ShortWordBuildingGenerator {
       ...tiles,
       ...distractors,
     ], targetPrefix: tiles);
-    final resolvedId =
-        puzzleId ?? 'short_${target.id}_${_random.nextInt(100000)}';
+    // The puzzle ID is public, so keep the target ID in the answer key.
+    final resolvedId = puzzleId ?? 'short_${_random.nextInt(0x100000000)}';
 
     return Puzzle(
       prompt: PuzzlePrompt(
