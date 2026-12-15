@@ -13,6 +13,8 @@ import '../ui/game_theme.dart';
 import '../ui/gameplay_hud.dart';
 import '../ui/level_result_dialog.dart';
 
+typedef SaveLevelVictory = Future<void> Function(String levelId, {int? score});
+
 class GameScreen extends StatefulWidget {
   const GameScreen({
     super.key,
@@ -25,7 +27,7 @@ class GameScreen extends StatefulWidget {
   final String levelId;
   final LevelGameFactory gameFactory;
   final PuzzleIntegrationAdapter? puzzleAdapter;
-  final Future<void> Function(String levelId)? onVictory;
+  final SaveLevelVictory? onVictory;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -115,9 +117,11 @@ class _GameScreenState extends State<GameScreen> {
     _game.pauseEngine();
     setState(() => _levelOutcome = outcome);
     final onVictory = widget.onVictory;
+    final game = _game;
+    final score = game is VillageTrailGame ? game.puzzleScore.value : null;
     final saveVictory =
         outcome == LevelOutcome.elephantReached && onVictory != null
-        ? () => _saveProgress(onVictory)
+        ? () => _saveProgress(() => onVictory(widget.levelId, score: score))
         : null;
     final progressSaved = saveVictory?.call();
     final navigator = Navigator.of(context);
@@ -155,9 +159,9 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
-  Future<bool> _saveProgress(Future<void> Function(String) onVictory) async {
+  Future<bool> _saveProgress(Future<void> Function() save) async {
     try {
-      await onVictory(widget.levelId);
+      await save();
       return true;
     } catch (error) {
       debugPrint('Could not save level progress: $error');
@@ -312,6 +316,7 @@ class _GameScreenState extends State<GameScreen> {
         (maze == null ? null : 'ដើរទៅច្រកថ្មដើម្បីបើកល្បែងផ្គុំ។');
 
     return PopScope<void>(
+      canPop: _levelOutcome == null,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) game.pauseEngine();
       },
@@ -333,7 +338,9 @@ class _GameScreenState extends State<GameScreen> {
                   GameplayHud(
                     levelTitle: _levelTitle,
                     paused: _userPaused,
-                    onBack: navigator.canPop() ? navigator.maybePop : null,
+                    onBack: !blocked && navigator.canPop()
+                        ? navigator.maybePop
+                        : null,
                     onPauseToggle: blocked ? null : _togglePause,
                     clearedGates: maze?.clearedGates,
                     gateCount: maze?.gateCount ?? 0,
