@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../features/gameplay/config/level_config.dart';
 import '../features/gameplay/level_game_factory.dart';
 import '../l10n/khmer.dart';
+import '../models/player_progress.dart';
 import '../services/level_progress.dart';
 import '../ui/game_theme.dart';
 import 'game_screen.dart';
@@ -17,26 +20,27 @@ class LevelSelectionScreen extends StatefulWidget {
 }
 
 class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
-  late Future<int> _progress = widget.progress.highestCompleted();
+  late Future<PlayerProgress> _progress = widget.progress.loadProgress();
   bool _openingLevel = false;
 
   void _refreshProgress() {
-    final progress = widget.progress.highestCompleted();
+    final progress = widget.progress.loadProgress();
     setState(() {
       _progress = progress;
     });
   }
 
-  Future<void> _selectLevel(int index, int highestCompleted) async {
+  Future<void> _selectLevel(int index, PlayerProgress progress) async {
     if (_openingLevel || ModalRoute.of(context)?.isCurrent != true) return;
 
     final levelId = levelIds[index];
+    final unlocked = progress.isUnlocked(levelId);
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-    if (index > highestCompleted || !hasPlayableLevel(levelId)) {
+    if (!unlocked || !hasPlayableLevel(levelId)) {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            index > highestCompleted
+            !unlocked
                 ? 'សូមបញ្ចប់${levelTitleKm(index)}ជាមុនសិន។'
                 : 'កម្រិតនេះបានដោះសោហើយ។ ល្បែងមិនទាន់រួចរាល់ទេ។',
           ),
@@ -46,6 +50,11 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
     }
 
     _openingLevel = true;
+    unawaited(
+      widget.progress.recordPlayed(levelId).catchError((Object error) {
+        debugPrint('Could not save last played level: $error');
+      }),
+    );
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => GameScreen(
@@ -75,9 +84,12 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
           const ColoredBox(color: Color(0xD910281D)),
           SafeArea(
             top: false,
-            child: FutureBuilder<int>(
+            child: FutureBuilder<PlayerProgress>(
               future: _progress,
               builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
                 if (snapshot.hasError) {
                   return Center(
                     child: FilledButton.icon(
@@ -87,11 +99,7 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
                     ),
                   );
                 }
-                if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                final completed = snapshot.requireData;
+                final progress = snapshot.requireData;
                 return Center(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(16),
@@ -103,12 +111,12 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
                         for (var index = 0; index < levelIds.length; index++)
                           _LevelCard(
                             number: index + 1,
-                            unlocked: index <= completed,
-                            completed: index < completed,
+                            unlocked: progress.isUnlocked(levelIds[index]),
+                            completed: progress.isCompleted(levelIds[index]),
                             playable:
-                                index <= completed &&
+                                progress.isUnlocked(levelIds[index]) &&
                                 hasPlayableLevel(levelIds[index]),
-                            onTap: () => _selectLevel(index, completed),
+                            onTap: () => _selectLevel(index, progress),
                           ),
                       ],
                     ),
@@ -150,6 +158,10 @@ class _LevelCard extends StatelessWidget {
     );
     final (icon, status) = switch ((unlocked, completed, playable)) {
       (false, _, _) => (Icons.lock_outline, 'បានចាក់សោ'),
+      (true, true, false) => (
+        Icons.check_circle_outline,
+        'បានបញ្ចប់\nមិនទាន់អាចលេង',
+      ),
       (true, _, false) => (Icons.lock_open_rounded, 'បានដោះសោ\nមិនទាន់អាចលេង'),
       (true, true, true) => (
         Icons.check_circle_outline,

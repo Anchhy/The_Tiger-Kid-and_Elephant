@@ -37,8 +37,14 @@ class _LevelResultDialogState extends State<LevelResultDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      FutureBuilder<bool>(future: _progressSaved, builder: _buildResult);
+
+  Widget _buildResult(BuildContext context, AsyncSnapshot<bool> save) {
     final won = widget.outcome == LevelOutcome.elephantReached;
+    final saving =
+        _progressSaved != null && save.connectionState != ConnectionState.done;
+    final saveFailed = _progressSaved != null && !saving && save.data != true;
 
     void choose(LevelResultAction action) {
       if (ModalRoute.of(context)?.isCurrent == true) {
@@ -47,7 +53,7 @@ class _LevelResultDialogState extends State<LevelResultDialog> {
     }
 
     return PopScope<LevelResultAction>(
-      canPop: widget.canLeaveLevel,
+      canPop: widget.canLeaveLevel && !saving,
       child: Dialog(
         backgroundColor: parchment,
         insetPadding: const EdgeInsets.all(12),
@@ -92,27 +98,14 @@ class _LevelResultDialogState extends State<LevelResultDialog> {
                 won ? 'កុមារបានទៅដល់ដំរីហើយ។' : 'ខ្លាចាប់កុមារបានហើយ។',
                 textAlign: TextAlign.center,
               ),
-              if (_progressSaved != null)
-                FutureBuilder<bool>(
-                  future: _progressSaved,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState != ConnectionState.done) {
-                      return const Text('កំពុងរក្សាទុកវឌ្ឍនភាព…');
-                    }
-                    if (snapshot.data == true) return const SizedBox.shrink();
-                    return Column(
-                      children: [
-                        const Text('មិនអាចរក្សាទុកវឌ្ឍនភាពបានទេ។'),
-                        TextButton(
-                          onPressed: widget.retrySave == null
-                              ? null
-                              : _retrySave,
-                          child: const Text('សាករក្សាទុកម្ដងទៀត'),
-                        ),
-                      ],
-                    );
-                  },
+              if (saving) const Text('កំពុងរក្សាទុកវឌ្ឍនភាព…'),
+              if (saveFailed) ...[
+                const Text('មិនអាចរក្សាទុកវឌ្ឍនភាពបានទេ។'),
+                TextButton(
+                  onPressed: widget.retrySave == null ? null : _retrySave,
+                  child: const Text('សាករក្សាទុកម្ដងទៀត'),
                 ),
+              ],
               const SizedBox(height: 12),
               Wrap(
                 alignment: WrapAlignment.center,
@@ -120,18 +113,24 @@ class _LevelResultDialogState extends State<LevelResultDialog> {
                 runSpacing: 8,
                 children: [
                   FilledButton.icon(
-                    onPressed: () => choose(LevelResultAction.restart),
+                    onPressed: saving
+                        ? null
+                        : () => choose(LevelResultAction.restart),
                     icon: const Icon(Icons.replay),
                     label: Text(won ? 'លេងម្ដងទៀត' : 'សាកម្ដងទៀត'),
                   ),
                   if (widget.canLeaveLevel) ...[
                     OutlinedButton.icon(
-                      onPressed: () => choose(LevelResultAction.levels),
+                      onPressed: saving
+                          ? null
+                          : () => choose(LevelResultAction.levels),
                       icon: const Icon(Icons.list_alt_rounded),
                       label: const Text('ជ្រើសរើសកម្រិត'),
                     ),
                     OutlinedButton.icon(
-                      onPressed: () => choose(LevelResultAction.home),
+                      onPressed: saving
+                          ? null
+                          : () => choose(LevelResultAction.home),
                       icon: const Icon(Icons.home_outlined),
                       label: const Text('ទំព័រដើម'),
                     ),

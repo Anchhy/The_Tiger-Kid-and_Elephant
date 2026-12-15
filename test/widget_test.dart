@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flame/game.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,16 +9,24 @@ import 'package:tiger_kid_elephant/main.dart';
 import 'package:tiger_kid_elephant/l10n/khmer.dart';
 import 'package:tiger_kid_elephant/screens/game_screen.dart';
 import 'package:tiger_kid_elephant/services/level_progress.dart';
+import 'package:tiger_kid_elephant/ui/level_result_dialog.dart';
 
 void main() {
-  late int? stored;
+  late String? stored;
+  late int? legacy;
+  late int writes;
   late LevelProgress progress;
 
   setUp(() {
     stored = null;
+    legacy = null;
+    writes = 0;
     progress = LevelProgress(
-      read: () async => stored,
-      write: (level) async => stored = level,
+      read: () async => (record: stored, legacy: legacy),
+      write: (record) async {
+        stored = record;
+        writes++;
+      },
     );
   });
 
@@ -50,28 +60,39 @@ void main() {
     }
   });
 
-  testWidgets('victory saves progress and refreshes the selector', (
+  testWidgets('selector waits for progress before showing levels', (
     tester,
   ) async {
-    await tester.pumpWidget(TigerKidElephantApp(progress: progress));
+    final loaded = Completer<({Object? record, Object? legacy})>();
+    final delayed = LevelProgress(
+      read: () => loaded.future,
+      write: (_) async {},
+    );
+    await tester.pumpWidget(TigerKidElephantApp(progress: delayed));
     await tester.tap(find.text('ចាប់ផ្ដើមលេង'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('កម្រិតទី១'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    final game =
-        tester
-                .widget<GameWidget<FlameGame>>(
-                  find.byType(GameWidget<FlameGame>),
-                )
-                .game!
-            as VillageTrailGame;
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('កម្រិតទី១'), findsNothing);
+    loaded.complete((record: null, legacy: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('បានបញ្ចប់\nលេងម្ដងទៀត'), findsOneWidget);
+    expect(find.byIcon(Icons.lock_outline), findsNWidgets(3));
+  });
+
+  testWidgets('injected victory saves once and refreshes the selector', (
+    tester,
+  ) async {
+    final game = await _openLevel(tester, progress);
     expect(stored, isNull);
     game.reportOutcome(LevelOutcome.elephantReached);
+    game.clearOutcome(); // Exercise the screen guard with a second event.
     game.reportOutcome(LevelOutcome.elephantReached);
     await tester.pumpAndSettle();
-    expect(stored, 1);
+    expect(writes, 1);
+    expect((await progress.loadProgress()).highestUnlockedLevel, 2);
+    expect(find.byType(LevelResultDialog), findsOneWidget);
     await tester.tap(find.text('ជ្រើសរើសកម្រិត'));
     await tester.pumpAndSettle();
 
@@ -86,6 +107,75 @@ void main() {
     );
     expect(find.byType(GameWidget<FlameGame>), findsNothing);
   });
+
+  testWidgets('victory waits for storage and can retry a failed save', (
+    tester,
+  ) async {
+    final firstSave = Completer<void>();
+    final retrySave = Completer<void>();
+    var attempts = 0;
+    final failing = LevelProgress(
+      read: () async => (record: stored, legacy: null),
+      write: (record) async {
+        await (++attempts == 1 ? firstSave.future : retrySave.future);
+        stored = record;
+      },
+    );
+    final game = await _openLevel(tester, failing);
+    game.reportOutcome(LevelOutcome.elephantReached);
+    await tester.pumpAndSettle();
+
+    final levelsAction = find.ancestor(
+      of: find.text('ជ្រើសរើសកម្រិត'),
+      matching: find.byWidgetPredicate((widget) => widget is OutlinedButton),
+    );
+    expect(find.text('កំពុងរក្សាទុកវឌ្ឍនភាព…'), findsOneWidget);
+    expect(tester.widget<OutlinedButton>(levelsAction).onPressed, isNull);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(LevelResultDialog), findsOneWidget);
+
+    firstSave.completeError(StateError('Test storage unavailable'));
+    await tester.pumpAndSettle();
+    expect(find.text('មិនអាចរក្សាទុកវឌ្ឍនភាពបានទេ។'), findsOneWidget);
+    expect(stored, isNull);
+    await tester.tap(find.text('សាករក្សាទុកម្ដងទៀត'));
+    await tester.pumpAndSettle();
+    expect(find.text('កំពុងរក្សាទុកវឌ្ឍនភាព…'), findsOneWidget);
+    retrySave.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<OutlinedButton>(levelsAction).onPressed, isNotNull);
+    await tester.tap(levelsAction);
+    await tester.pumpAndSettle();
+    expect(find.text('បានដោះសោ\nមិនទាន់អាចលេង'), findsOneWidget);
+  });
+
+  for (final previouslyCompleted in [false, true]) {
+    testWidgets(
+      'game over and Retry preserve progress ($previouslyCompleted)',
+      (tester) async {
+        if (previouslyCompleted) {
+          await progress.recordVictory('level_01', score: 300);
+        }
+        final before = stored;
+        final game = await _openLevel(tester, progress);
+        game.reportOutcome(LevelOutcome.tigerCaughtKid);
+        await tester.pumpAndSettle();
+        expect(find.text('ល្បែងបានបញ្ចប់'), findsOneWidget);
+        expect(stored, before);
+        await tester.tap(find.text('សាកម្ដងទៀត'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump();
+        expect(_activeGame(tester), isNot(same(game)));
+        expect(stored, before);
+        expect(
+          (await progress.loadProgress()).highestUnlockedLevel,
+          previouslyCompleted ? 2 : 1,
+        );
+      },
+    );
+  }
 
   testWidgets('Level 1 reaches Flame and both back buttons work', (
     tester,
@@ -128,3 +218,22 @@ void main() {
     expect(stored, isNull);
   });
 }
+
+Future<VillageTrailGame> _openLevel(
+  WidgetTester tester,
+  LevelProgress progress,
+) async {
+  await tester.pumpWidget(TigerKidElephantApp(progress: progress));
+  await tester.tap(find.text('ចាប់ផ្ដើមលេង'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('កម្រិតទី១'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  return _activeGame(tester);
+}
+
+VillageTrailGame _activeGame(WidgetTester tester) =>
+    tester
+            .widget<GameWidget<FlameGame>>(find.byType(GameWidget<FlameGame>))
+            .game!
+        as VillageTrailGame;

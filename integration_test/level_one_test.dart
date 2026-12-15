@@ -8,6 +8,7 @@ import 'package:tiger_kid_elephant/features/khmer_puzzle/khmer_puzzle.dart';
 import 'package:tiger_kid_elephant/main.dart' as app;
 import 'package:tiger_kid_elephant/l10n/khmer.dart';
 import 'package:tiger_kid_elephant/screens/game_screen.dart';
+import 'package:tiger_kid_elephant/services/level_progress.dart';
 import 'package:tiger_kid_elephant/ui/direction_pad.dart';
 
 void main() {
@@ -22,6 +23,12 @@ void main() {
     await tester.tap(find.text('ចាប់ផ្ដើមលេង'));
     await tester.pumpAndSettle();
     expect(find.text('ជ្រើសរើសកម្រិត'), findsOneWidget);
+    final progress = LevelProgress.local();
+    final before = await progress.loadProgress();
+    expect(
+      find.byIcon(Icons.lock_outline),
+      findsNWidgets(levelIds.length - before.highestUnlockedLevel),
+    );
 
     await tester.tap(find.text('កម្រិតទី១'));
     final scene = find.byType(GameWidget<FlameGame>);
@@ -32,6 +39,10 @@ void main() {
       tester,
       () => game.kid?.isMounted == true && game.tigers.single.isMounted,
       'the player and tiger sprites',
+    );
+    expect(
+      (await progress.loadProgress()).completedLevels,
+      before.completedLevels,
     );
 
     expect(find.text('ច្រក ០ / ៣'), findsOneWidget);
@@ -204,6 +215,23 @@ void main() {
     expect(game.paused, isTrue);
     expect(game.puzzleScore.value, greaterThan(0));
     expect(game.movement.direction.x, 0);
+    await _pumpUntil(
+      tester,
+      () => find.text('កំពុងរក្សាទុកវឌ្ឍនភាព…').evaluate().isEmpty,
+      'the victory save to finish',
+    );
+    expect(find.text('មិនអាចរក្សាទុកវឌ្ឍនភាពបានទេ។'), findsNothing);
+    final won = await progress.loadProgress();
+    expect(won.isCompleted(firstLevelId), isTrue);
+    expect(won.isUnlocked('level_02'), isTrue);
+    expect(won.lastPlayedLevel, firstLevelId);
+    expect(
+      won.bestScores[firstLevelId],
+      greaterThanOrEqualTo(game.puzzleScore.value!),
+    );
+    if (before.bestScores[firstLevelId] case final previousBest?) {
+      expect(won.bestScores[firstLevelId], greaterThanOrEqualTo(previousBest));
+    }
 
     final completedGame = game;
     await tester.tap(find.text('លេងម្ដងទៀត'));
@@ -256,6 +284,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ចាប់ផ្ដើមលេង'), findsOneWidget);
     expect(find.byType(GameScreen), findsNothing);
+    expect((await progress.loadProgress()).encode(), won.encode());
 
     await tester.pumpWidget(const SizedBox.shrink());
     await app.main();

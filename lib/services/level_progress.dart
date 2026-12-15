@@ -1,48 +1,61 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../features/gameplay/config/level_config.dart';
+import '../models/player_progress.dart';
 
-/// Levels are completed in order, so one number records all earned unlocks.
+/// Reads and updates the device's campaign record through one save queue.
 class LevelProgress {
-  LevelProgress({required this.read, required this.write});
+  LevelProgress({
+    required Future<({Object? record, Object? legacy})> Function() read,
+    required Future<void> Function(String record) write,
+  }) : _read = read,
+       _write = write;
 
-  factory LevelProgress.local() {
-    const key = 'highest_completed_level';
+  factory LevelProgress.local() => _local;
+
+  static final _local = _openPreferences();
+
+  static LevelProgress _openPreferences() {
+    const key = 'player_progress';
+    const legacyKey = 'highest_completed_level';
     final preferences = SharedPreferencesAsync();
     return LevelProgress(
-      read: () async => (await preferences.getAll(allowList: {key}))[key],
-      write: (level) => preferences.setInt(key, level),
+      read: () async {
+        final values = await preferences.getAll(allowList: {key, legacyKey});
+        return (record: values[key], legacy: values[legacyKey]);
+      },
+      write: (record) => preferences.setString(key, record),
     );
   }
 
-  final Future<Object?> Function() read;
-  final Future<void> Function(int level) write;
+  final Future<({Object? record, Object? legacy})> Function() _read;
+  final Future<void> Function(String record) _write;
   Future<void>? _pending;
 
-  Future<int> highestCompleted() async {
+  Future<PlayerProgress> loadProgress() async {
     await _pending;
-    return _readHighestCompleted();
+    return _readProgress();
   }
 
-  Future<void> recordVictory(String levelId) async {
-    final level = levelIds.indexOf(levelId) + 1;
-    if (level == 0) throw ArgumentError.value(levelId, 'levelId');
+  Future<void> recordPlayed(String levelId) =>
+      _update((progress) => progress.playLevel(levelId));
 
+  Future<void> recordVictory(String levelId, {int? score}) =>
+      _update((progress) => progress.completeLevel(levelId, score: score));
+
+  Future<void> _update(PlayerProgress Function(PlayerProgress) change) {
     final save = (_pending ?? Future<void>.value()).then((_) async {
-      final previous = await _readHighestCompleted();
-      if (level <= previous) return;
-      if (level != previous + 1) {
-        throw StateError('A locked level cannot be completed.');
-      }
-      await write(level);
+      final previous = await _readProgress();
+      final next = change(previous);
+      if (identical(next, previous)) return;
+      await _write(next.encode());
     });
-    // A failed write is reported to its caller, and a later victory can retry.
+    // Report each failure to its caller and keep the queue usable for retries.
     _pending = save.then<void>((_) {}, onError: (Object _) {});
-    await save;
+    return save;
   }
 
-  Future<int> _readHighestCompleted() async {
-    final saved = await read();
-    return saved is int && saved >= 0 && saved <= levelIds.length ? saved : 0;
+  Future<PlayerProgress> _readProgress() async {
+    final saved = await _read();
+    return PlayerProgress.fromStorage(saved.record, saved.legacy);
   }
 }
