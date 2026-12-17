@@ -365,3 +365,119 @@ const LevelConfig level1VillageTrailConfig = LevelConfig(
     ),
   ],
 );
+
+/// ============================================================================
+/// LEVEL 2 INSTANCE: "RIVER CROSSING" (9x9 GRID)
+/// ============================================================================
+const LevelConfig level2RiverCrossingConfig = LevelConfig(
+  levelNumber: 2,
+  levelNameEn: 'River Crossing',
+  levelNameKm: 'ឆ្លងទន្លេ',
+  unlockedByDefault: false, // Locked until Level 1 is completed
+  rows: 9,
+  cols: 9,
+
+  // Visual 9x9 Maze Blueprint (R0..R8, C0..C8)
+  // Tiger (T) patrols a large rectangular "river" loop: R3 and R5.
+  // Player (K) must cross the river using gates as bridges.
+  rawAsciiGrid: [
+    ['#', '#', '#', '#', '#', '#', '#', '#', '#'], // R0
+    ['#', 'K', '.', 'G1', '#', 'D', '#', '#', '#'], // R1 (Spawn & Safe zone)
+    ['#', '.', '#', '.', '#', '.', '#', '#', '#'], // R2 (Upper river bank & alcoves)
+    ['#', '.', '.', '.', '.', '.', '.', '.', '#'], // R3 (River top loop)
+    ['#', '.', '#', '#', '#', '#', '#', '.', '#'], // R4 (Center island)
+    ['#', '.', '.', '.', '.', '.', '.', '.', '#'], // R5 (River bottom loop)
+    ['#', '.', '#', 'G2', '.', 'G3', '#', '.', '#'], // R6 (Lower river bank & alcoves)
+    ['#', '#', '#', '#', '#', '.', '.', 'E', '#'], // R7 (Goal path)
+    ['#', '#', '#', '#', '#', '#', '#', '#', '#'], // R8
+  ],
+
+  kidSpawn: GridCoord(1, 1),
+  elephantGoal: GridCoord(7, 7),
+
+  // Completely protected starting area
+  tutorialSafeZone: [
+    GridCoord(1, 1),
+    GridCoord(1, 2),
+  ],
+
+  // Dead ends outside the Tiger patrol loop where the kid can wait safely
+  safeWaitingAlcoves: [
+    GridCoord(2, 1),
+    GridCoord(6, 1),
+    GridCoord(6, 7),
+  ],
+
+  // Optional risky branch to grab a hint scroll
+  minorBranchRewardCoord: GridCoord(1, 5),
+  initialHintsAvailable: 2,
+
+  puzzleGates: [
+    KhmerPuzzleGateConfig(
+      gateId: 'G1',
+      location: GridCoord(1, 3),
+      targetTiles: ['ទ', 'ឹក'],
+      formedWord: 'ទឹក',
+      transliteration: 'Tuek',
+      englishMeaning: 'Water',
+      visualCueAsset: 'assets/images/cues/cue_water.png',
+      distractorTiles: ['ម', 'ី'],
+      tilesToReveal: [
+        GridCoord(2, 3), // Unlocks access into the river
+      ],
+    ),
+    KhmerPuzzleGateConfig(
+      gateId: 'G2',
+      location: GridCoord(6, 3),
+      targetTiles: ['ដ', 'ី'],
+      formedWord: 'ដី',
+      transliteration: 'Dei',
+      englishMeaning: 'Dirt/Earth',
+      visualCueAsset: 'assets/images/cues/cue_dirt.png',
+      distractorTiles: ['ា', 'ោ'],
+      tilesToReveal: [
+        GridCoord(6, 4), // Unlocks horizontal bridge to G3
+      ],
+    ),
+    KhmerPuzzleGateConfig(
+      gateId: 'G3',
+      location: GridCoord(6, 5),
+      targetTiles: ['ត្រ', 'ី'],
+      formedWord: 'ត្រី',
+      transliteration: 'Trey',
+      englishMeaning: 'Fish',
+      visualCueAsset: 'assets/images/cues/cue_fish.png',
+      distractorTiles: ['ខ', 'ួ'],
+      tilesToReveal: [
+        GridCoord(7, 5),
+        GridCoord(7, 6), // Unlocks final path to the Elephant
+      ],
+    ),
+  ],
+
+  // Faster tiger on a massive rectangular loop forcing the player to use alcoves
+  tigers: [
+    TigerObstacleConfig(
+      tigerId: 'T2_RIVER',
+      spawnLocation: GridCoord(3, 7),
+      patrolWaypoints: [
+        GridCoord(3, 7),
+        GridCoord(5, 7),
+        GridCoord(5, 1),
+        GridCoord(3, 1),
+      ],
+      secondsPerTile: 0.9, // 25% faster than Level 1
+      proximityAlertRadius: 2,
+      puzzleTimeSpeedMultiplier: 0.0,
+    ),
+  ],
+
+  onboardingSteps: [
+    OnboardingStepConfig(
+      stepOrder: 1,
+      triggerCoord: GridCoord(1, 1),
+      titleKey: 'tutorial_level2_title',
+      instructionKey: 'tutorial_level2_desc',
+    ),
+  ],
+);
