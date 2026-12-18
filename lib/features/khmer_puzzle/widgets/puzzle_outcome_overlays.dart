@@ -20,6 +20,16 @@ TextStyle _label(Color color, double size, {bool bold = true}) =>
       ),
     );
 
+String _localizedRewardBadge(String badge, {required bool khmer}) {
+  if (!khmer) return badge;
+  return switch (badge) {
+    'Word Master' => 'ម្ចាស់ពាក្យ',
+    'Golden Stele' => 'សិលាចារឹកមាស',
+    'Angkor Lotus' => 'ផ្កាឈូកអង្គរ',
+    _ => badge,
+  };
+}
+
 class PuzzleRewardSummary extends StatelessWidget {
   const PuzzleRewardSummary({
     super.key,
@@ -67,7 +77,7 @@ class PuzzleRewardSummary extends StatelessWidget {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  reward.rewardBadge,
+                  _localizedRewardBadge(reward.rewardBadge, khmer: khmer),
                   textAlign: TextAlign.center,
                   style: _label(palette.inkText, 16),
                 ),

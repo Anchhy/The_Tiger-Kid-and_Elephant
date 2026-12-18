@@ -72,7 +72,11 @@ void main() {
           expect(find.text('ពិន្ទុ  ${khmerNumber(score)}'), findsOneWidget);
           expect(find.textContaining('ព្រៃឈើ'), findsWidgets);
           expect(
-            find.text(['Word Master', 'Golden Stele', 'Angkor Lotus'][hints]),
+            reward.rewardBadge,
+            ['Word Master', 'Golden Stele', 'Angkor Lotus'][hints],
+          );
+          expect(
+            find.text(['ម្ចាស់ពាក្យ', 'សិលាចារឹកមាស', 'ផ្កាឈូកអង្គរ'][hints]),
             findsOneWidget,
           );
           expect(
@@ -88,6 +92,14 @@ void main() {
           );
           if (embedded) {
             expect(find.byType(SyllableOrderingWidget), findsOneWidget);
+            final latin = RegExp(r'[A-Za-z]');
+            final nonKhmer = find.byType(Text).evaluate().where((element) {
+              final text = element.widget as Text;
+              return latin.hasMatch(
+                text.data ?? text.textSpan?.toPlainText() ?? '',
+              );
+            });
+            expect(nonKhmer, isEmpty);
           } else {
             expect(find.byType(PuzzleVictoryView), findsOneWidget);
           }
