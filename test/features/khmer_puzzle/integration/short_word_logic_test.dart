@@ -212,7 +212,7 @@ void main() {
 
       expect(events, hasLength(1));
       expect(events.single.isPassed, isTrue);
-      expect(events.single.score, 100);
+      expect(events.single.score, 110);
     });
 
     testWidgets('ShortWordBuildingScreen overlay returns passed event', (
@@ -276,7 +276,7 @@ void main() {
       expect(returnedEvent, isNotNull);
       expect(returnedEvent!.puzzleType, PuzzleType.shortWordBuilding);
       expect(returnedEvent!.isPassed, isTrue);
-      expect(returnedEvent!.score, 100);
+      expect(returnedEvent!.score, 110);
     });
   });
 }

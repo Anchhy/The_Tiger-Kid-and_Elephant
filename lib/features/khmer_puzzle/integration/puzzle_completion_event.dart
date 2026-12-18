@@ -1,5 +1,6 @@
 import '../models/puzzle_enums.dart';
 import '../models/puzzle_result.dart';
+import '../models/puzzle_reward.dart';
 
 /// Standardized completion event emitted by M3 for M2 gameplay and M5 saving.
 class PuzzleCompletionEvent {
@@ -14,6 +15,8 @@ class PuzzleCompletionEvent {
     required this.attempts,
     required this.hintsUsed,
     this.score,
+    this.starsEarned,
+    this.reward,
     this.feedbackMessage = '',
     this.educationalNote = '',
   });
@@ -33,8 +36,10 @@ class PuzzleCompletionEvent {
   final int attempts;
   final int hintsUsed;
 
-  /// Optional score populated when M5/M1 provides a scoring rule.
+  /// Older save files may omit all three fields.
   final int? score;
+  final int? starsEarned;
+  final PuzzleReward? reward;
 
   final String feedbackMessage;
   final String educationalNote;
@@ -50,6 +55,8 @@ class PuzzleCompletionEvent {
     required PuzzleResult result,
     required bool isCompleted,
     int? score,
+    int? starsEarned,
+    PuzzleReward? reward,
   }) {
     return PuzzleCompletionEvent(
       levelId: levelId,
@@ -61,7 +68,9 @@ class PuzzleCompletionEvent {
       isCorrect: result.isSolved,
       attempts: result.attempts,
       hintsUsed: result.hintsUsed,
-      score: score,
+      score: score ?? reward?.totalScore,
+      starsEarned: starsEarned ?? reward?.starsEarned,
+      reward: reward,
       feedbackMessage: result.feedbackMessage,
       educationalNote: result.educationalNote,
     );
@@ -100,6 +109,24 @@ class PuzzleCompletionEvent {
       throw const FormatException('"score" must be an integer when provided.');
     }
 
+    final stars = json['starsEarned'];
+    if (stars != null && (stars is! int || stars < 0 || stars > 3)) {
+      throw const FormatException('Invalid starsEarned.');
+    }
+    final rawReward = json['reward'];
+    if (rawReward != null && rawReward is! Map<String, dynamic>) {
+      throw const FormatException('Invalid reward.');
+    }
+    final reward = rawReward == null
+        ? null
+        : PuzzleReward.fromJson(rawReward as Map<String, dynamic>);
+    if (reward != null &&
+        (!isCompleted ||
+            (reward.starsEarned > 0) != isCorrect ||
+            (stars != null && reward.starsEarned != stars) ||
+            (rawScore != null && reward.totalScore != rawScore))) {
+      throw const FormatException('Reward does not match completion event.');
+    }
     final rawFeedback = json['feedbackMessage'] ?? '';
     if (rawFeedback is! String) {
       throw const FormatException('"feedbackMessage" must be a string.');
@@ -119,7 +146,9 @@ class PuzzleCompletionEvent {
       isCorrect: isCorrect,
       attempts: attempts,
       hintsUsed: hintsUsed,
-      score: rawScore as int?,
+      score: rawScore as int? ?? reward?.totalScore,
+      starsEarned: stars as int? ?? reward?.starsEarned,
+      reward: reward,
       feedbackMessage: rawFeedback,
       educationalNote: rawEducationalNote,
     );
@@ -158,6 +187,8 @@ class PuzzleCompletionEvent {
       'attempts': attempts,
       'hintsUsed': hintsUsed,
       if (score != null) 'score': score,
+      if (starsEarned != null) 'starsEarned': starsEarned,
+      if (reward != null) 'reward': reward!.toJson(),
       'feedbackMessage': feedbackMessage,
       'educationalNote': educationalNote,
     };

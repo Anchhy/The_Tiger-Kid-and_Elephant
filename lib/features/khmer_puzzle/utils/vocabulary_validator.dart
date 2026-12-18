@@ -438,16 +438,23 @@ class VocabularyValidator {
         entryId: entryId,
         addIssue: addIssue,
       );
-      _validateEnumField(
-        raw: raw,
-        field: 'part_of_speech',
-        allowed: allowedPartsOfSpeech,
-        missingCode: 'ERR_MISSING_POS',
-        invalidCode: 'ERR_INVALID_POS',
-        entryIndex: i,
-        entryId: entryId,
-        addIssue: addIssue,
-      );
+      // Runtime assets use camelCase and omit research-only metadata.
+      final runtime =
+          raw.containsKey('khmerWord') &&
+          raw.containsKey('englishMeaning') &&
+          !raw.containsKey('khmer');
+      if (!runtime || raw.containsKey('part_of_speech')) {
+        _validateEnumField(
+          raw: raw,
+          field: 'part_of_speech',
+          allowed: allowedPartsOfSpeech,
+          missingCode: 'ERR_MISSING_POS',
+          invalidCode: 'ERR_INVALID_POS',
+          entryIndex: i,
+          entryId: entryId,
+          addIssue: addIssue,
+        );
+      }
       _validateEnumField(
         raw: raw,
         field: 'difficulty',
@@ -461,7 +468,8 @@ class VocabularyValidator {
 
       // 5. Semantic definitions, hints, and examples.
       final defEn = raw['definition_en'];
-      if (defEn is! String || defEn.trim().isEmpty) {
+      if ((!runtime || defEn != null) &&
+          (defEn is! String || defEn.trim().isEmpty)) {
         addIssue(
           ValidationIssue(
             severity: ValidationSeverity.warning,
@@ -517,12 +525,11 @@ class VocabularyValidator {
         }
       }
 
-      final exampleKm = raw['example_km'];
+      final exampleKm = raw['example_km'] ?? raw['exampleKm'];
       final exampleEn = raw['example_en'];
       if (exampleKm is! String ||
           exampleKm.trim().isEmpty ||
-          exampleEn is! String ||
-          exampleEn.trim().isEmpty) {
+          (!runtime && (exampleEn is! String || exampleEn.trim().isEmpty))) {
         addIssue(
           ValidationIssue(
             severity: ValidationSeverity.warning,
@@ -603,7 +610,8 @@ class VocabularyValidator {
             ),
           );
         }
-        syllableStatus = verification['syllables'] as String?;
+        final status = verification['syllables'];
+        syllableStatus = status is String ? status : null;
         if (syllableStatus != 'verified') {
           unverifiedSyllableCount++;
           addIssue(
@@ -744,8 +752,36 @@ class VocabularyValidator {
         }
       }
 
-      // 8. Sources check.
+      // Validate curated runtime tiles independently of research metadata.
+      final tiles = raw['formationTiles'];
+      final extras = raw['distractorTiles'] ?? const [];
+      if (tiles != null || raw.containsKey('distractorTiles')) {
+        if (tiles is! List ||
+            tiles.any((t) => t is! String) ||
+            !KhmerTextUtils.hasValidFormationTiles(
+              khmerText ?? '',
+              tiles.cast<String>(),
+            ) ||
+            extras is! List ||
+            extras.toSet().length != extras.length ||
+            extras.any(
+              (t) => t is! String || t.trim().isEmpty || tiles.contains(t),
+            )) {
+          addIssue(
+            ValidationIssue(
+              severity: ValidationSeverity.error,
+              code: 'ERR_INVALID_TILES',
+              entryIndex: i,
+              entryId: entryId,
+              field: 'formationTiles',
+              message: 'Invalid formation or distractor tiles.',
+            ),
+          );
+        }
+      }
+
       final sources = raw['sources'];
+      if (runtime && sources == null) continue;
       if (sources is! List<dynamic>) {
         addIssue(
           ValidationIssue(

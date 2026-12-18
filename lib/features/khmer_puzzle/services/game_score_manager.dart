@@ -12,9 +12,22 @@ class GameScoreManager {
     this.correctPoints = 10,
     this.incorrectPoints = 0,
     this.hintPenaltyPerQuestion = 2,
-    this.streak3Bonus = 5,
-    this.streak5Bonus = 10,
+    this.streak3Bonus = _defaultThree,
+    this.streak5Bonus = _defaultFive,
   });
+
+  static const _defaultThree = 5;
+  static const _defaultFive = 10;
+
+  static int streakBonusFor(
+    int streak, {
+    int three = _defaultThree,
+    int five = _defaultFive,
+  }) => switch (streak) {
+    3 => three,
+    5 => five,
+    _ => 0,
+  };
 
   final int correctPoints;
   final int incorrectPoints;
@@ -69,10 +82,12 @@ class GameScoreManager {
     }
     final penalty = usedHint ? hintPenaltyPerQuestion : 0;
     final base = (correctPoints - penalty).clamp(0, correctPoints);
-    final bonus = resultingStreak == 3
-        ? streak3Bonus
-        : (resultingStreak == 5 ? streak5Bonus : 0);
-    return base + bonus;
+    return base +
+        streakBonusFor(
+          resultingStreak,
+          three: streak3Bonus,
+          five: streak5Bonus,
+        );
   }
 
   /// Records a question answer, updates streaks & total score (never negative),

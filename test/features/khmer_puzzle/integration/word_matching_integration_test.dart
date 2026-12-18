@@ -344,7 +344,7 @@ void main() {
         expect(completionEvents.single.levelId, 'level_02_retry');
         expect(completionEvents.single.isCompleted, isTrue);
         expect(completionEvents.single.isCorrect, isFalse);
-        expect(completionEvents.single.score, isNull);
+        expect(completionEvents.single.score, 0);
       },
     );
 

@@ -413,12 +413,14 @@ void main() {
           attempts: puzzle.prompt.maxAttempts,
         );
         expect(failOutcome.completionEvent?.isFailed, isTrue);
-        expect(failOutcome.completionEvent?.score, isNull);
+        expect(failOutcome.completionEvent?.score, 0);
 
+        // A failed round is terminal. Load a fresh round before retrying.
+        final retry = (await adapter.loadPuzzle(request)).puzzle!;
         final passOutcome = adapter.submitAnswer(
           request: request,
-          puzzle: puzzle,
-          selectedOptionId: puzzle.answerKey.correctOptionId,
+          puzzle: retry,
+          selectedOptionId: retry.answerKey.correctOptionId,
           attempts: 1,
         );
         expect(passOutcome.completionEvent?.isPassed, isTrue);
@@ -569,8 +571,13 @@ void main() {
       await tester.pumpAndSettle();
 
       await tapText(tester, 'ខ្លា');
-      await tapText(tester, 'Submit Answer');
-      await tapText(tester, 'Submit Answer');
+      final submit = find.text('Submit Answer');
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(submit, findsNothing);
+      expect(find.byType(PuzzleVictoryView), findsOneWidget);
 
       expect(completedResults, hasLength(1));
       expect(completionEvents, hasLength(1));

@@ -38,4 +38,19 @@ class PuzzleResult {
 
   /// Explicit validation status classifying correct, incorrect, and invalid inputs.
   final AnswerValidationStatus validationStatus;
+
+  PuzzleResult withScore(int points) => PuzzleResult(
+    puzzleId: puzzleId,
+    puzzleType: puzzleType,
+    difficulty: difficulty,
+    vocabularyId: vocabularyId,
+    isSolved: isSolved,
+    attempts: attempts,
+    hintsUsed: hintsUsed,
+    score: points,
+    feedbackMessage: feedbackMessage,
+    educationalNote: educationalNote,
+    isDuplicate: isDuplicate,
+    validationStatus: validationStatus,
+  );
 }

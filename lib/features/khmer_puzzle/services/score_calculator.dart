@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../models/puzzle_enums.dart';
 import '../models/puzzle_result.dart';
 
@@ -36,13 +38,29 @@ class ScoreCalculator {
       return 0;
     }
 
-    final base = baseScores[difficulty] ?? 100;
-    final extraAttempts = attempts > 1 ? attempts - 1 : 0;
-    final safeHints = hintsUsed > 0 ? hintsUsed : 0;
-    final raw =
-        base - (extraAttempts * attemptPenalty) - (safeHints * hintPenalty);
-    final floor = minScoreOnSolve <= base ? minScoreOnSolve : base;
-    return raw.clamp(floor, base);
+    return breakdown(
+      difficulty: difficulty,
+      attempts: attempts,
+      hintsUsed: hintsUsed,
+    ).total;
+  }
+
+  /// Default solved score and deductions before applying any reward bonuses.
+  ({int base, int attemptPenalty, int hintPenalty, int total}) breakdown({
+    required PuzzleDifficulty difficulty,
+    required int attempts,
+    required int hintsUsed,
+  }) {
+    final base = max<int>(0, baseScores[difficulty] ?? 100);
+    final retries = max<int>(0, attempts - 1) * max<int>(0, attemptPenalty);
+    final hints = max<int>(0, hintsUsed) * max<int>(0, hintPenalty);
+    final floor = minScoreOnSolve.clamp(0, base);
+    return (
+      base: base,
+      attemptPenalty: retries,
+      hintPenalty: hints,
+      total: (base - retries - hints).clamp(floor, base),
+    );
   }
 
   /// Convenience wrapper calculating a score from an existing [PuzzleResult].

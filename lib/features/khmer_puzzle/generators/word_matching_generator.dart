@@ -86,15 +86,18 @@ class WordMatchingGenerator {
       if (chosen.length >= pairCount) {
         break;
       }
-      final meaning = meaningOf(item).trim().toLowerCase();
+      final meanings = {
+        meaningOf(item).trim().toLowerCase(),
+        ...item.allAcceptedMeanings.map((m) => m.toLowerCase()),
+      };
       if (usedIds.contains(item.id) ||
           usedKhmer.contains(item.khmerWord) ||
-          usedMeanings.contains(meaning)) {
+          meanings.any(usedMeanings.contains)) {
         continue;
       }
       usedIds.add(item.id);
       usedKhmer.add(item.khmerWord);
-      usedMeanings.add(meaning);
+      usedMeanings.addAll(meanings);
       chosen.add(item);
     }
 
@@ -115,13 +118,7 @@ class WordMatchingGenerator {
     for (var i = 0; i < rightItems.length; i++) {
       final item = rightItems[i];
       final rightId = 'right_$i';
-      rightOptions.add(
-        PuzzleOption(
-          id: rightId,
-          label: meaningOf(item),
-          imagePath: item.imagePath,
-        ),
-      );
+      rightOptions.add(PuzzleOption(id: rightId, label: meaningOf(item)));
       rightOptionIdByVocabId[item.id] = rightId;
       itemsByOptionId[rightId] = item;
     }
@@ -135,8 +132,7 @@ class WordMatchingGenerator {
       expectedPairs[leftId] = rightOptionIdByVocabId[item.id]!;
     }
 
-    final resolvedId =
-        puzzleId ?? 'word_${chosen.first.id}_${_random.nextInt(100000)}';
+    final resolvedId = puzzleId ?? 'word_${_random.nextInt(0x100000000)}';
 
     return Puzzle(
       prompt: PuzzlePrompt(

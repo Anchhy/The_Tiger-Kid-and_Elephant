@@ -7,6 +7,7 @@ import '../models/puzzle.dart';
 import '../models/puzzle_enums.dart';
 import '../models/puzzle_result.dart';
 import 'puzzle_hint_service.dart';
+import 'puzzle_reward_service.dart';
 import 'score_calculator.dart';
 
 /// Lifecycle states for a single M3 puzzle session.
@@ -166,7 +167,7 @@ class PuzzleSessionController extends ChangeNotifier {
       completedPairIds: _matchedOptionIds,
       attempts: nextAttemptCount,
       hintsUsed: hintsUsed,
-      alreadyCompleted: _state == PuzzleGameState.completed,
+      rewards: PuzzleRewardService(calculator: scoreCalculator),
     );
 
     if (!outcome.isSuccess || outcome.result == null) {
@@ -176,7 +177,8 @@ class PuzzleSessionController extends ChangeNotifier {
     }
 
     final rawResult = outcome.result!;
-    if (rawResult.isDuplicate) {
+    if (rawResult.isDuplicate ||
+        rawResult.validationStatus == AnswerValidationStatus.invalidInput) {
       _lastResult = rawResult;
       _transitionTo(PuzzleGameState.incorrect);
       return rawResult;
@@ -190,46 +192,14 @@ class PuzzleSessionController extends ChangeNotifier {
         _matchedOptionIds.add(rightOptionId.trim());
       }
 
-      final finished =
-          currentPuzzle.type != PuzzleType.wordMatching ||
-          _isWordMatchingFinished;
-      final earnedScore = finished
-          ? scoreCalculator.calculateScore(
-              difficulty: currentPuzzle.difficulty,
-              isSolved: true,
-              attempts: nextAttemptCount,
-              hintsUsed: hintsUsed,
-            )
-          : 0;
-
-      final enrichedResult = PuzzleResult(
-        puzzleId: rawResult.puzzleId,
-        puzzleType: rawResult.puzzleType,
-        difficulty: rawResult.difficulty,
-        vocabularyId: rawResult.vocabularyId,
-        isSolved: true,
-        attempts: nextAttemptCount,
-        hintsUsed: hintsUsed,
-        score: earnedScore,
-        feedbackMessage: rawResult.feedbackMessage,
-        educationalNote: rawResult.educationalNote,
-      );
-
-      _lastResult = enrichedResult;
+      _lastResult = rawResult;
       _transitionTo(PuzzleGameState.correct);
-
-      if (finished) {
-        _score = earnedScore;
-        _completionEvent = PuzzleCompletionEvent.fromResult(
-          levelId: currentRequest.levelId,
-          result: enrichedResult,
-          isCompleted: true,
-          score: earnedScore,
-        );
+      if (outcome.completionEvent != null) {
+        _score = rawResult.score;
+        _completionEvent = outcome.completionEvent;
         _transitionTo(PuzzleGameState.completed);
       }
-
-      return enrichedResult;
+      return rawResult;
     }
 
     // Incorrect submission.
@@ -246,12 +216,7 @@ class PuzzleSessionController extends ChangeNotifier {
 
     if (exhausted) {
       _score = 0;
-      _completionEvent = PuzzleCompletionEvent.fromResult(
-        levelId: currentRequest.levelId,
-        result: rawResult,
-        isCompleted: true,
-        score: 0,
-      );
+      _completionEvent = outcome.completionEvent;
       _transitionTo(PuzzleGameState.completed);
     }
 

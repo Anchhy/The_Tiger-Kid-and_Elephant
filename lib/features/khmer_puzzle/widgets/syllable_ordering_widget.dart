@@ -161,6 +161,11 @@ class _SyllableOrderingWidgetState extends State<SyllableOrderingWidget> {
       alreadySolved: _isCompleted,
     );
 
+    if (result.validationStatus == AnswerValidationStatus.invalidInput) {
+      setState(() => _lastResult = result);
+      widget.onAnswerFeedback?.call(result);
+      return;
+    }
     final outOfAttempts =
         !result.isSolved && nextAttempts >= puzzle.prompt.maxAttempts;
 

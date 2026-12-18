@@ -1,13 +1,97 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/khmer.dart';
 import '../models/puzzle_result.dart';
+import '../models/puzzle_reward.dart';
+import '../services/puzzle_reward_service.dart';
 import '../utils/khmer_puzzle_assets.dart';
 import '../utils/khmer_text_utils.dart';
 import 'angkor_puzzle_theme.dart';
 import 'game_asset_widgets.dart';
 
-/// Celebratory M3 puzzle victory view featuring the Kid & Elephant artwork,
-/// golden Angkor star rating, earned score badge, and learned Khmer word card.
+TextStyle _label(Color color, double size, {bool bold = true}) =>
+    KhmerTextUtils.khmerTextStyle(
+      TextStyle(
+        fontFamily: 'Noto Sans Khmer',
+        fontFamilyFallback: const ['Roboto'],
+        color: color,
+        fontSize: size,
+        fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+      ),
+    );
+
+class PuzzleRewardSummary extends StatelessWidget {
+  const PuzzleRewardSummary({
+    super.key,
+    required this.reward,
+    this.starsEarned,
+    this.score,
+    this.compact = false,
+  });
+  final PuzzleReward reward;
+  final int? starsEarned;
+  final int? score;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AngkorPuzzleTheme.of(context);
+    final khmer = usesKhmer(context);
+    final points = score ?? reward.totalScore;
+    final stars = starsEarned ?? reward.starsEarned;
+    final children = <Widget>[
+      PuzzleStarsRow(earnedStars: stars, starSize: compact ? 24 : 38),
+      if (!compact) const SizedBox(height: 4),
+      Text(
+        khmer ? 'ពិន្ទុ  ${khmerNumber(points)}' : 'Score  $points',
+        textAlign: TextAlign.center,
+        style: _label(palette.inkText, compact ? 16 : 24),
+      ),
+      if (reward.rewardBadge.isNotEmpty) ...[
+        if (!compact) const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: palette.stoneSelected,
+            border: Border.all(color: palette.goldAccent),
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset(
+                KhmerPuzzleAssets.angkorCoinIcon,
+                width: 26,
+                height: 26,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  reward.rewardBadge,
+                  textAlign: TextAlign.center,
+                  style: _label(palette.inkText, 16),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ];
+    if (compact) {
+      return Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 4,
+        children: children,
+      );
+    }
+    return Column(mainAxisSize: MainAxisSize.min, children: children);
+  }
+}
+
+/// Shows the award delivered to the host. Standalone previews can still
+/// supply their own score, stars and actions.
 class PuzzleVictoryView extends StatelessWidget {
   const PuzzleVictoryView({
     super.key,
@@ -15,166 +99,152 @@ class PuzzleVictoryView extends StatelessWidget {
     this.khmerWord = '',
     this.englishMeaning = '',
     this.starsEarned,
+    this.reward,
     this.onReplay,
     this.onContinue,
+    this.continueLabel = 'Next Temple',
   });
-
   final PuzzleResult result;
   final String khmerWord;
   final String englishMeaning;
   final int? starsEarned;
+  final PuzzleReward? reward;
   final VoidCallback? onReplay;
   final VoidCallback? onContinue;
-
-  int get _resolvedStars {
-    if (starsEarned != null) {
-      return starsEarned!.clamp(1, 3);
-    }
-    if (!result.isSolved) {
-      return 0;
-    }
-    if (result.attempts <= 1 && result.hintsUsed == 0) {
-      return 3;
-    }
-    if (result.attempts <= 2 && result.hintsUsed <= 1) {
-      return 2;
-    }
-    return 1;
-  }
+  final String continueLabel;
 
   @override
   Widget build(BuildContext context) {
-    final angkor = AngkorPuzzleTheme.of(context);
-    final textTheme = Theme.of(context).textTheme;
-
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Container(
-            decoration: BoxDecoration(
-              color: angkor.parchmentSurface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: angkor.goldAccent, width: 2),
-              boxShadow: [
-                BoxShadow(
-                  color: angkor.stoneShadow.withValues(alpha: 0.25),
-                  offset: const Offset(0, 4),
-                  blurRadius: 0,
-                ),
+    final palette = AngkorPuzzleTheme.of(context);
+    final award = reward ?? const PuzzleRewardService().calculate(result);
+    final khmer = usesKhmer(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 600;
+        final artwork = Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Image.asset(
+                KhmerPuzzleAssets.victoryDuo,
+                height: wide ? 176 : 128,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) =>
+                    const PuzzleCharacterAvatar(
+                      type: PuzzleCharacterType.elephant,
+                      size: 112,
+                    ),
+              ),
+            ),
+            if (khmerWord.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                khmerWord,
+                textAlign: TextAlign.center,
+                style: _label(palette.inkText, 28),
+              ),
+            ],
+            if (englishMeaning.isNotEmpty)
+              Text(
+                englishMeaning,
+                textAlign: TextAlign.center,
+                style: _label(palette.mutedInk, 16, bold: false),
+              ),
+          ],
+        );
+        final details = Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              khmer ? 'ល្អណាស់!' : 'Great job!',
+              textAlign: TextAlign.center,
+              style: _label(palette.mossAccent, 24),
+            ),
+            const SizedBox(height: 8),
+            PuzzleRewardSummary(
+              reward: award,
+              starsEarned: starsEarned,
+              score: reward == null && result.score > 0 ? result.score : null,
+            ),
+            if (reward == null && result.educationalNote.isNotEmpty)
+              Text(
+                result.educationalNote,
+                textAlign: TextAlign.center,
+                style: _label(palette.mutedInk, 14, bold: false),
+              ),
+            const SizedBox(height: 18),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (onReplay != null)
+                  AngkorGameButton(
+                    label: 'Replay',
+                    isPrimary: false,
+                    icon: Icons.refresh,
+                    onPressed: onReplay,
+                  ),
+                if (onContinue != null)
+                  Tooltip(
+                    message: khmer ? 'បិទ' : 'Close',
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: palette.inkText,
+                        foregroundColor: palette.parchmentSurface,
+                        minimumSize: const Size(168, 48),
+                      ),
+                      onPressed: onContinue,
+                      child: Text(
+                        continueLabel,
+                        textAlign: TextAlign.center,
+                        style: _label(palette.parchmentSurface, 16),
+                      ),
+                    ),
+                  ),
               ],
             ),
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                PuzzleStarsRow(earnedStars: _resolvedStars, starSize: 38),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 148,
-                  child: Image.asset(
-                    KhmerPuzzleAssets.victoryDuo,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const PuzzleCharacterAvatar(
-                          type: PuzzleCharacterType.elephant,
-                          size: 120,
-                        ),
+          ],
+        );
+        return Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(12),
+            child: Container(
+              constraints: BoxConstraints(maxWidth: wide ? 660 : 380),
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: palette.parchmentSurface,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: palette.goldAccent, width: 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: palette.stoneShadow.withValues(alpha: 0.28),
+                    offset: const Offset(0, 5),
+                    blurRadius: 8,
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'រួចរាល់! Great Job!',
-                  textAlign: TextAlign.center,
-                  style: KhmerTextUtils.khmerTextStyle(
-                    textTheme.headlineSmall?.copyWith(
-                      color: angkor.inkText,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                PuzzleCoinsBadge(coins: result.score, label: 'Score'),
-                if (khmerWord.isNotEmpty || englishMeaning.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: angkor.stoneTile,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: angkor.sandstoneBorder),
-                    ),
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
+                ],
+              ),
+              child: wide
+                  ? Row(
                       children: [
-                        if (khmerWord.isNotEmpty)
-                          Text(
-                            khmerWord,
-                            textAlign: TextAlign.center,
-                            style: KhmerTextUtils.khmerTextStyle(
-                              textTheme.headlineMedium?.copyWith(
-                                color: angkor.inkText,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        if (englishMeaning.isNotEmpty)
-                          Text(
-                            englishMeaning,
-                            textAlign: TextAlign.center,
-                            style: textTheme.titleMedium?.copyWith(
-                              color: angkor.mutedInk,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                        Expanded(child: artwork),
+                        const SizedBox(width: 16),
+                        Expanded(child: details),
                       ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [artwork, const SizedBox(height: 12), details],
                     ),
-                  ),
-                ],
-                if (result.educationalNote.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    result.educationalNote,
-                    textAlign: TextAlign.center,
-                    style: KhmerTextUtils.khmerTextStyle(
-                      textTheme.bodyMedium?.copyWith(color: angkor.mutedInk),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 18),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 10,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    if (onReplay != null)
-                      AngkorGameButton(
-                        label: 'Replay',
-                        isPrimary: false,
-                        icon: Icons.refresh,
-                        onPressed: onReplay,
-                      ),
-                    if (onContinue != null)
-                      AngkorGameButton(
-                        label: 'Next Temple',
-                        isPrimary: true,
-                        icon: Icons.arrow_forward,
-                        onPressed: onContinue,
-                      ),
-                  ],
-                ),
-              ],
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
-/// Encouraging, child-friendly recovery view when attempts run out or the
-/// tiger blocks the path.
 class PuzzleGameOverView extends StatelessWidget {
   const PuzzleGameOverView({
     super.key,
