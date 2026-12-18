@@ -178,8 +178,11 @@ class ShortWordBuildingGenerator {
       ),
     );
 
-    final chips = List<String>.of(<String>[...targetTiles, ...cleanDistractors])
-      ..shuffle(rng);
+    final chips = ShortWordBuildingGenerator(random: rng)
+        ._shuffleDistinctPrefix([
+          ...targetTiles,
+          ...cleanDistractors,
+        ], targetPrefix: targetTiles);
 
     return Puzzle(
       prompt: PuzzlePrompt(

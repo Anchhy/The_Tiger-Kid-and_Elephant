@@ -361,7 +361,7 @@ void main() {
         expect(events.single.levelId, 'level_hard_chase');
         expect(events.single.isCompleted, isTrue);
         expect(events.single.isCorrect, isFalse);
-        expect(events.single.score, isNull);
+        expect(events.single.score, 0);
         expect(events.single.attempts, 2);
       },
     );

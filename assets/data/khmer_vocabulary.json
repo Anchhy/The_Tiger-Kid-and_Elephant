@@ -156,7 +156,7 @@
     "imagePath": "assets/images/vocabulary/flower.png",
     "hint": "A colorful bloom that grows on plants.",
     "hints": {
-      "easy": "A colorful blossom in a garden or pond.",
+      "easy": "A colorful part of a plant that can attract bees.",
       "medium": "Lotus and Rumduol are famous examples in Cambodia.",
       "strong": "Uses consonant ផ with subscript ្ក."
     },
@@ -260,7 +260,7 @@
     "hints": {
       "easy": "A green place filled with many tall trees.",
       "medium": "Wild animals like tigers and elephants live here.",
-      "strong": "Combines ព្រៃ and ឈើ."
+      "strong": "Start with ព្រៃ, the part that means forested land."
     },
     "educationalNote": "ព្រៃឈើ (prei chheu) joins ព្រៃ (wilderness/forest) with ឈើ (trees).",
     "verification": {
@@ -325,9 +325,9 @@
     "category": "nature",
     "difficulty": "medium",
     "imagePath": "assets/images/vocabulary/country.png",
-    "hint": "A nation with its own borders and people.",
+    "hint": "A place with its own borders and government.",
     "hints": {
-      "easy": "A nation where citizens share land and culture.",
+      "easy": "A place with its own borders and government.",
       "medium": "Cambodia is one.",
       "strong": "Starts with the syllable ប្រ."
     },
@@ -414,7 +414,7 @@
     "englishMeaning": "Environment",
     "acceptedAnswers": [
       "Environment",
-      "Nature Surroundings"
+      "Surroundings"
     ],
     "category": "nature",
     "difficulty": "hard",
@@ -629,7 +629,7 @@
     "hints": {
       "easy": "Swims in the Tonle Sap river.",
       "medium": "Caught by fishermen with nets.",
-      "strong": "Uses ត with subscript ្រ and ី."
+      "strong": "Start with the consonant cluster ត្រ."
     },
     "educationalNote": "ត្រី (trei) swims cleanly as a 1-syllable word with subscript ្រ.",
     "exampleKm": "ត្រីហែលក្នុងទឹកទន្លេសាប។",
@@ -705,7 +705,7 @@
     "hints": {
       "easy": "A farm bird raised for eggs.",
       "medium": "Crows early every morning in the village.",
-      "strong": "Starts with ម and ends with ន់."
+      "strong": "Look for the mark above the final consonant."
     },
     "educationalNote": "មាន់ (moan) ends with consonant ន + bantoc mark ់.",
     "exampleKm": "មាន់ដើររកចំណីក្នុងសួន។",
@@ -851,7 +851,7 @@
     "hints": {
       "easy": "A very high rocky landform.",
       "medium": "Phnom Penh gets part of its name from this word.",
-      "strong": "Uses ភ + subscript ្ន + ំ."
+      "strong": "Start with the consonant cluster ភ្ន."
     },
     "educationalNote": "ភ្នំ (phnom) combines consonant ភ, subscript ្ន, and ំ.",
     "exampleKm": "ភ្នំខ្ពស់មានព្រៃឈើបៃតង។",
@@ -882,7 +882,7 @@
     "hints": {
       "easy": "An elder male family member.",
       "medium": "Tells traditional Cambodian stories.",
-      "strong": "Two words/syllables: លោក and តា."
+      "strong": "The second part is តា."
     },
     "educationalNote": "លោកតា (lok ta) politely pairs លោក with តា.",
     "exampleKm": "លោកតានិទានរឿងព្រេងឱ្យចៅស្តាប់។",
@@ -912,8 +912,8 @@
     "hint": "An elder female family member.",
     "hints": {
       "easy": "An elder female family member.",
-      "medium": "Prepares kind snacks at the pagoda or home.",
-      "strong": "Two words/syllables: លោក and យាយ."
+      "medium": "She is a parent of one of your parents.",
+      "strong": "Look for យាយ at the end."
     },
     "educationalNote": "លោកយាយ (lok yeay) politely pairs លោក with យាយ.",
     "exampleKm": "លោកយាយដាំផ្កានៅមុខផ្ទះ។",
@@ -943,7 +943,7 @@
     "hints": {
       "easy": "A hard brown tropical shell with sweet water inside.",
       "medium": "Grows high on palm trees.",
-      "strong": "Combines ផ្លែ and ដូង."
+      "strong": "The second part is ដូង."
     },
     "educationalNote": "ផ្លែដូង (plae doung) joins ផ្លែ (fruit) + ដូង (coconut).",
     "exampleKm": "ទឹកផ្លែដូងមានរសជាតិត្រជាក់ផ្អែម។",
@@ -1005,7 +1005,7 @@
     "hints": {
       "easy": "A golden crop covered in small kernels.",
       "medium": "Often grilled or boiled as a snack.",
-      "strong": "Combines ផ្លែ and ពោត."
+      "strong": "Look for ពោត at the end."
     },
     "educationalNote": "ផ្លែពោត (plae pout) joins ផ្លែ (fruit) + ពោត (corn).",
     "exampleKm": "យើងដាំផ្លែពោតនៅជិតភូមិ។",
@@ -1110,7 +1110,7 @@
     "hints": {
       "easy": "Has feathers, wings, and flies in the sky.",
       "medium": "Sings from temple treetops at dawn.",
-      "strong": "Pairs សត្វ (animal) + ស្លាប (wing)."
+      "strong": "The final part means wing."
     },
     "educationalNote": "សត្វស្លាប (sat slab) joins សត្វ and ស្លាប.",
     "exampleKm": "សត្វស្លាបច្រៀងលើមែកឈើ។",
@@ -1170,7 +1170,7 @@
     "hints": {
       "easy": "A sweet baked treat.",
       "medium": "Shared on birthdays and celebrations.",
-      "strong": "Pairs នំ and ខេក."
+      "strong": "Look for ខេក at the end."
     },
     "educationalNote": "នំខេក (nom khek) combines នំ (pastry) + ខេក (cake).",
     "exampleKm": "កូនក្មេងចូលចិត្តនំខេកផ្អែម។",
@@ -1197,11 +1197,11 @@
     "category": "food",
     "difficulty": "medium",
     "imagePath": "assets/images/vocabulary/bread.png",
-    "hint": "A crispy loaf eaten for breakfast.",
+    "hint": "A baked food you can slice for breakfast.",
     "hints": {
-      "easy": "A crispy loaf eaten for breakfast.",
+      "easy": "A baked food you can slice for breakfast.",
       "medium": "Commonly sold from morning village baskets.",
-      "strong": "Pairs នំ and ប៉័ង."
+      "strong": "The second part has a mark above ប."
     },
     "educationalNote": "នំប៉័ង (nom pang) combines នំ + ប៉័ង.",
     "exampleKm": "នំប៉័ងក្តៅៗឆ្ងាញ់នៅពេលព្រឹក។",
@@ -1232,7 +1232,7 @@
     "hints": {
       "easy": "Laid by a hen in a nest.",
       "medium": "Cooked for breakfast across Cambodia.",
-      "strong": "Pairs ពង (egg) + មាន់ (chicken)."
+      "strong": "Start with ពង, then name the bird."
     },
     "educationalNote": "ពងមាន់ (pong moan) pairs ពង + មាន់.",
     "exampleKm": "ម្តាយទិញពងមាន់ស្រស់ពីផ្សារ។",
@@ -1262,7 +1262,7 @@
     "hints": {
       "easy": "Fresh green plants used in cooking.",
       "medium": "Grown in village gardens.",
-      "strong": "Uses ន with subscript ្ល and vowel ែ."
+      "strong": "Look for the subscript under ន."
     },
     "educationalNote": "បន្លែ (banlae) keeps ន្លែ intact as one orthographic unit.",
     "exampleKm": "បន្លែបៃតងជួយឱ្យរាងកាយរឹងមាំ។",
@@ -1281,10 +1281,10 @@
       "ទឹក",
       "ភ្លៀង"
     ],
-    "englishMeaning": "Rain",
+    "englishMeaning": "Rainwater",
     "acceptedAnswers": [
-      "Rain",
-      "Rainwater"
+      "Rainwater",
+      "Rain Water"
     ],
     "category": "nature",
     "difficulty": "medium",
@@ -1293,7 +1293,7 @@
     "hints": {
       "easy": "Drops falling from dark monsoon clouds.",
       "medium": "Helps rice fields grow green.",
-      "strong": "Pairs ទឹក + ភ្លៀង."
+      "strong": "Start with ទឹក, the part that means water."
     },
     "educationalNote": "ទឹកភ្លៀង (teuk plieang) joins ទឹក (water) + ភ្លៀង (rain).",
     "exampleKm": "ទឹកភ្លៀងធ្លាក់នៅរដូវវស្សា។",
@@ -1323,7 +1323,7 @@
     "hints": {
       "easy": "Shines softly in the night sky.",
       "medium": "Honored during Cambodia's Water Festival.",
-      "strong": "Combines ព្រះ and ចន្ទ."
+      "strong": "Look for ចន្ទ at the end."
     },
     "educationalNote": "ព្រះចន្ទ (preah chan) is traditional polite Khmer for the moon.",
     "exampleKm": "ព្រះចន្ទរះភ្លឺនៅពេលយប់។",
@@ -1352,7 +1352,7 @@
     "hints": {
       "easy": "Twinkles high in the night sky.",
       "medium": "You earn golden ones after solving puzzles.",
-      "strong": "Written ផ + ្ក + ា + យ."
+      "strong": "Start with the same cluster as ផ្កា."
     },
     "educationalNote": "ផ្កាយ (pkay) uses consonant ផ with subscript ្ក.",
     "exampleKm": "ផ្កាយរះពេញមេឃពេលយប់។",
@@ -1392,7 +1392,7 @@
     "hints": {
       "easy": "A piece of furniture you sit on.",
       "medium": "Found at desks in classrooms and homes.",
-      "strong": "Two segments: កៅ and អី."
+      "strong": "The last part begins with អ."
     },
     "educationalNote": "កៅអី (kao ei) separates cleanly into កៅ and អី.",
     "exampleKm": "សិស្សអង្គុយលើកៅអីក្នុងថ្នាក់។",
@@ -1405,7 +1405,7 @@
   },
   {
     "id": "bicycle",
-    "definition_km": "យានមានកង់ពីរ ដែលអ្នកជិះធាក់ឈ្នាន់ឱ្យទៅមុខ។",
+    "definition_km": "យានដែលអ្នកជិះធាក់ឈ្នាន់ឱ្យទៅមុខ។",
     "khmerWord": "កង់",
     "syllables": [
       "កង់"
@@ -1453,7 +1453,7 @@
     "hints": {
       "easy": "Has four wheels and an engine.",
       "medium": "Drives passengers between towns.",
-      "strong": "Combines រថ and យន្ត."
+      "strong": "Look for យន្ត at the end."
     },
     "educationalNote": "រថយន្ត (rot yon) pairs រថ + យន្ត.",
     "exampleKm": "រថយន្តបើកបរតាមផ្លូវជាតិ។",
@@ -1483,7 +1483,7 @@
     "hints": {
       "easy": "Used for writing and drawing.",
       "medium": "You can erase mistakes easily.",
-      "strong": "Combines ខ្មៅ (black) + ដៃ (hand)."
+      "strong": "The second part means hand."
     },
     "educationalNote": "ខ្មៅដៃ (kmao dai) literally joins ខ្មៅ + ដៃ.",
     "exampleKm": "កូនក្មេងសរសេរអក្សរដោយប្រើខ្មៅដៃ។",
@@ -1515,7 +1515,7 @@
     "hints": {
       "easy": "A healthy white drink for kids.",
       "medium": "Comes from dairy cows.",
-      "strong": "Three syllables: ទឹក + ដោះ + គោ."
+      "strong": "The last part names a farm animal."
     },
     "educationalNote": "ទឹកដោះគោ (teuk dos ko) links 3 everyday morphemes: ទឹក, ដោះ, គោ.",
     "exampleKm": "ក្មេងៗផឹកទឹកដោះគោជារៀងរាល់ព្រឹក។",
@@ -1546,7 +1546,7 @@
     "hints": {
       "easy": "A small sour citrus fruit.",
       "medium": "Used in Cambodian soup and fresh drinks.",
-      "strong": "Pairs ក្រូច and ឆ្មារ."
+      "strong": "Look for ឆ្មារ at the end."
     },
     "educationalNote": "ក្រូចឆ្មារ (krouch chma) combines ក្រូច (citrus) + ឆ្មារ.",
     "exampleKm": "ទឹកក្រូចឆ្មារមានរសជាតិជូរស្រស់។",
@@ -1576,7 +1576,7 @@
     "hints": {
       "easy": "Teaches students in class.",
       "medium": "Guides children to read and count.",
-      "strong": "Combines គ្រូ (teacher) + បង្រៀន (teach)."
+      "strong": "The first part is គ្រូ."
     },
     "educationalNote": "គ្រូបង្រៀន (kru bangrien) joins គ្រូ and បង្រៀន.",
     "exampleKm": "គ្រូបង្រៀនជួយបង្ហាត់អក្សរខ្មែរដល់សិស្ស។",
@@ -1640,7 +1640,7 @@
     "hints": {
       "easy": "Writes with permanent blue or black ink.",
       "medium": "Teachers use it to mark notebooks.",
-      "strong": "Starts with ដង + ប៉ាក + កា."
+      "strong": "Look for ដង at the start."
     },
     "educationalNote": "ដងប៉ាកកា (dang pakka) breaks cleanly into ដង, ប៉ាក, កា.",
     "exampleKm": "គ្រូប្រើដងប៉ាកកាសរសេរលើសៀវភៅ។",
@@ -1672,7 +1672,7 @@
     "hints": {
       "easy": "A large vehicle carrying many passengers.",
       "medium": "Stops at city stations.",
-      "strong": "Three parts: រថ + យន្ត + ក្រុង."
+      "strong": "The last part means city."
     },
     "educationalNote": "រថយន្តក្រុង (rot yon krong) extends រថយន្ត with ក្រុង (city).",
     "exampleKm": "អ្នកដំណើរឡើងជិះរថយន្តក្រុងទៅផ្សារ។",
@@ -1703,7 +1703,7 @@
     "hints": {
       "easy": "Crosses over a river or pond.",
       "medium": "Connects houses in floating and rural villages.",
-      "strong": "Combines ស្ពាន (bridge) + ឈើ (wood)."
+      "strong": "The second part names the material."
     },
     "educationalNote": "ស្ពានឈើ (spean chheu) pairs ស្ពាន + ឈើ.",
     "exampleKm": "អ្នកភូមិដើរឆ្លងស្ពានឈើលើទឹក។",
@@ -1766,7 +1766,7 @@
     "hints": {
       "easy": "A traditional musical instrument.",
       "medium": "Played during Khmer festivals and temple ceremonies.",
-      "strong": "Pairs ស្គរ (drum) + ធំ (big)."
+      "strong": "The second part means big."
     },
     "educationalNote": "ស្គរធំ (sko thom) joins ស្គរ + ធំ.",
     "exampleKm": "សំឡេងស្គរធំឮរងំក្នុងពិធីបុណ្យភូមិ។",
@@ -1825,7 +1825,7 @@
     "hints": {
       "easy": "A royal golden headpiece.",
       "medium": "Seen on ancient Khmer stone carvings and Apsara dancers.",
-      "strong": "Two syllables: ម and កុដ."
+      "strong": "Look for កុដ at the end."
     },
     "educationalNote": "មកុដ (mokot) divides cleanly into ម + កុដ.",
     "exampleKm": "ចម្លាក់អប្សរានៅអង្គរវត្តពាក់មកុដមាស។",
@@ -1856,7 +1856,7 @@
     "hints": {
       "easy": "Gives warm golden light at night.",
       "medium": "Helps explorers read ancient stone clues.",
-      "strong": "Pairs ចង្កៀង (lamp) + ប្រេង (oil)."
+      "strong": "The last part names the fuel."
     },
     "educationalNote": "ចង្កៀងប្រេង (changkien preng) pairs ចង្កៀង + ប្រេង.",
     "exampleKm": "ចង្កៀងប្រេងបំភ្លឺផ្លូវនៅពេលយប់។",
@@ -1886,7 +1886,7 @@
     "hints": {
       "easy": "Unlocks wooden doors and temple chests.",
       "medium": "Keep it safe to open locked stages.",
-      "strong": "Combines កូន + សោ."
+      "strong": "The second part means lock."
     },
     "educationalNote": "កូនសោ (koun sao) pairs កូន + សោ.",
     "exampleKm": "លោកពូប្រើកូនសោបើកទ្វារផ្ទះ។",
@@ -1905,18 +1905,18 @@
       "ទឹក",
       "ទន្លេ"
     ],
-    "englishMeaning": "River",
+    "englishMeaning": "River Water",
     "acceptedAnswers": [
-      "River"
+      "River Water"
     ],
     "category": "nature",
     "difficulty": "hard",
     "imagePath": "assets/images/vocabulary/river.png",
-    "hint": "A wide flowing waterway like the Mekong or Tonle Sap.",
+    "hint": "It flows along a wide channel.",
     "hints": {
-      "easy": "A wide flowing waterway like the Mekong or Tonle Sap.",
-      "medium": "Boats travel across its calm currents.",
-      "strong": "Pairs ទឹក (water) + ទន្លេ (river)."
+      "easy": "It flows along a wide channel.",
+      "medium": "Boats float on it in the Mekong.",
+      "strong": "The second part names the flowing channel."
     },
     "educationalNote": "ទឹកទន្លេ (teuk tonle) pairs ទឹក + ទន្លេ.",
     "exampleKm": "ទឹកទន្លេហូរកាត់ភូមិកសិកម្ម។",
@@ -1947,7 +1947,7 @@
     "hints": {
       "easy": "A busy flying insect that makes sweet honey.",
       "medium": "Visits lotus and garden flowers.",
-      "strong": "Pairs សត្វ + ឃ្មុំ."
+      "strong": "Look for ឃ្មុំ at the end."
     },
     "educationalNote": "សត្វឃ្មុំ (sat khmom) pairs សត្វ + ឃ្មុំ.",
     "exampleKm": "សត្វឃ្មុំហើរក្រេបលំអងផ្កា។",
@@ -1981,11 +1981,11 @@
     "category": "family",
     "difficulty": "easy",
     "imagePath": "assets/images/vocabulary/grandfather.png",
-    "hint": "Pair consonant ត with vowel ា.",
+    "hint": "An older loving relative in the family.",
     "hints": {
       "easy": "An older loving relative in the family.",
       "medium": "Short Khmer word spelled with consonant ត.",
-      "strong": "Starts with consonant ត and ends with ា."
+      "strong": "Choose the long vowel sign ា."
     },
     "educationalNote": "តា (taa) is the short Khmer word for grandfather, formed from ត + ា.",
     "verification": {
@@ -2018,11 +2018,11 @@
     "category": "daily_life",
     "difficulty": "easy",
     "imagePath": "assets/images/vocabulary/hand.png",
-    "hint": "Pair consonant ដ with vowel ៃ.",
+    "hint": "You use this part of your body to hold and wave.",
     "hints": {
       "easy": "You use this part of your body to hold and wave.",
       "medium": "Short Khmer word starting with consonant ដ.",
-      "strong": "Pair consonant ដ with vowel sign ៃ."
+      "strong": "Look for the vowel sign ៃ."
     },
     "educationalNote": "ដៃ (dai) means hand, built from consonant ដ + vowel ៃ.",
     "verification": {
@@ -2056,11 +2056,11 @@
     "category": "family",
     "difficulty": "easy",
     "imagePath": "assets/images/vocabulary/mother.png",
-    "hint": "Short affectionate Khmer word for mother.",
+    "hint": "A loving parent who cares for the family.",
     "hints": {
       "easy": "A loving parent who cares for the family.",
       "medium": "Starts with ម៉.",
-      "strong": "Pair ម៉ with vowel ែ."
+      "strong": "Choose the vowel sign ែ."
     },
     "educationalNote": "ម៉ែ (mae) is a warm short Khmer word for mom, formed from ម៉ + ែ.",
     "verification": {
@@ -2094,11 +2094,11 @@
     "category": "family",
     "difficulty": "easy",
     "imagePath": "assets/images/vocabulary/father.png",
-    "hint": "Short affectionate Khmer word for father.",
+    "hint": "A caring parent in the family.",
     "hints": {
       "easy": "A caring parent in the family.",
       "medium": "Starts with ប៉.",
-      "strong": "Pair ប៉ with vowel ា."
+      "strong": "Look for the long vowel sign ា."
     },
     "educationalNote": "ប៉ា (paa) is a short Khmer word for dad, formed from ប៉ + ា.",
     "verification": {
@@ -2136,7 +2136,7 @@
     "hints": {
       "easy": "Grows leaves and gives cool shade.",
       "medium": "Starts with consonant ឈ.",
-      "strong": "Pair ឈ with vowel ើ."
+      "strong": "Look for the vowel sign ើ."
     },
     "educationalNote": "ឈើ (chheu) means tree or wood, formed from consonant ឈ + vowel ើ.",
     "verification": {

@@ -42,7 +42,12 @@ class PuzzleValidationService {
     int hintsUsed = 0,
     bool alreadySolved = false,
   }) {
-    if (puzzle.id.trim().isEmpty) {
+    final unknown = puzzle.id.trim().isEmpty;
+    if (unknown ||
+        attempts < 1 ||
+        attempts > puzzle.prompt.maxAttempts ||
+        hintsUsed < 0 ||
+        hintsUsed > puzzle.prompt.maxHints) {
       return PuzzleResult(
         puzzleId: puzzle.id,
         puzzleType: puzzle.type,
@@ -51,7 +56,9 @@ class PuzzleValidationService {
         isSolved: false,
         attempts: attempts,
         hintsUsed: hintsUsed,
-        feedbackMessage: 'Unknown puzzle ID.',
+        feedbackMessage: unknown
+            ? 'Unknown puzzle ID.'
+            : 'Invalid attempt or hint count.',
         validationStatus: AnswerValidationStatus.invalidInput,
       );
     }
@@ -101,7 +108,7 @@ class PuzzleValidationService {
           completedPairIds: completedPairIds,
         );
         final matchedItem =
-            puzzle.answerKey.itemsByOptionId[leftOptionId ?? ''] ??
+            puzzle.answerKey.itemsByOptionId[leftOptionId?.trim() ?? ''] ??
             puzzle.targetVocabulary;
         return PuzzleResult(
           puzzleId: puzzle.id,
@@ -192,7 +199,8 @@ class PuzzleValidationService {
     }
 
     final validIds = puzzle.prompt.options.map((o) => o.id).toSet();
-    if (!validIds.contains(normalizedId)) {
+    if (validIds.length != puzzle.prompt.options.length ||
+        !validIds.contains(normalizedId)) {
       return const ValidationResult(
         isCorrect: false,
         status: AnswerValidationStatus.invalidInput,
@@ -235,7 +243,19 @@ class PuzzleValidationService {
 
     final validLeftIds = puzzle.prompt.options.map((o) => o.id).toSet();
     final validRightIds = puzzle.prompt.rightOptions.map((o) => o.id).toSet();
-    if (!validLeftIds.contains(leftId) || !validRightIds.contains(rightId)) {
+    final pairs = puzzle.answerKey.expectedPairs;
+    final completedLeft = completedPairIds.intersection(validLeftIds);
+    if (validLeftIds.length != puzzle.prompt.options.length ||
+        validRightIds.length != puzzle.prompt.rightOptions.length ||
+        validLeftIds.length != validRightIds.length ||
+        pairs.length != validLeftIds.length ||
+        !pairs.keys.toSet().containsAll(validLeftIds) ||
+        !pairs.values.toSet().containsAll(validRightIds) ||
+        !validLeftIds.contains(leftId) ||
+        !validRightIds.contains(rightId) ||
+        completedPairIds.length != 2 * completedLeft.length ||
+        completedLeft.any((id) => !completedPairIds.contains(pairs[id])) ||
+        puzzle.answerKey.itemsByOptionId[leftId] == null) {
       return const ValidationResult(
         isCorrect: false,
         status: AnswerValidationStatus.invalidInput,
@@ -253,7 +273,7 @@ class PuzzleValidationService {
       );
     }
 
-    if (puzzle.answerKey.expectedPairs[leftId] == rightId) {
+    if (pairs[leftId] == rightId) {
       final matched = puzzle.answerKey.itemsByOptionId[leftId]!;
       return ValidationResult(
         isCorrect: true,
@@ -471,7 +491,12 @@ class PuzzleValidationService {
     final assembledWord = selectedSyllables.join();
     final exactSegmentMatch = _listsEqual(selectedSyllables, target.syllables);
 
-    if (exactSegmentMatch && assembledWord == target.khmerWord) {
+    if (exactSegmentMatch &&
+        assembledWord == target.khmerWord &&
+        KhmerTextUtils.hasValidSyllableSegments(
+          target.khmerWord,
+          selectedSyllables,
+        )) {
       return ValidationResult(
         isCorrect: true,
         feedbackMessage:
@@ -544,7 +569,9 @@ class PuzzleValidationService {
 
     final assembledWord = selectedTiles.join();
     if (_listsEqual(selectedTiles, expectedTiles) &&
-        assembledWord == goalWord) {
+        assembledWord == goalWord &&
+        goalWord == target.khmerWord &&
+        KhmerTextUtils.hasValidFormationTiles(goalWord, selectedTiles)) {
       return ValidationResult(
         isCorrect: true,
         feedbackMessage: 'Well done! $goalWord (${target.englishMeaning}).',

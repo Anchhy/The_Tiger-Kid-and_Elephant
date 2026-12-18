@@ -197,8 +197,10 @@ class PuzzleHintService {
       }
       return 'អាននិយមន័យម្ដងទៀត ហើយគិតពីពាក្យដែលអ្នកធ្លាប់ប្រើ។';
     }
-    final firstLetter = String.fromCharCode(target.khmerWord.runes.first);
-    return '$word ចាប់ផ្ដើមដោយអក្សរ «$firstLetter»។';
+    if (target.formationTiles.isNotEmpty) {
+      return '$word ចាប់ផ្ដើមដោយ «${target.formationTiles.first}»។';
+    }
+    return 'អាននិយមន័យម្ដងទៀត ហើយគិតពីពាក្យដែលអ្នកធ្លាប់ប្រើ។';
   }
 
   String _pickStructuredClue(VocabularyItem target, int hintIndex) {

@@ -314,7 +314,7 @@ void main() {
         );
         expect(finalWrong.completionEvent?.isCompleted, isTrue);
         expect(finalWrong.completionEvent?.isCorrect, isFalse);
-        expect(finalWrong.completionEvent?.score, isNull);
+        expect(finalWrong.completionEvent?.score, 0);
 
         // Repeated completion submission does not emit another completion event.
         final repeat = adapter.submitAnswer(
