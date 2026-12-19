@@ -10,49 +10,54 @@ import '../khmer_puzzle/integration/puzzle_request.dart';
 import '../khmer_puzzle/models/puzzle_enums.dart';
 import '../khmer_puzzle/services/puzzle_difficulty_service.dart';
 import 'ai/tiger_brain.dart';
+import 'ai/tiger_navigator.dart';
 import 'collision/wall_map.dart';
 import 'components/elephant_goal_component.dart';
 import 'components/kid_component.dart';
 import 'components/tiger_component.dart';
 import 'config/level_config.dart';
+import 'config/maze_level_loader.dart';
 import 'input/kid_input_game.dart';
 import 'level_outcome_events.dart';
+import 'movement/movement_state.dart';
 import 'session/gameplay_session.dart';
 
 export 'config/level_config.dart' show firstLevelId;
+export 'config/maze_level_loader.dart' show MazeLevelLoader;
 
 typedef PuzzleLauncher =
     Future<PuzzleCompletionEvent?> Function(PuzzleRequest request);
 typedef LevelGameFactory =
     FlameGame Function(String levelId, PuzzleLauncher requestPuzzle);
 
-const _levels = {
-  firstLevelId: level1VillageTrailConfig,
-  secondLevelId: level2RiverCrossingConfig,
-};
-
-bool hasPlayableLevel(String levelId) => _levels.containsKey(levelId);
+/// Whether [levelId] has a maze file. Load it with
+/// `MazeLevelLoader.instance.load` before creating its game.
+bool hasPlayableLevel(String levelId) =>
+    MazeLevelLoader.instance.hasLevel(levelId);
 
 FlameGame createLevelGame(String levelId, PuzzleLauncher requestPuzzle) {
   return VillageTrailGame(levelId: levelId, requestPuzzle: requestPuzzle);
 }
 
-/// Connects the configured maze and Khmer gates to the existing gameplay session.
+/// Builds any loaded maze level (walls, Khmer gates, Kid, Tigers and the
+/// Elephant) on top of the shared gameplay session.
 class VillageTrailGame extends KidMovementGame
     with LevelOutcomeEvents, GameplaySession {
+  /// Plays [level], or the level [levelId] already loaded by
+  /// [MazeLevelLoader.instance] when [level] is null.
   factory VillageTrailGame({
     required String levelId,
     required PuzzleLauncher requestPuzzle,
-  }) {
-    final level = _levels[levelId];
-    if (level == null) {
-      throw ArgumentError.value(levelId, 'levelId', 'Level is unavailable');
-    }
-    return VillageTrailGame._(levelId, level, requestPuzzle);
-  }
+    LevelConfig? level,
+  }) => VillageTrailGame._(
+    levelId,
+    level ?? MazeLevelLoader.instance.levelFor(levelId),
+    requestPuzzle,
+  );
 
   VillageTrailGame._(this.levelId, this._level, this._requestPuzzle)
     : super(
+        movement: MovementState(cornerAssist: _tileSize * _cornerAssist),
         camera: CameraComponent.withFixedResolution(
           width: _level.cols * _tileSize,
           height: _level.rows * _tileSize,
@@ -63,6 +68,10 @@ class VillageTrailGame extends KidMovementGame
 
   final LevelConfig _level;
   static const _tileSize = 128.0;
+
+  /// Up to 30% of a tile: enough to line the Kid up with a side corridor it
+  /// is pushing towards, not enough to pull it round a solid wall.
+  static const _cornerAssist = 0.3;
   static const _lessons = {'G1': 'family', 'G2': 'food', 'G3': 'animals'};
 
   final String levelId;
@@ -71,6 +80,8 @@ class VillageTrailGame extends KidMovementGame
   final _puzzleScore = ValueNotifier<int>(0);
   late final Sprite _checkpointArt;
   final _solidWalls = <WallRect>[];
+  final _tigerOnlyWalls = <WallRect>[];
+  late final _safeCells = _level.safeCells;
   final _lockedPaths = <GridCoord, RectangleComponent>{};
   final _markers = <KhmerPuzzleGateConfig, SpriteComponent>{};
   final _rewardedPuzzles = <String>{};
@@ -78,6 +89,9 @@ class VillageTrailGame extends KidMovementGame
   final _solved = <KhmerPuzzleGateConfig>{};
   KhmerPuzzleGateConfig? _occupiedGate;
   bool _openingPuzzle = false;
+
+  /// The level being played.
+  LevelConfig get level => _level;
 
   ValueListenable<int> get clearedGates => _clearedGates;
   ValueListenable<int> get puzzleScore => _puzzleScore;
@@ -92,6 +106,11 @@ class VillageTrailGame extends KidMovementGame
 
   static Vector2 _center(GridCoord cell) =>
       Vector2((cell.col + 0.5) * _tileSize, (cell.row + 0.5) * _tileSize);
+
+  static GridCoord _cellAt(Vector2 position) => GridCoord(
+    (position.y / _tileSize).floor(),
+    (position.x / _tileSize).floor(),
+  );
 
   static WallRect _bounds(GridCoord cell) => WallRect(
     cell.col * _tileSize,
@@ -127,10 +146,26 @@ class VillageTrailGame extends KidMovementGame
     }
     final grid = _level.buildTypedGrid();
     for (var row = 0; row < _level.rows; row++) {
+      // One rectangle per run of wall tiles keeps collision checks short.
+      var runStart = -1;
+      for (var col = 0; col <= _level.cols; col++) {
+        final isWall = col < _level.cols && grid[row][col] == MazeTileType.wall;
+        if (isWall && runStart < 0) runStart = col;
+        if (!isWall && runStart >= 0) {
+          _solidWalls.add(
+            WallRect(
+              runStart * _tileSize,
+              row * _tileSize,
+              (col - runStart) * _tileSize,
+              _tileSize,
+            ),
+          );
+          runStart = -1;
+        }
+      }
       for (var col = 0; col < _level.cols; col++) {
         final cell = GridCoord(row, col);
         final isWall = grid[row][col] == MazeTileType.wall;
-        if (isWall) _solidWalls.add(_bounds(cell));
         world.add(
           RectangleComponent(
             position: _center(cell),
@@ -145,6 +180,9 @@ class VillageTrailGame extends KidMovementGame
         );
       }
     }
+
+    // Safe zones and alcoves are open to the Kid but solid to the Tigers.
+    _tigerOnlyWalls.addAll(_safeCells.map(_bounds));
 
     _checkpointArt = await Sprite.load('levels/level_stele_checkpoint.png');
     for (final gate in _level.puzzleGates) {
@@ -165,8 +203,17 @@ class VillageTrailGame extends KidMovementGame
           brain: TigerBrain(
             config: TigerConfig(
               prowlSpeed: _tileSize / tiger.secondsPerTile,
+              chaseSpeed: switch (tiger.chaseSecondsPerTile) {
+                final pace? => _tileSize / pace,
+                null => const TigerConfig().chaseSpeed,
+              },
               detectionRange: _tileSize * tiger.proximityAlertRadius,
               loseRange: _tileSize * (tiger.proximityAlertRadius + 1),
+            ),
+            navigator: GridNavigator(
+              tileSize: _tileSize,
+              rows: _level.rows,
+              cols: _level.cols,
             ),
             patrolRoute: [
               for (final cell in tiger.patrolWaypoints)
@@ -223,8 +270,14 @@ class VillageTrailGame extends KidMovementGame
   }
 
   void _updateWalls() {
-    walls = WallMap([..._solidWalls, ..._lockedPaths.keys.map(_bounds)]);
+    final kidWalls = [..._solidWalls, ..._lockedPaths.keys.map(_bounds)];
+    walls = WallMap(kidWalls);
+    tigerWalls = WallMap([...kidWalls, ..._tigerOnlyWalls]);
   }
+
+  @override
+  bool isSafePosition(Vector2 position) =>
+      _safeCells.contains(_cellAt(position));
 
   @override
   void reportOutcome(LevelOutcome outcome) {

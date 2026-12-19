@@ -14,9 +14,7 @@ const double defaultTigerCollisionHeight = 44;
 /// [TigerBrain] (detection, chase, patrol). Walls and world bounds are handled
 /// by the same collision routine as the Kid.
 ///
-/// TODO(tiger-catch): reporting `LevelOutcome.tigerCaughtKid` when the Tiger
-/// reaches the Kid is not part of this module; whoever owns it can compare
-/// this component's position with the Kid's and call `reportOutcome`.
+/// Catching the Kid is reported by `GameplaySession`.
 class Tiger extends SpriteComponent {
   Tiger({
     TigerBrain? brain,
@@ -40,6 +38,11 @@ class Tiger extends SpriteComponent {
 
   /// What the Tiger hunts, normally the Kid. Null means nothing to hunt.
   PositionComponent? target;
+
+  /// Returns true for positions where [target] is out of the Tiger's reach
+  /// (for example a safe alcove). The Tiger ignores a target standing there,
+  /// so it gives up a chase instead of waiting at the entrance.
+  bool Function(Vector2 position)? isSafe;
 
   /// Size of the box, centred on [position], that is kept out of [walls].
   final Vector2 collisionSize;
@@ -115,12 +118,14 @@ class Tiger extends SpriteComponent {
     _advanceFrame(dt);
 
     final hunted = target;
+    final visible =
+        hunted != null &&
+        hunted.isMounted &&
+        !(isSafe?.call(hunted.position) ?? false);
     final gameSize = findGame()!.size;
     final next = brain.step(
       self: (x: position.x, y: position.y),
-      target: hunted != null && hunted.isMounted
-          ? (x: hunted.position.x, y: hunted.position.y)
-          : null,
+      target: visible ? (x: hunted.position.x, y: hunted.position.y) : null,
       dt: dt,
       bounds: (width: gameSize.x, height: gameSize.y),
       size: (width: size.x, height: size.y),

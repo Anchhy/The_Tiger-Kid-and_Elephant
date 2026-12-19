@@ -83,7 +83,7 @@ void main() {
     expect(game.movement.direction.x, 0);
     await heldDuringPause.up();
 
-    const config = level1VillageTrailConfig;
+    final config = MazeLevelLoader.instance.levelFor(firstLevelId);
     final tileSize = game.size.x / config.cols;
     final firstGateX = (config.puzzleGates.first.location.col + 0.5) * tileSize;
     final matching = find.byType(WordMatchingWidget);
@@ -263,7 +263,9 @@ void main() {
       await _pumpUntil(tester, () => !game.paused, 'the first path to open');
       await walkTo(Icons.keyboard_arrow_right, const GridCoord(1, 5));
       await walkTo(Icons.keyboard_arrow_down, const GridCoord(3, 5));
-      // Wait in the open crossing for the patrolling tiger to spot the Kid.
+      // (3, 5) is a safe alcove where the Tiger cannot catch the Kid, so step
+      // onto the patrol corner and wait there for the Tiger to spot the Kid.
+      await walkTo(Icons.keyboard_arrow_left, const GridCoord(3, 4));
       await _pumpUntil(
         tester,
         () => find.text('ល្បែងបានបញ្ចប់').evaluate().isNotEmpty,
@@ -332,7 +334,7 @@ Future<void> _playRiverCrossing(
 
   await tester.tap(find.text(levelTitleKm(2)));
   var game = await waitForGame();
-  const config = level2RiverCrossingConfig;
+  final config = MazeLevelLoader.instance.levelFor(secondLevelId);
   final tile = game.size.x / config.cols;
   final kid = game.kid!;
   expect(kid.position.x, 1.5 * tile);
