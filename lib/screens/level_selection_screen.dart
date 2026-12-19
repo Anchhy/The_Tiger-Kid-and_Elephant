@@ -111,6 +111,7 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
                         for (var index = 0; index < levelIds.length; index++)
                           _LevelCard(
                             number: index + 1,
+                            bestScore: progress.bestScores[levelIds[index]],
                             unlocked: progress.isUnlocked(levelIds[index]),
                             completed: progress.isCompleted(levelIds[index]),
                             playable:
@@ -134,6 +135,7 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
 class _LevelCard extends StatelessWidget {
   const _LevelCard({
     required this.number,
+    required this.bestScore,
     required this.unlocked,
     required this.completed,
     required this.playable,
@@ -141,6 +143,7 @@ class _LevelCard extends StatelessWidget {
   });
 
   final int number;
+  final int? bestScore;
   final bool unlocked;
   final bool completed;
   final bool playable;
@@ -204,6 +207,13 @@ class _LevelCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (bestScore case final score?)
+                  Text(
+                    'ពិន្ទុខ្ពស់ ${khmerNumber(score)}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: foreground,
+                    ),
+                  ),
               ],
             ),
           ),

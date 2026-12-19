@@ -14,6 +14,7 @@ class GameplayHud extends StatelessWidget {
     this.clearedGates,
     this.gateCount = 0,
     this.puzzleScore,
+    this.lives,
   });
 
   final String levelTitle;
@@ -22,7 +23,8 @@ class GameplayHud extends StatelessWidget {
   final VoidCallback? onBack;
   final ValueListenable<int>? clearedGates;
   final int gateCount;
-  final ValueListenable<int?>? puzzleScore;
+  final ValueListenable<int>? puzzleScore;
+  final int? lives;
 
   @override
   Widget build(BuildContext context) {
@@ -66,15 +68,21 @@ class GameplayHud extends StatelessWidget {
                       ),
                     ),
                   if (score != null)
-                    ValueListenableBuilder<int?>(
+                    ValueListenableBuilder<int>(
                       valueListenable: score,
-                      builder: (context, points, _) => points == null
-                          ? const SizedBox.shrink()
-                          : _HudCounter(
-                              label: 'ពិន្ទុល្បែងផ្គុំ ${khmerNumber(points)}',
-                              text: 'ពិន្ទុ ${khmerNumber(points)}',
-                              icon: Icons.star_outline_rounded,
-                            ),
+                      builder: (context, points, _) => _HudCounter(
+                        label: 'ពិន្ទុល្បែងផ្គុំ ${khmerNumber(points)}',
+                        text: 'ពិន្ទុ ${khmerNumber(points)}',
+                        icon: Icons.star_outline_rounded,
+                      ),
+                    ),
+                  if (lives case final remaining?)
+                    _HudCounter(
+                      label: 'ជីវិត ${khmerNumber(remaining)}',
+                      text: 'ជីវិត ${khmerNumber(remaining)}',
+                      icon: remaining == 0
+                          ? Icons.heart_broken
+                          : Icons.favorite,
                     ),
                 ],
               ),

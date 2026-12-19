@@ -139,6 +139,7 @@ class _GameScreenState extends State<GameScreen> {
       builder: (_) => LevelResultDialog(
         levelTitle: _levelTitle,
         outcome: outcome,
+        score: score,
         canLeaveLevel: !gameRoute.isFirst,
         progressSaved: progressSaved,
         retrySave: saveVictory,
@@ -345,6 +346,7 @@ class _GameScreenState extends State<GameScreen> {
                     clearedGates: maze?.clearedGates,
                     gateCount: maze?.gateCount ?? 0,
                     puzzleScore: maze?.puzzleScore,
+                    lives: maze?.remainingLives,
                   ),
                   const SizedBox(height: 8),
                   Expanded(

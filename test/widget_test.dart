@@ -5,11 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_game_factory.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_outcome_events.dart';
+import 'package:tiger_kid_elephant/features/gameplay/config/level_config.dart';
+import 'package:tiger_kid_elephant/features/khmer_puzzle/khmer_puzzle.dart';
 import 'package:tiger_kid_elephant/main.dart';
 import 'package:tiger_kid_elephant/l10n/khmer.dart';
 import 'package:tiger_kid_elephant/screens/game_screen.dart';
 import 'package:tiger_kid_elephant/services/level_progress.dart';
 import 'package:tiger_kid_elephant/ui/level_result_dialog.dart';
+
+import 'features/gameplay/maze_test_assets.dart';
 
 void main() {
   late String? stored;
@@ -81,13 +85,15 @@ void main() {
     expect(find.byIcon(Icons.lock_outline), findsNWidgets(3));
   });
 
-  testWidgets('injected victory saves once and refreshes the selector', (
+  testWidgets('only reaching the goal after solving all gates saves once', (
     tester,
   ) async {
     final game = await _openLevel(tester, progress);
     expect(stored, isNull);
     game.reportOutcome(LevelOutcome.elephantReached);
-    game.clearOutcome(); // Exercise the screen guard with a second event.
+    expect(game.outcome, isNull);
+    expect(stored, isNull);
+    await _finishVillage(tester, game);
     game.reportOutcome(LevelOutcome.elephantReached);
     await tester.pumpAndSettle();
     expect(writes, 1);
@@ -97,15 +103,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('បានបញ្ចប់\nលេងម្ដងទៀត'), findsOneWidget);
-    expect(find.text('បានដោះសោ\nមិនទាន់អាចលេង'), findsOneWidget);
+    expect(find.text('បានដោះសោ\nអាចលេងបាន'), findsOneWidget);
     expect(find.byIcon(Icons.lock_outline), findsNWidgets(3));
     await tester.tap(find.text('កម្រិតទី២'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('កម្រិតនេះបានដោះសោហើយ។ ល្បែងមិនទាន់រួចរាល់ទេ។'),
-      findsOneWidget,
-    );
-    expect(find.byType(GameWidget<FlameGame>), findsNothing);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(_activeGame(tester).levelId, secondLevelId);
+    expect(_activeGame(tester).remainingLives, 1);
+    expect(_activeGame(tester).puzzleScore.value, 0);
+    expect((await progress.loadProgress()).bestScores[firstLevelId], 330);
   });
 
   testWidgets('victory waits for storage and can retry a failed save', (
@@ -122,7 +128,7 @@ void main() {
       },
     );
     final game = await _openLevel(tester, failing);
-    game.reportOutcome(LevelOutcome.elephantReached);
+    await _finishVillage(tester, game);
     await tester.pumpAndSettle();
 
     final levelsAction = find.ancestor(
@@ -147,7 +153,7 @@ void main() {
     expect(tester.widget<OutlinedButton>(levelsAction).onPressed, isNotNull);
     await tester.tap(levelsAction);
     await tester.pumpAndSettle();
-    expect(find.text('បានដោះសោ\nមិនទាន់អាចលេង'), findsOneWidget);
+    expect(find.text('បានដោះសោ\nអាចលេងបាន'), findsOneWidget);
   });
 
   for (final previouslyCompleted in [false, true]) {
@@ -223,6 +229,7 @@ Future<VillageTrailGame> _openLevel(
   WidgetTester tester,
   LevelProgress progress,
 ) async {
+  await loadMazeSprites(tester);
   await tester.pumpWidget(TigerKidElephantApp(progress: progress));
   await tester.tap(find.text('ចាប់ផ្ដើមលេង'));
   await tester.pumpAndSettle();
@@ -237,3 +244,45 @@ VillageTrailGame _activeGame(WidgetTester tester) =>
             .widget<GameWidget<FlameGame>>(find.byType(GameWidget<FlameGame>))
             .game!
         as VillageTrailGame;
+
+// Exercise the actual gate and goal detectors with simulated puzzle answers.
+Future<void> _finishVillage(WidgetTester tester, VillageTrailGame game) async {
+  const level = level1VillageTrailConfig;
+  final tile = game.size.x / level.cols;
+  game.tigers.single.enabled = false;
+  for (final (index, gate) in level.puzzleGates.indexed) {
+    game.kid!.position.setValues(
+      (gate.location.col + 0.5) * tile,
+      (gate.location.row + 0.5) * tile,
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final screen = tester.widget<KhmerPuzzleScreen>(
+      find.byType(KhmerPuzzleScreen),
+    );
+    final answer = PuzzleCompletionEvent(
+      levelId: firstLevelId,
+      puzzleId: gate.gateId,
+      puzzleType: screen.puzzleType,
+      difficulty: screen.difficulty,
+      vocabularyId: gate.formedWord,
+      isCompleted: true,
+      isCorrect: true,
+      attempts: 1,
+      hintsUsed: 0,
+      score: 110,
+    );
+    screen.onCompletionEvent!(answer);
+    screen.onCompletionEvent!(answer);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(game.clearedGates.value, index + 1, reason: gate.gateId);
+  }
+  expect(game.puzzleScore.value, 330);
+  game.kid!.position.setFrom(game.elephantGoal!.position);
+  await tester.pump(const Duration(milliseconds: 16));
+  expect(game.elephantGoal!.reached, isTrue);
+}

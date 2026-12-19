@@ -15,7 +15,7 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
-  testWidgets('Level 1 touch controls, gates, victory, and game over', (
+  testWidgets('Village Trail and River Crossing offline campaign', (
     tester,
   ) async {
     await app.main();
@@ -30,6 +30,12 @@ void main() {
       findsNWidgets(levelIds.length - before.highestUnlockedLevel),
     );
 
+    if (!before.isUnlocked(secondLevelId)) {
+      await tester.tap(find.text(levelTitleKm(2)));
+      await tester.pumpAndSettle();
+      expect(find.byType(GameScreen), findsNothing);
+      expect(find.text('សូមបញ្ចប់កម្រិតទី១ជាមុនសិន។'), findsOneWidget);
+    }
     await tester.tap(find.text('កម្រិតទី១'));
     final scene = find.byType(GameWidget<FlameGame>);
     await _pumpUntil(tester, () => scene.evaluate().length == 1, 'កម្រិតទី១');
@@ -227,7 +233,7 @@ void main() {
     expect(won.lastPlayedLevel, firstLevelId);
     expect(
       won.bestScores[firstLevelId],
-      greaterThanOrEqualTo(game.puzzleScore.value!),
+      greaterThanOrEqualTo(game.puzzleScore.value),
     );
     if (before.bestScores[firstLevelId] case final previousBest?) {
       expect(won.bestScores[firstLevelId], greaterThanOrEqualTo(previousBest));
@@ -291,12 +297,207 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('ចាប់ផ្ដើមលេង'));
     await tester.pumpAndSettle();
-    expect(find.text('បានបញ្ចប់\nលេងម្ដងទៀត'), findsOneWidget);
-    expect(find.text('បានដោះសោ\nមិនទាន់អាចលេង'), findsOneWidget);
-    await tester.tap(find.text('កម្រិតទី២'));
-    await tester.pumpAndSettle();
-    expect(find.byType(GameWidget<FlameGame>), findsNothing);
+    expect(find.text('បានបញ្ចប់\nលេងម្ដងទៀត'), findsWidgets);
+    await _playRiverCrossing(tester, progress);
   });
+}
+
+Future<void> _playRiverCrossing(
+  WidgetTester tester,
+  LevelProgress progress,
+) async {
+  final before = await progress.loadProgress();
+  final scene = find.byType(GameWidget<FlameGame>);
+  VillageTrailGame current() =>
+      tester.widget<GameWidget<FlameGame>>(scene).game! as VillageTrailGame;
+  Future<VillageTrailGame> waitForGame([VillageTrailGame? old]) async {
+    await _pumpUntil(
+      tester,
+      () =>
+          scene.evaluate().isNotEmpty &&
+          current() != old &&
+          current().kid?.isMounted == true &&
+          current().tigers.single.isMounted,
+      'River Crossing characters',
+    );
+    final game = current();
+    expect(game.levelId, secondLevelId);
+    expect(game.remainingLives, 1);
+    expect(game.puzzleScore.value, 0);
+    expect(game.clearedGates.value, 0);
+    expect(find.text('ជីវិត ១'), findsOneWidget);
+    expect(find.text('ពិន្ទុ ០'), findsOneWidget);
+    return game;
+  }
+
+  await tester.tap(find.text(levelTitleKm(2)));
+  var game = await waitForGame();
+  const config = level2RiverCrossingConfig;
+  final tile = game.size.x / config.cols;
+  final kid = game.kid!;
+  expect(kid.position.x, 1.5 * tile);
+  expect(kid.position.y, 1.5 * tile);
+  expect(game.tigers.single.spawnPosition!.x, 7.5 * tile);
+  expect(game.elephantGoal!.position.y, 7.5 * tile);
+  expect(tester.getSize(scene).aspectRatio, closeTo(1, 0.001));
+
+  const up = Icons.keyboard_arrow_up;
+  const down = Icons.keyboard_arrow_down;
+  const right = Icons.keyboard_arrow_right;
+  const left = Icons.keyboard_arrow_left;
+
+  // Hold into the north wall beyond the time it would take to cross a tile.
+  final north = await tester.startGesture(tester.getCenter(find.byIcon(up)));
+  await tester.pump(const Duration(milliseconds: 900));
+  await north.up();
+  expect(kid.position.y, closeTo(tile + kid.collisionSize.y / 2, 0.1));
+  await tester.tap(find.byTooltip('ផ្អាក'));
+  await tester.pump();
+  final tigerAtPause = game.tigers.single.position.clone();
+  await tester.pump(const Duration(milliseconds: 300));
+  expect(game.tigers.single.position, tigerAtPause);
+  await tester.tap(find.byTooltip('បន្តលេង'));
+  await tester.pump();
+
+  Future<void> move(IconData arrow, int index) async {
+    final target = (index + 0.5) * tile;
+    await _walk(tester, arrow, () {
+      final pos = game.kid!.position;
+      return switch (arrow) {
+        right => pos.x >= target,
+        left => pos.x <= target,
+        down => pos.y >= target,
+        _ => pos.y <= target,
+      };
+    }, 'River Crossing $arrow to $index');
+  }
+
+  Future<void> solveGate(
+    IconData arrow,
+    int gate, {
+    bool wrongFirst = false,
+  }) async {
+    final puzzleView = find.byType(SyllableOrderingWidget);
+    await _walk(tester, arrow, () => game.paused, 'gate $gate to pause');
+    await _pumpUntil(
+      tester,
+      () =>
+          puzzleView.evaluate().isNotEmpty &&
+          tester.widget<SyllableOrderingWidget>(puzzleView).puzzle != null,
+      'gate $gate tiles',
+    );
+    final puzzle = tester.widget<SyllableOrderingWidget>(puzzleView).puzzle!;
+    final expected = puzzle.answerKey.expectedSyllables;
+    final previous = game.puzzleScore.value;
+    final frozenTiger = game.tigers.single.position.clone();
+    Future<void> submit(Iterable<String> tiles) async {
+      final bank = [...puzzle.prompt.syllableChips];
+      for (final tile in tiles) {
+        final index = bank.indexOf(tile);
+        expect(index, isNonNegative);
+        bank[index] = '';
+        final button = find.byKey(ValueKey('bank_$index'));
+        await tester.ensureVisible(button);
+        await tester.pump();
+        await tester.tap(button);
+        await tester.pump();
+      }
+      await _tapOption(tester, 'ពិនិត្យចម្លើយ');
+    }
+
+    if (wrongFirst) {
+      await submit(expected.reversed);
+      expect(find.text('មិនត្រឹមត្រូវទេ។ សូមសាកម្ដងទៀត។'), findsOneWidget);
+      expect(game.puzzleScore.value, previous);
+      await _tapOption(tester, 'រៀបឡើងវិញ');
+    }
+    await submit(expected);
+    expect(game.tigers.single.position, frozenTiger);
+    expect(game.remainingLives, 1);
+    expect(game.movement.direction, (x: 0.0, y: 0.0));
+    await _tapOption(tester, 'ត្រឡប់ទៅផ្លូវខ្វាត់ខ្វែង');
+    await _pumpUntil(
+      tester,
+      () => !game.paused && game.clearedGates.value == gate,
+      'bridge $gate to open',
+    );
+    // Medium awards 150 less 20 per retry, plus 10 for a perfect solve.
+    final total = previous + (wrongFirst ? 130 : 160);
+    expect(game.puzzleScore.value, total);
+    await _pumpUntil(
+      tester,
+      () => find.text('ពិន្ទុ ${khmerNumber(total)}').evaluate().isNotEmpty,
+      'HUD score $total',
+    );
+  }
+
+  await solveGate(right, 1, wrongFirst: true);
+  await move(right, 3);
+  await move(down, 3);
+  await _pumpUntil(
+    tester,
+    () => find.text('ល្បែងបានបញ្ចប់').evaluate().isNotEmpty,
+    'the patrolling Tiger to catch the Kid',
+    timeout: const Duration(seconds: 22),
+  );
+  expect(game.remainingLives, 0);
+  expect(game.paused, isTrue);
+  expect(find.text('ជីវិត ០'), findsOneWidget);
+  expect(game.puzzleScore.value, 130);
+  final lost = await progress.loadProgress();
+  expect(lost.completedLevels, before.completedLevels);
+  expect(lost.bestScores, before.bestScores);
+
+  await _tapOption(tester, 'សាកម្ដងទៀត');
+  game = await waitForGame(game);
+  await solveGate(right, 1);
+  await move(right, 3);
+  // Follow the upper bank east while the Tiger travels west on the lower bank.
+  await move(down, 3);
+  await move(right, 7);
+  await move(down, 5);
+  await move(left, 3);
+  await solveGate(down, 2);
+  await move(down, 6);
+  await solveGate(right, 3);
+  await move(right, 5);
+  await move(down, 7);
+  await _walk(
+    tester,
+    right,
+    () => find.text('ជ័យជម្នះ').evaluate().isNotEmpty,
+    'the Elephant to trigger victory',
+  );
+  expect(game.elephantGoal!.reached, isTrue);
+  expect(game.puzzleScore.value, 480);
+  expect(game.remainingLives, 1);
+  expect(game.paused, isTrue);
+  await _pumpUntil(
+    tester,
+    () => find.text('កំពុងរក្សាទុកវឌ្ឍនភាព…').evaluate().isEmpty,
+    'River Crossing save',
+  );
+  final saved = await progress.loadProgress();
+  expect(saved.isCompleted(secondLevelId), isTrue);
+  expect(saved.bestScores[secondLevelId], greaterThanOrEqualTo(480));
+  expect(saved.isUnlocked('level_03'), isTrue);
+  await _tapOption(tester, 'ជ្រើសរើសកម្រិត');
+  await tester.pumpAndSettle();
+  expect(find.text('បានបញ្ចប់\nលេងម្ដងទៀត'), findsNWidgets(2));
+  await tester.tap(find.text(levelTitleKm(3)));
+  await tester.pumpAndSettle();
+  expect(find.byType(GameScreen), findsNothing);
+  expect(
+    find.text('កម្រិតនេះបានដោះសោហើយ។ ល្បែងមិនទាន់រួចរាល់ទេ។'),
+    findsOneWidget,
+  );
+  await tester.pumpWidget(const SizedBox.shrink());
+  await app.main();
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('ចាប់ផ្ដើមលេង'));
+  await tester.pumpAndSettle();
+  expect((await progress.loadProgress()).encode(), saved.encode());
+  expect(find.text('បានបញ្ចប់\nលេងម្ដងទៀត'), findsNWidgets(2));
 }
 
 Future<void> _solveAndReturn(WidgetTester tester, Finder matching) async {

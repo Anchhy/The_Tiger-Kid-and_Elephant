@@ -481,7 +481,7 @@ class PuzzleDifficultyService {
         targetVocabularyId: 'cow',
       ),
     ],
-    // Bamboo Forest uses provisional gate IDs until the maze is published.
+    // River Crossing uses these assignments at the three bridge gates.
     'level_02': [
       PuzzleAssignment(
         levelId: 'level_02',

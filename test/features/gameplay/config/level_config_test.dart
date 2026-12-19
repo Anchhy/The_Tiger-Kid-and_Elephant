@@ -2,6 +2,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tiger_kid_elephant/features/gameplay/config/level_config.dart';
 
 void main() {
+  test('River Crossing has a closed perimeter and reachable bridge gates', () {
+    const level = level2RiverCrossingConfig;
+    level.validateMaze();
+    final grid = level.buildTypedGrid();
+    expect(grid[1][1], MazeTileType.kidSpawn);
+    expect(grid[3][7], MazeTileType.tigerSpawn);
+    expect(grid[7][7], MazeTileType.elephantGoal);
+    for (final gate in level.puzzleGates) {
+      expect(
+        grid[gate.location.row][gate.location.col],
+        MazeTileType.puzzleGate,
+      );
+      for (final cell in gate.tilesToReveal) {
+        expect(grid[cell.row][cell.col], MazeTileType.hiddenPath);
+      }
+    }
+  });
+
   group('Level 1 Config Validation', () {
     test('Builds typed grid matching 9x9 bounds', () {
       final grid = level1VillageTrailConfig.buildTypedGrid();

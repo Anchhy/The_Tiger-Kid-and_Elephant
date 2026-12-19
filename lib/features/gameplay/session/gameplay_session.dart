@@ -50,9 +50,7 @@ enum GameSessionState {
 /// setState(() => _levelOutcome = null);
 /// ```
 ///
-/// TODO(level-rules): the game design defines no lives, timer or score for the
-/// maze, so retry resets only positions, Tiger behaviour, the goal and the
-/// outcome. Add other session state here once those rules exist.
+/// Tiger capture ends the maze attempt. Puzzle retries are independent.
 mixin GameplaySession on KidMovementGame, LevelOutcomeEvents {
   final List<Tiger> _tigers = [];
   ElephantGoal? _elephantGoal;
@@ -72,6 +70,8 @@ mixin GameplaySession on KidMovementGame, LevelOutcomeEvents {
     LevelOutcome.elephantReached => GameSessionState.won,
     LevelOutcome.tigerCaughtKid => GameSessionState.lost,
   };
+
+  int get remainingLives => sessionState == GameSessionState.lost ? 0 : 1;
 
   bool get isPlaying => outcome == null;
 
@@ -125,7 +125,7 @@ mixin GameplaySession on KidMovementGame, LevelOutcomeEvents {
   @override
   void update(double dt) {
     super.update(dt);
-    if (isPlaying && _caughtByTiger()) {
+    if (!paused && isPlaying && _caughtByTiger()) {
       reportOutcome(LevelOutcome.tigerCaughtKid);
     }
   }

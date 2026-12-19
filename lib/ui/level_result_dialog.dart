@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/gameplay/character_sprites.dart';
 import '../features/gameplay/level_outcome_events.dart';
+import '../l10n/khmer.dart';
 import 'game_theme.dart';
 
 enum LevelResultAction { restart, levels, home }
@@ -12,6 +13,7 @@ class LevelResultDialog extends StatefulWidget {
     required this.levelTitle,
     required this.outcome,
     required this.canLeaveLevel,
+    this.score,
     this.progressSaved,
     this.retrySave,
   });
@@ -19,6 +21,7 @@ class LevelResultDialog extends StatefulWidget {
   final String levelTitle;
   final LevelOutcome outcome;
   final bool canLeaveLevel;
+  final int? score;
   final Future<bool>? progressSaved;
   final Future<bool> Function()? retrySave;
 
@@ -79,7 +82,7 @@ class _LevelResultDialogState extends State<LevelResultDialog> {
                           : [CharacterSprites.kidStartled])
                     Image.asset(
                       CharacterSprites.asset(sprite),
-                      height: 72,
+                      height: 52,
                       excludeFromSemantics: true,
                     ),
                 ],
@@ -98,6 +101,8 @@ class _LevelResultDialogState extends State<LevelResultDialog> {
                 won ? 'កុមារបានទៅដល់ដំរីហើយ។' : 'ខ្លាចាប់កុមារបានហើយ។',
                 textAlign: TextAlign.center,
               ),
+              if (widget.score case final score?)
+                Text('ពិន្ទុសរុប ${khmerNumber(score)}'),
               if (saving) const Text('កំពុងរក្សាទុកវឌ្ឍនភាព…'),
               if (saveFailed) ...[
                 const Text('មិនអាចរក្សាទុកវឌ្ឍនភាពបានទេ។'),
