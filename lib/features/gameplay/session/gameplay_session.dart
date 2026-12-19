@@ -54,6 +54,7 @@ enum GameSessionState {
 mixin GameplaySession on KidMovementGame, LevelOutcomeEvents {
   final List<Tiger> _tigers = [];
   ElephantGoal? _elephantGoal;
+  WallMap? _tigerWalls;
   int _attempt = 1;
 
   /// The Tigers registered with [addTiger].
@@ -75,11 +76,28 @@ mixin GameplaySession on KidMovementGame, LevelOutcomeEvents {
 
   bool get isPlaying => outcome == null;
 
-  /// Adds [tiger] to the game, hunting the Kid and colliding with [walls].
+  /// Walls the Tigers collide with: [walls] unless the level sets its own,
+  /// for example to add tiles only the Kid may enter.
+  WallMap get tigerWalls => _tigerWalls ?? walls;
+
+  set tigerWalls(WallMap? value) {
+    _tigerWalls = value;
+    for (final tiger in _tigers) {
+      tiger.walls = tigerWalls;
+    }
+  }
+
+  /// Whether a Kid at [position] is out of the Tigers' reach: they neither
+  /// hunt nor catch the Kid there. Nowhere is safe unless a level says so.
+  bool isSafePosition(Vector2 position) => false;
+
+  /// Adds [tiger] to the game, hunting the Kid and colliding with
+  /// [tigerWalls].
   void addTiger(Tiger tiger) {
     tiger
       ..target = kid
-      ..walls = walls
+      ..walls = tigerWalls
+      ..isSafe = isSafePosition
       ..enabled = isPlaying;
     _tigers.add(tiger);
     gameplayScene.add(tiger);
@@ -100,7 +118,7 @@ mixin GameplaySession on KidMovementGame, LevelOutcomeEvents {
   set walls(WallMap value) {
     super.walls = value;
     for (final tiger in _tigers) {
-      tiger.walls = value;
+      tiger.walls = tigerWalls;
     }
   }
 
@@ -161,7 +179,9 @@ mixin GameplaySession on KidMovementGame, LevelOutcomeEvents {
 
   bool _caughtByTiger() {
     final player = kid;
-    if (player == null || !player.isMounted) {
+    if (player == null ||
+        !player.isMounted ||
+        isSafePosition(player.position)) {
       return false;
     }
     for (final tiger in _tigers) {

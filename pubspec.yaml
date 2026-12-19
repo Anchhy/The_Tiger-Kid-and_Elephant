@@ -75,6 +75,7 @@ flutter:
     - assets/data/
     - assets/data/levels/
     - assets/data/levels/level_01.json
+    - assets/data/mazes/
     - assets/images/backgrounds/
     - assets/images/characters/
     - assets/images/characters/Sprites/kid/reactions/

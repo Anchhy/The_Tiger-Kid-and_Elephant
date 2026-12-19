@@ -142,6 +142,8 @@ VillageTrailGame _villageGame(WidgetTester tester) =>
         as VillageTrailGame;
 
 void main() {
+  setUpAll(preloadTestLevels);
+
   testWidgets('long Khmer labels fit at large text sizes and remain tappable', (
     tester,
   ) async {
@@ -331,7 +333,7 @@ void main() {
     tester,
   ) async {
     await loadMazeSprites(tester);
-    const config = level2RiverCrossingConfig;
+    final config = riverCrossingLevel;
     var puzzleId = 'round-1';
     var score = 160;
     var correct = false;
@@ -464,7 +466,7 @@ void main() {
     await _finishRouteTransition(tester);
     final game = _villageGame(tester);
 
-    const config = level1VillageTrailConfig;
+    final config = villageTrailLevel;
     final tileSize = game.size.x / config.cols;
     Vector2 center(GridCoord cell) =>
         Vector2((cell.col + 0.5) * tileSize, (cell.row + 0.5) * tileSize);

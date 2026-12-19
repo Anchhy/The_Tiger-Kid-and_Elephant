@@ -22,6 +22,14 @@ class GridCoord {
   factory GridCoord.fromJson(Map<String, dynamic> json) =>
       GridCoord(json['row'] as int, json['col'] as int);
 
+  /// The four orthogonal neighbours (up, down, left, right).
+  List<GridCoord> get neighbours => [
+    GridCoord(row - 1, col),
+    GridCoord(row + 1, col),
+    GridCoord(row, col - 1),
+    GridCoord(row, col + 1),
+  ];
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -37,7 +45,7 @@ class GridCoord {
   String toString() => '(R$row, C$col)';
 }
 
-/// Tile types used in the 9x9 Level 1 maze layout.
+/// Tile types used in the maze layouts.
 enum MazeTileType {
   wall, // '#' Impassable village fence/hedge (FR-PM-02)
   openPath, // '.' Immediately walkable dirt path
@@ -75,6 +83,19 @@ class KhmerPuzzleGateConfig {
     required this.tilesToReveal,
   });
 
+  factory KhmerPuzzleGateConfig.fromJson(Map<String, dynamic> json) =>
+      KhmerPuzzleGateConfig(
+        gateId: json['gateId'] as String,
+        location: GridCoord.fromJson(_map(json['location'])),
+        targetTiles: _strings(json['targetTiles']),
+        formedWord: json['formedWord'] as String,
+        transliteration: json['transliteration'] as String,
+        englishMeaning: json['englishMeaning'] as String,
+        visualCueAsset: json['visualCueAsset'] as String,
+        distractorTiles: _strings(json['distractorTiles']),
+        tilesToReveal: _coords(json['tilesToReveal']),
+      );
+
   /// Returns shuffled/combined tile options for the UI overlay.
   List<String> get allTileOptions => [...targetTiles, ...distractorTiles];
 
@@ -97,6 +118,10 @@ class TigerObstacleConfig {
   final GridCoord spawnLocation;
   final List<GridCoord> patrolWaypoints; // Clockwise rectangular loop
   final double secondsPerTile; // Slow pace for Level 1 (1.2s / tile)
+
+  /// Chase pace in seconds per tile. Null keeps the default Tiger chase speed.
+  /// Keep it slower than the Kid's walk (0.75 s / tile) so the Kid can escape.
+  final double? chaseSecondsPerTile;
   final int proximityAlertRadius; // Triggers paw-print/audio warning (FR-TG-02)
   final double
   puzzleTimeSpeedMultiplier; // 0.0 = paused in safe alcove / slow step (FR-TG-04)
@@ -106,15 +131,29 @@ class TigerObstacleConfig {
     required this.spawnLocation,
     required this.patrolWaypoints,
     required this.secondsPerTile,
+    this.chaseSecondsPerTile,
     required this.proximityAlertRadius,
     required this.puzzleTimeSpeedMultiplier,
   });
+
+  factory TigerObstacleConfig.fromJson(Map<String, dynamic> json) =>
+      TigerObstacleConfig(
+        tigerId: json['tigerId'] as String,
+        spawnLocation: GridCoord.fromJson(_map(json['spawnLocation'])),
+        patrolWaypoints: _coords(json['patrolWaypoints']),
+        secondsPerTile: (json['secondsPerTile'] as num).toDouble(),
+        chaseSecondsPerTile: (json['chaseSecondsPerTile'] as num?)?.toDouble(),
+        proximityAlertRadius: json['proximityAlertRadius'] as int,
+        puzzleTimeSpeedMultiplier: (json['puzzleTimeSpeedMultiplier'] as num)
+            .toDouble(),
+      );
 
   Map<String, dynamic> toJson() => {
     'tigerId': tigerId,
     'spawnLocation': spawnLocation.toJson(),
     'patrolWaypoints': patrolWaypoints.map((c) => c.toJson()).toList(),
     'secondsPerTile': secondsPerTile,
+    if (chaseSecondsPerTile != null) 'chaseSecondsPerTile': chaseSecondsPerTile,
     'proximityAlertRadius': proximityAlertRadius,
     'puzzleTimeSpeedMultiplier': puzzleTimeSpeedMultiplier,
   };
@@ -135,6 +174,16 @@ class OnboardingStepConfig {
     required this.instructionKey,
     this.highlightFirstMatchingPair = false,
   });
+
+  factory OnboardingStepConfig.fromJson(Map<String, dynamic> json) =>
+      OnboardingStepConfig(
+        stepOrder: json['stepOrder'] as int,
+        triggerCoord: GridCoord.fromJson(_map(json['triggerCoord'])),
+        titleKey: json['titleKey'] as String,
+        instructionKey: json['instructionKey'] as String,
+        highlightFirstMatchingPair:
+            json['highlightFirstMatchingPair'] as bool? ?? false,
+      );
 
   Map<String, dynamic> toJson() => {
     'stepOrder': stepOrder,
@@ -183,6 +232,53 @@ class LevelConfig {
     required this.onboardingSteps,
   });
 
+  /// Reads a level written by [toJson], as stored in `assets/data/mazes/`.
+  ///
+  /// Throws a [FormatException] when a field is missing or has the wrong
+  /// type. Call [validateMaze] to check the layout itself.
+  factory LevelConfig.fromJson(Map<String, dynamic> json) {
+    try {
+      final grid = [
+        for (final row in json['rawAsciiGrid'] as List) _strings(row),
+      ];
+      return LevelConfig(
+        levelNumber: json['levelNumber'] as int,
+        levelNameEn: json['levelNameEn'] as String,
+        levelNameKm: json['levelNameKm'] as String,
+        unlockedByDefault: json['unlockedByDefault'] as bool,
+        rows: json['rows'] as int,
+        cols: json['cols'] as int,
+        rawAsciiGrid: grid,
+        kidSpawn: GridCoord.fromJson(_map(json['kidSpawn'])),
+        elephantGoal: GridCoord.fromJson(_map(json['elephantGoal'])),
+        tutorialSafeZone: _coords(json['tutorialSafeZone']),
+        safeWaitingAlcoves: _coords(json['safeWaitingAlcoves']),
+        minorBranchRewardCoord: GridCoord.fromJson(
+          _map(json['minorBranchRewardCoord']),
+        ),
+        initialHintsAvailable: json['initialHintsAvailable'] as int,
+        puzzleGates: [
+          for (final gate in json['puzzleGates'] as List)
+            KhmerPuzzleGateConfig.fromJson(_map(gate)),
+        ],
+        tigers: [
+          for (final tiger in json['tigers'] as List)
+            TigerObstacleConfig.fromJson(_map(tiger)),
+        ],
+        onboardingSteps: [
+          for (final step in json['onboardingSteps'] as List? ?? const [])
+            OnboardingStepConfig.fromJson(_map(step)),
+        ],
+      );
+    } on TypeError catch (error) {
+      throw FormatException('Invalid level data: $error');
+    }
+  }
+
+  /// Cells the Tiger may not enter and where it cannot catch the Kid: the
+  /// tutorial safe zone and the safe waiting alcoves.
+  Set<GridCoord> get safeCells => {...tutorialSafeZone, ...safeWaitingAlcoves};
+
   /// Check geometry and each successive path before Flame creates the scene.
   void validateMaze() {
     if (rows < 3 ||
@@ -230,14 +326,36 @@ class LevelConfig {
         locked.contains(kidSpawn)) {
       throw const FormatException('Invalid maze markers');
     }
+    final safe = safeCells;
+    if (safe.any((cell) => !open(cell))) {
+      throw const FormatException('Safe cell outside the open maze');
+    }
     for (final tiger in tigers) {
+      final route = [tiger.spawnLocation, ...tiger.patrolWaypoints];
       if (tiger.secondsPerTile <= 0 ||
+          (tiger.chaseSecondsPerTile ?? 1) <= 0 ||
           tiger.patrolWaypoints.isEmpty ||
-          [
-            tiger.spawnLocation,
-            ...tiger.patrolWaypoints,
-          ].any((cell) => !open(cell) || locked.contains(cell))) {
+          route.any((cell) => !open(cell) || locked.contains(cell))) {
         throw FormatException('Invalid patrol ${tiger.tigerId}');
+      }
+      // Each leg (spawn to first waypoint, then around the loop) is a
+      // straight corridor the Tiger may walk.
+      for (var i = 0; i < route.length; i++) {
+        final from = route[i];
+        final to = route[i == route.length - 1 ? 1 : i + 1];
+        if (from.row != to.row && from.col != to.col) {
+          throw FormatException('Diagonal patrol leg in ${tiger.tigerId}');
+        }
+        final steps = (to.row - from.row).abs() + (to.col - from.col).abs();
+        for (var t = 0; t <= steps; t++) {
+          final cell = GridCoord(
+            from.row + (to.row - from.row).sign * t,
+            from.col + (to.col - from.col).sign * t,
+          );
+          if (!open(cell) || locked.contains(cell) || safe.contains(cell)) {
+            throw FormatException('Blocked patrol leg in ${tiger.tigerId}');
+          }
+        }
       }
     }
 
@@ -247,12 +365,7 @@ class LevelConfig {
       while (pending.isNotEmpty) {
         final cell = pending.removeLast();
         if (cell == target) return;
-        for (final next in [
-          GridCoord(cell.row - 1, cell.col),
-          GridCoord(cell.row + 1, cell.col),
-          GridCoord(cell.row, cell.col - 1),
-          GridCoord(cell.row, cell.col + 1),
-        ]) {
+        for (final next in cell.neighbours) {
           if (open(next) && !locked.contains(next) && seen.add(next)) {
             pending.add(next);
           }
@@ -307,7 +420,9 @@ class LevelConfig {
     return 1;
   }
 
-  String toPrettyJson() => const JsonEncoder.withIndent('  ').convert({
+  String toPrettyJson() => const JsonEncoder.withIndent('  ').convert(toJson());
+
+  Map<String, dynamic> toJson() => {
     'levelNumber': levelNumber,
     'levelNameEn': levelNameEn,
     'levelNameKm': levelNameKm,
@@ -324,265 +439,15 @@ class LevelConfig {
     'puzzleGates': puzzleGates.map((g) => g.toJson()).toList(),
     'tigers': tigers.map((t) => t.toJson()).toList(),
     'onboardingSteps': onboardingSteps.map((s) => s.toJson()).toList(),
-  });
+  };
 }
 
-/// ============================================================================
-/// LEVEL 1 INSTANCE: "VILLAGE TRAIL" (9x9 GRID)
-/// ============================================================================
-const LevelConfig level1VillageTrailConfig = LevelConfig(
-  levelNumber: 1,
-  levelNameEn: 'Village Trail',
-  levelNameKm: 'ផ្លូវលំក្នុងភូមិ',
-  unlockedByDefault: true, // FR-LV-01
-  rows: 9,
-  cols: 9,
+Map<String, dynamic> _map(Object? value) => value as Map<String, dynamic>;
 
-  // Visual 9x9 Maze Blueprint (R0..R8, C0..C8)
-  rawAsciiGrid: [
-    ['#', '#', '#', '#', '#', '#', '#', '#', '#'], // R0
-    ['#', 'K', '.', 'G1', '.', '.', '.', 'D', '#'], // R1
-    ['#', '#', '#', '#', '#', '.', '#', '#', '#'], // R2
-    ['#', '.', '.', '.', '.', '.', '#', '#', '#'], // R3
-    ['#', '.', '#', '#', '.', '#', '#', '#', '#'], // R4
-    ['#', 'T', '.', '.', '.', '.', 'G2', '.', '#'], // R5
-    ['#', '#', '#', '#', '#', '#', '#', '.', '#'], // R6
-    ['#', '#', '#', '#', 'E', '.', 'G3', '.', '#'], // R7
-    ['#', '#', '#', '#', '#', '#', '#', '#', '#'], // R8
-  ],
+List<String> _strings(Object? value) => [
+  for (final item in value as List) item as String,
+];
 
-  kidSpawn: GridCoord(1, 1),
-  elephantGoal: GridCoord(7, 4),
-
-  // Protected Tutorial Safe Zone inaccessible to Tiger (FR-LV-03)
-  tutorialSafeZone: [GridCoord(1, 1), GridCoord(1, 2)],
-
-  // Safe Waiting Alcoves positioned 1 tile outside the Tiger patrol loop (FR-TG-04)
-  safeWaitingAlcoves: [GridCoord(3, 5), GridCoord(5, 5)],
-
-  // Minor branch dead end holding an optional bonus hint scroll
-  minorBranchRewardCoord: GridCoord(1, 7),
-  initialHintsAvailable: 2,
-
-  // 3 Khmer Word Puzzle Gates (Basic consonants + simple dependent vowels)
-  puzzleGates: [
-    KhmerPuzzleGateConfig(
-      gateId: 'G1',
-      location: GridCoord(1, 3),
-      targetTiles: ['ត', 'ា'],
-      formedWord: 'តា',
-      transliteration: 'Ta',
-      englishMeaning: 'Grandfather',
-      visualCueAsset: 'assets/images/cues/cue_grandfather.png',
-      distractorTiles: ['ិ', 'ុ'],
-      tilesToReveal: [
-        GridCoord(1, 4),
-        GridCoord(1, 5),
-        GridCoord(1, 6),
-        GridCoord(1, 7),
-        GridCoord(2, 5),
-      ],
-    ),
-    KhmerPuzzleGateConfig(
-      gateId: 'G2',
-      location: GridCoord(5, 6),
-      targetTiles: ['ដ', 'ៃ'],
-      formedWord: 'ដៃ',
-      transliteration: 'Dai',
-      englishMeaning: 'Hand',
-      visualCueAsset: 'assets/images/cues/cue_hand.png',
-      distractorTiles: ['ា', 'ូ'],
-      tilesToReveal: [GridCoord(5, 7), GridCoord(6, 7), GridCoord(7, 7)],
-    ),
-    KhmerPuzzleGateConfig(
-      gateId: 'G3',
-      location: GridCoord(7, 6),
-      targetTiles: ['គ', 'ោ'],
-      formedWord: 'គោ',
-      transliteration: 'Ko',
-      englishMeaning: 'Cow',
-      visualCueAsset: 'assets/images/cues/cue_cow.png',
-      distractorTiles: ['ៅ', 'េ'],
-      tilesToReveal: [
-        GridCoord(7, 5),
-        GridCoord(7, 4), // Reveals final sanctuary approach to Elephant
-      ],
-    ),
-  ],
-
-  // Single slow-patrolling Tiger on a 10-tile clockwise loop
-  tigers: [
-    TigerObstacleConfig(
-      tigerId: 'T1_VILLAGE',
-      spawnLocation: GridCoord(5, 1),
-      patrolWaypoints: [
-        GridCoord(5, 1),
-        GridCoord(3, 1),
-        GridCoord(3, 4),
-        GridCoord(5, 4),
-      ],
-      secondsPerTile: 1.2,
-      proximityAlertRadius: 2,
-      puzzleTimeSpeedMultiplier:
-          0.0, // Fair pause while young learner solves gate
-    ),
-  ],
-
-  // Guided Level 1 Onboarding Walkthrough (FR-LV-03)
-  onboardingSteps: [
-    OnboardingStepConfig(
-      stepOrder: 1,
-      triggerCoord: GridCoord(1, 1),
-      titleKey: 'tutorial_move_title',
-      instructionKey: 'tutorial_move_desc',
-    ),
-    OnboardingStepConfig(
-      stepOrder: 2,
-      triggerCoord: GridCoord(1, 3),
-      titleKey: 'tutorial_puzzle_title',
-      instructionKey: 'tutorial_puzzle_desc',
-      highlightFirstMatchingPair: true,
-    ),
-    OnboardingStepConfig(
-      stepOrder: 3,
-      triggerCoord: GridCoord(3, 5),
-      titleKey: 'tutorial_tiger_title',
-      instructionKey: 'tutorial_tiger_desc',
-    ),
-    OnboardingStepConfig(
-      stepOrder: 4,
-      triggerCoord: GridCoord(7, 4),
-      titleKey: 'tutorial_victory_title',
-      instructionKey: 'tutorial_victory_desc',
-    ),
-  ],
-);
-
-/// ============================================================================
-/// LEVEL 2 INSTANCE: "RIVER CROSSING" (9x9 GRID)
-/// ============================================================================
-const LevelConfig level2RiverCrossingConfig = LevelConfig(
-  levelNumber: 2,
-  levelNameEn: 'River Crossing',
-  levelNameKm: 'ឆ្លងទន្លេ',
-  unlockedByDefault: false, // Locked until Level 1 is completed
-  rows: 9,
-  cols: 9,
-
-  // Visual 9x9 Maze Blueprint (R0..R8, C0..C8)
-  // Tiger (T) patrols a large rectangular "river" loop: R3 and R5.
-  // Player (K) must cross the river using gates as bridges.
-  rawAsciiGrid: [
-    ['#', '#', '#', '#', '#', '#', '#', '#', '#'], // R0
-    ['#', 'K', '.', 'G1', '#', 'D', '#', '#', '#'], // R1 (Spawn & Safe zone)
-    [
-      '#',
-      '.',
-      '#',
-      '.',
-      '#',
-      '.',
-      '#',
-      '#',
-      '#',
-    ], // R2 (Upper river bank & alcoves)
-    ['#', '.', '.', '.', '.', '.', '.', 'T', '#'], // R3 (River top loop)
-    ['#', '.', '#', '#', '#', '#', '#', '.', '#'], // R4 (Center island)
-    ['#', '.', '.', '.', '.', '.', '.', '.', '#'], // R5 (River bottom loop)
-    [
-      '#',
-      '.',
-      '#',
-      'G2',
-      '.',
-      'G3',
-      '#',
-      '.',
-      '#',
-    ], // R6 (Lower river bank & alcoves)
-    ['#', '#', '#', '#', '#', '.', '.', 'E', '#'], // R7 (Goal path)
-    ['#', '#', '#', '#', '#', '#', '#', '#', '#'], // R8
-  ],
-
-  kidSpawn: GridCoord(1, 1),
-  elephantGoal: GridCoord(7, 7),
-
-  // Completely protected starting area
-  tutorialSafeZone: [GridCoord(1, 1), GridCoord(1, 2)],
-
-  // Dead ends outside the Tiger patrol loop where the kid can wait safely
-  safeWaitingAlcoves: [GridCoord(2, 1), GridCoord(6, 1), GridCoord(6, 7)],
-
-  // Optional risky branch to grab a hint scroll
-  minorBranchRewardCoord: GridCoord(1, 5),
-  initialHintsAvailable: 2,
-
-  puzzleGates: [
-    KhmerPuzzleGateConfig(
-      gateId: 'G1',
-      location: GridCoord(1, 3),
-      targetTiles: ['ទ', 'ឹក'],
-      formedWord: 'ទឹក',
-      transliteration: 'Tuek',
-      englishMeaning: 'Water',
-      visualCueAsset: 'assets/images/cues/cue_water.png',
-      distractorTiles: ['ម', 'ី'],
-      tilesToReveal: [
-        GridCoord(2, 3), // Unlocks access into the river
-      ],
-    ),
-    KhmerPuzzleGateConfig(
-      gateId: 'G2',
-      location: GridCoord(6, 3),
-      targetTiles: ['ដ', 'ី'],
-      formedWord: 'ដី',
-      transliteration: 'Dei',
-      englishMeaning: 'Dirt/Earth',
-      visualCueAsset: 'assets/images/cues/cue_dirt.png',
-      distractorTiles: ['ា', 'ោ'],
-      tilesToReveal: [
-        GridCoord(6, 4), // Unlocks horizontal bridge to G3
-      ],
-    ),
-    KhmerPuzzleGateConfig(
-      gateId: 'G3',
-      location: GridCoord(6, 5),
-      targetTiles: ['ត្រ', 'ី'],
-      formedWord: 'ត្រី',
-      transliteration: 'Trey',
-      englishMeaning: 'Fish',
-      visualCueAsset: 'assets/images/cues/cue_fish.png',
-      distractorTiles: ['ខ', 'ួ'],
-      tilesToReveal: [
-        GridCoord(7, 5),
-        GridCoord(7, 6), // Unlocks final path to the Elephant
-      ],
-    ),
-  ],
-
-  // Faster tiger on a massive rectangular loop forcing the player to use alcoves
-  tigers: [
-    TigerObstacleConfig(
-      tigerId: 'T2_RIVER',
-      spawnLocation: GridCoord(3, 7),
-      patrolWaypoints: [
-        GridCoord(3, 7),
-        GridCoord(5, 7),
-        GridCoord(5, 1),
-        GridCoord(3, 1),
-      ],
-      secondsPerTile: 0.9, // 25% faster than Level 1
-      proximityAlertRadius: 2,
-      puzzleTimeSpeedMultiplier: 0.0,
-    ),
-  ],
-
-  onboardingSteps: [
-    OnboardingStepConfig(
-      stepOrder: 1,
-      triggerCoord: GridCoord(1, 1),
-      titleKey: 'tutorial_level2_title',
-      instructionKey: 'tutorial_level2_desc',
-    ),
-  ],
-);
+List<GridCoord> _coords(Object? value) => [
+  for (final item in value as List) GridCoord.fromJson(_map(item)),
+];

@@ -7,6 +7,8 @@ import 'package:tiger_kid_elephant/features/gameplay/config/level_config.dart';
 import 'package:tiger_kid_elephant/features/khmer_puzzle/khmer_puzzle.dart';
 import 'package:tiger_kid_elephant/l10n/khmer.dart';
 
+import '../../gameplay/maze_test_assets.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const service = PuzzleDifficultyService();
@@ -28,7 +30,7 @@ void main() {
   test(
     'Village Trail matches the active maze gates and curated tiles',
     () async {
-      final gates = level1VillageTrailConfig.puzzleGates;
+      final gates = villageTrailLevel.puzzleGates;
       final questions = service.getAssignedQuestionsForLevel(firstLevelId);
       expect(questions.map((q) => q.gateId), gates.map((g) => g.gateId));
       for (final (index, gate) in gates.indexed) {

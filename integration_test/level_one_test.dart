@@ -83,7 +83,7 @@ void main() {
     expect(game.movement.direction.x, 0);
     await heldDuringPause.up();
 
-    const config = level1VillageTrailConfig;
+    final config = MazeLevelLoader.instance.levelFor(firstLevelId);
     final tileSize = game.size.x / config.cols;
     final firstGateX = (config.puzzleGates.first.location.col + 0.5) * tileSize;
     final matching = find.byType(WordMatchingWidget);
@@ -332,7 +332,7 @@ Future<void> _playRiverCrossing(
 
   await tester.tap(find.text(levelTitleKm(2)));
   var game = await waitForGame();
-  const config = level2RiverCrossingConfig;
+  final config = MazeLevelLoader.instance.levelFor(secondLevelId);
   final tile = game.size.x / config.cols;
   final kid = game.kid!;
   expect(kid.position.x, 1.5 * tile);

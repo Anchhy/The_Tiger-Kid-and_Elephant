@@ -50,6 +50,18 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
     }
 
     _openingLevel = true;
+    try {
+      await MazeLevelLoader.instance.load(levelId);
+    } catch (error) {
+      debugPrint('Could not load $levelId: $error');
+      _openingLevel = false;
+      if (!mounted) return;
+      messenger.showSnackBar(
+        const SnackBar(content: Text('មិនអាចបើកកម្រិតនេះបានទេ។')),
+      );
+      return;
+    }
+    if (!mounted) return;
     unawaited(
       widget.progress.recordPlayed(levelId).catchError((Object error) {
         debugPrint('Could not save last played level: $error');

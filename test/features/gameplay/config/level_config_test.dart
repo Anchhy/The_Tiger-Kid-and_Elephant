@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tiger_kid_elephant/features/gameplay/config/level_config.dart';
 
+import '../maze_test_assets.dart';
+
 void main() {
   test('River Crossing has a closed perimeter and reachable bridge gates', () {
-    const level = level2RiverCrossingConfig;
+    final level = riverCrossingLevel;
     level.validateMaze();
     final grid = level.buildTypedGrid();
     expect(grid[1][1], MazeTileType.kidSpawn);
@@ -22,7 +24,7 @@ void main() {
 
   group('Level 1 Config Validation', () {
     test('Builds typed grid matching 9x9 bounds', () {
-      final grid = level1VillageTrailConfig.buildTypedGrid();
+      final grid = villageTrailLevel.buildTypedGrid();
 
       expect(grid.length, equals(9));
       for (final row in grid) {
@@ -37,7 +39,7 @@ void main() {
     });
 
     test('Tiles to reveal are correctly marked as hiddenPath initially', () {
-      final grid = level1VillageTrailConfig.buildTypedGrid();
+      final grid = villageTrailLevel.buildTypedGrid();
 
       // GridCoord(1, 4) is set to be revealed by Gate G1
       expect(grid[1][4], equals(MazeTileType.hiddenPath));

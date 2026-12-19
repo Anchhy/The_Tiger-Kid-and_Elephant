@@ -16,6 +16,8 @@ import 'package:tiger_kid_elephant/ui/level_result_dialog.dart';
 import 'features/gameplay/maze_test_assets.dart';
 
 void main() {
+  setUpAll(preloadTestLevels);
+
   late String? stored;
   late int? legacy;
   late int writes;
@@ -247,7 +249,7 @@ VillageTrailGame _activeGame(WidgetTester tester) =>
 
 // Exercise the actual gate and goal detectors with simulated puzzle answers.
 Future<void> _finishVillage(WidgetTester tester, VillageTrailGame game) async {
-  const level = level1VillageTrailConfig;
+  final level = villageTrailLevel;
   final tile = game.size.x / level.cols;
   game.tigers.single.enabled = false;
   for (final (index, gate) in level.puzzleGates.indexed) {
