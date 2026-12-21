@@ -498,6 +498,7 @@ class _MatchingTile extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
+            enableFeedback: false,
             onTap: canTap ? onTap : null,
             borderRadius: BorderRadius.circular(12),
             child: ConstrainedBox(

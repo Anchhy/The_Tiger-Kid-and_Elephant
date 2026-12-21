@@ -1,19 +1,161 @@
 import 'package:flame/game.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tiger_kid_elephant/features/gameplay/config/level_config.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_game_factory.dart';
+import 'package:tiger_kid_elephant/features/gameplay/level_theme.dart';
 import 'package:tiger_kid_elephant/features/khmer_puzzle/khmer_puzzle.dart';
-import 'package:tiger_kid_elephant/main.dart' as app;
 import 'package:tiger_kid_elephant/l10n/khmer.dart';
+import 'package:tiger_kid_elephant/main.dart' as app;
 import 'package:tiger_kid_elephant/screens/game_screen.dart';
+import 'package:tiger_kid_elephant/services/game_audio.dart';
 import 'package:tiger_kid_elephant/services/level_progress.dart';
 import 'package:tiger_kid_elephant/ui/direction_pad.dart';
+
+// Cached sprites can mount before the route stops sliding into place.
+// Wait for its final touch coordinates before starting a gesture.
+bool _routeReady(WidgetTester tester, Finder scene) =>
+    ModalRoute.of(tester.element(scene))?.animation?.isCompleted == true;
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+
+  testWidgets('offline cues, mute and two Level 1 theme previews', (
+    tester,
+  ) async {
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    final progress = LevelProgress.local();
+    final before = await progress.loadProgress();
+    final effects = _ObservedEffects();
+    final audio = GameAudio.local(player: effects);
+    await audio.initialize();
+    expect(effects.ready, unorderedEquals(GameCue.values));
+    final previousMute = audio.muted;
+    await audio.setMuted(false);
+    await tester.pumpWidget(
+      app.TigerKidElephantApp(progress: progress, audio: audio),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('សំឡេងបើក'));
+    await tester.pumpAndSettle();
+    expect(audio.muted, isTrue);
+    // Wait for the preference write started by the tap.
+    await audio.setMuted(true);
+    final reopened = GameAudio.local(player: _ObservedEffects());
+    await reopened.initialize();
+    expect(reopened.muted, isTrue);
+    reopened.dispose();
+    await tester.tap(find.text('ចាប់ផ្ដើមលេង'));
+    await tester.pumpAndSettle();
+
+    final scene = find.byType(GameWidget<FlameGame>);
+    VillageTrailGame current() =>
+        tester.widget<GameWidget<FlameGame>>(scene).game! as VillageTrailGame;
+    for (final number in [3, 4]) {
+      final theme = LevelTheme.forLevel(levelIds[number - 1]);
+      await _tapOption(tester, '${levelTitleKm(number)} • ${theme.label}');
+      await _pumpUntil(
+        tester,
+        () =>
+            scene.evaluate().isNotEmpty &&
+            current().kid?.isMounted == true &&
+            current().tigers.single.isMounted &&
+            _routeReady(tester, scene),
+        'theme preview',
+      );
+      final game = current();
+      expect(game.theme, theme);
+      expect(game.levelId, firstLevelId);
+      expect(find.text('ជីវិត ១'), findsOneWidget);
+      expect(find.text('ពិន្ទុ ០'), findsOneWidget);
+      final kid = game.kid!;
+      final tiger = game.tigers.single.position.clone();
+      final up = await tester.startGesture(
+        tester.getCenter(find.byIcon(Icons.keyboard_arrow_up)),
+      );
+      await tester.pump(const Duration(milliseconds: 900));
+      await up.up();
+      expect(
+        kid.position.y,
+        closeTo(game.size.x / game.level.cols + kid.collisionSize.y / 2, .1),
+      );
+      expect(game.tigers.single.position, isNot(tiger));
+      await _walk(
+        tester,
+        Icons.keyboard_arrow_right,
+        () => game.paused,
+        'themed puzzle',
+      );
+      final matching = find.byType(WordMatchingWidget);
+      await _pumpUntil(
+        tester,
+        () =>
+            matching.evaluate().isNotEmpty &&
+            tester.widget<WordMatchingWidget>(matching).puzzle != null,
+        'puzzle load',
+      );
+      expect(
+        AngkorPuzzleTheme.of(tester.element(matching)).inkText,
+        theme.background,
+      );
+      final puzzle = tester.widget<WordMatchingWidget>(matching).puzzle!;
+      final word = puzzle.prompt.options.first;
+      final wrong = puzzle.prompt.rightOptions.firstWhere(
+        (option) => option.id != puzzle.answerKey.expectedPairs[word.id],
+      );
+      await _tapOption(tester, word.label);
+      await _tapOption(tester, wrong.label);
+      expect(find.text('មិនត្រឹមត្រូវទេ។ សូមសាកម្ដងទៀត។'), findsOneWidget);
+      expect(game.puzzleScore.value, 0);
+      await _solveAndReturn(tester, matching);
+      await _pumpUntil(
+        tester,
+        () => !game.paused && game.clearedGates.value == 1,
+        'accepted gate',
+      );
+      expect(game.puzzleScore.value, greaterThan(0));
+      if (number == 3) {
+        expect(effects.played, isEmpty);
+        await tester.tap(find.byTooltip('សំឡេងបិទ'));
+        await tester.pump();
+        expect(audio.muted, isFalse);
+      } else {
+        await _pumpUntil(
+          tester,
+          () => effects.played.contains(GameCue.reward),
+          'reward audio',
+        );
+        expect(
+          effects.played.where((cue) => cue == GameCue.incorrect),
+          hasLength(1),
+        );
+        expect(
+          effects.played.where((cue) => cue == GameCue.correct),
+          hasLength(3),
+        );
+        expect(
+          effects.played.where((cue) => cue == GameCue.reward),
+          hasLength(1),
+        );
+      }
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GameScreen),
+          matching: find.byTooltip('ថយក្រោយ'),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+    expect((await progress.loadProgress()).encode(), before.encode());
+    await audio.setMuted(previousMute);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('Village Trail and River Crossing offline campaign', (
     tester,
@@ -43,7 +185,10 @@ void main() {
         tester.widget<GameWidget<FlameGame>>(scene).game! as VillageTrailGame;
     await _pumpUntil(
       tester,
-      () => game.kid?.isMounted == true && game.tigers.single.isMounted,
+      () =>
+          game.kid?.isMounted == true &&
+          game.tigers.single.isMounted &&
+          _routeReady(tester, scene),
       'the player and tiger sprites',
     );
     expect(
@@ -319,7 +464,8 @@ Future<void> _playRiverCrossing(
           scene.evaluate().isNotEmpty &&
           current() != old &&
           current().kid?.isMounted == true &&
-          current().tigers.single.isMounted,
+          current().tigers.single.isMounted &&
+          _routeReady(tester, scene),
       'River Crossing characters',
     );
     final game = current();
@@ -577,5 +723,23 @@ Future<void> _pumpUntil(
       fail('Timed out waiting for $description.');
     }
     await tester.pump(const Duration(milliseconds: 25));
+  }
+}
+
+/// Records successful native calls without replacing the Android backend.
+class _ObservedEffects extends FlameEffects {
+  final ready = <GameCue>[];
+  final played = <GameCue>[];
+
+  @override
+  Future<void> prepare(GameCue cue) async {
+    await super.prepare(cue);
+    ready.add(cue);
+  }
+
+  @override
+  Future<void> play(GameCue cue) async {
+    await super.play(cue);
+    played.add(cue);
   }
 }

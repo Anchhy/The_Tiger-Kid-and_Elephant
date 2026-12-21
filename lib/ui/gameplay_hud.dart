@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/khmer.dart';
+import 'feedback_pop.dart';
 import 'game_theme.dart';
+import 'sound_toggle.dart';
 
 class GameplayHud extends StatelessWidget {
   const GameplayHud({
@@ -70,10 +72,13 @@ class GameplayHud extends StatelessWidget {
                   if (score != null)
                     ValueListenableBuilder<int>(
                       valueListenable: score,
-                      builder: (context, points, _) => _HudCounter(
-                        label: 'ពិន្ទុល្បែងផ្គុំ ${khmerNumber(points)}',
-                        text: 'ពិន្ទុ ${khmerNumber(points)}',
-                        icon: Icons.star_outline_rounded,
+                      builder: (context, points, _) => FeedbackPop(
+                        key: ValueKey(points),
+                        child: _HudCounter(
+                          label: 'ពិន្ទុល្បែងផ្គុំ ${khmerNumber(points)}',
+                          text: 'ពិន្ទុ ${khmerNumber(points)}',
+                          icon: Icons.star_outline_rounded,
+                        ),
                       ),
                     ),
                   if (lives case final remaining?)
@@ -88,6 +93,7 @@ class GameplayHud extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
+            const SoundToggle(compact: true),
             _action(
               paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
               paused ? 'បន្តលេង' : 'ផ្អាក',

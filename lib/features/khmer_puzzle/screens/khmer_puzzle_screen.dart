@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/khmer.dart';
+import '../../../services/game_audio.dart';
+import '../../../ui/feedback_pop.dart';
 import '../integration/puzzle_completion_event.dart';
 import '../integration/puzzle_integration_adapter.dart';
 import '../integration/puzzle_request.dart';
@@ -275,6 +277,18 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
     });
   }
 
+  void _answer(PuzzleResult result) {
+    if (_completion == null &&
+        !result.isDuplicate &&
+        result.validationStatus != AnswerValidationStatus.invalidInput) {
+      AudioScope.play(
+        context,
+        result.isSolved ? GameCue.correct : GameCue.incorrect,
+      );
+    }
+    widget.onAnswerFeedback?.call(result);
+  }
+
   void _handleCompleted(PuzzleResult result) {
     final puzzle = _puzzle;
     if (_completion != null ||
@@ -300,6 +314,7 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
   }
 
   void _closeScreen() {
+    AudioScope.play(context, GameCue.tap);
     if (widget.onClose != null) {
       widget.onClose!.call();
       return;
@@ -345,7 +360,7 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
         onRetry: _loadPuzzle,
         onClose: _closeScreen,
         onCompleted: _handleCompleted,
-        onAnswerFeedback: widget.onAnswerFeedback,
+        onAnswerFeedback: _answer,
         onHintRequested: widget.onHintRequested,
         validator: validator,
         hintService: hintService,
@@ -358,7 +373,7 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
         onRetry: _loadPuzzle,
         onClose: _closeScreen,
         onCompleted: _handleCompleted,
-        onAnswerFeedback: widget.onAnswerFeedback,
+        onAnswerFeedback: _answer,
         onPairMatched: widget.onPairMatched,
         onHintRequested: widget.onHintRequested,
         validator: validator,
@@ -372,7 +387,7 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
         onRetry: _loadPuzzle,
         onClose: _closeScreen,
         onCompleted: _handleCompleted,
-        onAnswerFeedback: widget.onAnswerFeedback,
+        onAnswerFeedback: _answer,
         onHintRequested: widget.onHintRequested,
         validator: validator,
         hintService: hintService,
@@ -390,7 +405,13 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 16,
                 children: [
-                  PuzzleRewardSummary(reward: event.reward!, compact: true),
+                  FeedbackPop(
+                    celebrate: event.isPassed,
+                    child: PuzzleRewardSummary(
+                      reward: event.reward!,
+                      compact: true,
+                    ),
+                  ),
                   if (actionLabel != null)
                     FilledButton(
                       onPressed: _closeScreen,

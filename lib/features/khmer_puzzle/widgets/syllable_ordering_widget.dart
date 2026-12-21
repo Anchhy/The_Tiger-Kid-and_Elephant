@@ -689,6 +689,7 @@ class _SyllableTileButton extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
+            enableFeedback: false,
             onTap: enabled ? onTap : null,
             borderRadius: BorderRadius.circular(12),
             child: ConstrainedBox(

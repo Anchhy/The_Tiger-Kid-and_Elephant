@@ -3,17 +3,21 @@ import 'dart:async';
 import 'package:flame/game.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tiger_kid_elephant/features/gameplay/components/maze_scenery.dart';
+import 'package:tiger_kid_elephant/features/gameplay/config/level_config.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_game_factory.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_outcome_events.dart';
-import 'package:tiger_kid_elephant/features/gameplay/config/level_config.dart';
+import 'package:tiger_kid_elephant/features/gameplay/level_theme.dart';
 import 'package:tiger_kid_elephant/features/khmer_puzzle/khmer_puzzle.dart';
-import 'package:tiger_kid_elephant/main.dart';
 import 'package:tiger_kid_elephant/l10n/khmer.dart';
+import 'package:tiger_kid_elephant/main.dart';
 import 'package:tiger_kid_elephant/screens/game_screen.dart';
+import 'package:tiger_kid_elephant/services/game_audio.dart';
 import 'package:tiger_kid_elephant/services/level_progress.dart';
 import 'package:tiger_kid_elephant/ui/level_result_dialog.dart';
 
 import 'features/gameplay/maze_test_assets.dart';
+import 'services/recording_effects.dart';
 
 void main() {
   setUpAll(preloadTestLevels);
@@ -34,6 +38,127 @@ void main() {
         writes++;
       },
     );
+  });
+
+  test('level themes are deterministic and preserve the classic palette', () {
+    for (final id in [firstLevelId, secondLevelId, 'level_05', 'unknown']) {
+      final theme = LevelTheme.forLevel(id);
+      expect(theme, LevelTheme.classic);
+      expect(theme.wall, const Color(0xFF34493A));
+      expect(theme.floor, const Color(0xFFDBBC78));
+    }
+    expect(LevelTheme.forLevel('level_03'), LevelTheme.jungle);
+    expect(LevelTheme.forLevel('level_04'), LevelTheme.temple);
+    expect(
+      LevelTheme.forLevel('level_03'),
+      same(LevelTheme.forLevel('level_03')),
+    );
+  });
+
+  for (final number in [3, 4]) {
+    testWidgets('preview $number keeps real walls and gates without saving', (
+      tester,
+    ) async {
+      final classic = await _openLevel(tester, progress);
+      final walls = classic.walls.walls;
+      final patrolWalls = classic.tigerWalls.walls;
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GameScreen),
+          matching: find.byTooltip('ថយក្រោយ'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final theme = LevelTheme.forLevel(levelIds[number - 1]);
+      final button = find.text('${levelTitleKm(number)} • ${theme.label}');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      final game = _activeGame(tester);
+      expect(game.levelId, firstLevelId);
+      expect(game.theme, theme);
+      expect(game.world.children.whereType<MazeScenery>(), hasLength(1));
+      expect(game.walls.walls, walls);
+      expect(game.tigerWalls.walls, patrolWalls);
+      expect(game.gateCount, 3);
+      final before = writes;
+      await _finishVillage(tester, game);
+      await tester.pumpAndSettle();
+      expect(find.text('ជ័យជម្នះ'), findsOneWidget);
+      expect(writes, before);
+      expect(stored, isNull);
+    });
+  }
+
+  testWidgets('only accepted gates and real victory play once', (tester) async {
+    final effects = RecordingEffects();
+    final game = await _openLevel(tester, progress, audio: effects.open());
+    expect(effects.played, [GameCue.start, GameCue.select]);
+    game.reportOutcome(LevelOutcome.elephantReached);
+    await tester.pump();
+    expect(effects.played, isNot(contains(GameCue.victory)));
+    await _finishVillage(tester, game);
+    game.reportOutcome(LevelOutcome.elephantReached);
+    await tester.pumpAndSettle();
+    expect(effects.played.where((cue) => cue == GameCue.reward), hasLength(3));
+    expect(effects.played.where((cue) => cue == GameCue.victory), hasLength(1));
+    expect(find.text('បានដោះសោកម្រិតទី២'), findsOneWidget);
+    expect(find.byKey(const ValueKey('damage-flash')), findsNothing);
+  });
+
+  testWidgets('collision flashes once and retry restores input and life', (
+    tester,
+  ) async {
+    final effects = RecordingEffects();
+    final game = await _openLevel(tester, progress, audio: effects.open());
+    await tester.pump();
+    game.kid!.position.setFrom(game.tigers.single.position);
+    await tester.pump(const Duration(milliseconds: 16));
+    game.reportOutcome(LevelOutcome.tigerCaughtKid);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('damage-flash')), findsOneWidget);
+    expect(find.text('ជីវិត ០'), findsOneWidget);
+    expect(
+      effects.played.where((cue) => cue == GameCue.gameOver),
+      hasLength(1),
+    );
+    expect(game.paused, isTrue);
+    await tester.tap(find.text('សាកម្ដងទៀត'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    final retry = _activeGame(tester);
+    expect(retry.remainingLives, 1);
+    expect(retry.isPlaying, isTrue);
+    expect(retry.puzzleScore.value, 0);
+    expect(effects.played.last, GameCue.retry);
+    expect(find.byKey(const ValueKey('damage-flash')), findsNothing);
+    expect(stored, isNull);
+  });
+
+  testWidgets('Home and HUD share mute without writing progress', (
+    tester,
+  ) async {
+    await loadMazeSprites(tester);
+    final effects = RecordingEffects();
+    await tester.pumpWidget(
+      TigerKidElephantApp(progress: progress, audio: effects.open()),
+    );
+    await tester.tap(find.text('សំឡេងបើក'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ចាប់ផ្ដើមលេង'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(levelTitleKm(1)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(effects.played, isEmpty);
+    await tester.tap(find.byTooltip('សំឡេងបិទ'));
+    await tester.pump();
+    expect(effects.played, [GameCue.tap]);
+    expect(effects.saved, [true, false]);
+    expect(writes, 0);
   });
 
   testWidgets('home screen displays the play button', (tester) async {
@@ -229,10 +354,13 @@ void main() {
 
 Future<VillageTrailGame> _openLevel(
   WidgetTester tester,
-  LevelProgress progress,
-) async {
+  LevelProgress progress, {
+  GameAudio? audio,
+}) async {
   await loadMazeSprites(tester);
-  await tester.pumpWidget(TigerKidElephantApp(progress: progress));
+  await tester.pumpWidget(
+    TigerKidElephantApp(progress: progress, audio: audio),
+  );
   await tester.tap(find.text('ចាប់ផ្ដើមលេង'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('កម្រិតទី១'));

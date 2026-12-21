@@ -14,11 +14,13 @@ import 'ai/tiger_navigator.dart';
 import 'collision/wall_map.dart';
 import 'components/elephant_goal_component.dart';
 import 'components/kid_component.dart';
+import 'components/maze_scenery.dart';
 import 'components/tiger_component.dart';
 import 'config/level_config.dart';
 import 'config/maze_level_loader.dart';
 import 'input/kid_input_game.dart';
 import 'level_outcome_events.dart';
+import 'level_theme.dart';
 import 'movement/movement_state.dart';
 import 'session/gameplay_session.dart';
 
@@ -49,13 +51,15 @@ class VillageTrailGame extends KidMovementGame
     required String levelId,
     required PuzzleLauncher requestPuzzle,
     LevelConfig? level,
+    LevelTheme? previewTheme,
   }) => VillageTrailGame._(
     levelId,
     level ?? MazeLevelLoader.instance.levelFor(levelId),
     requestPuzzle,
+    previewTheme ?? LevelTheme.forLevel(levelId),
   );
 
-  VillageTrailGame._(this.levelId, this._level, this._requestPuzzle)
+  VillageTrailGame._(this.levelId, this._level, this._requestPuzzle, this.theme)
     : super(
         movement: MovementState(cornerAssist: _tileSize * _cornerAssist),
         camera: CameraComponent.withFixedResolution(
@@ -75,6 +79,8 @@ class VillageTrailGame extends KidMovementGame
   static const _lessons = {'G1': 'family', 'G2': 'food', 'G3': 'animals'};
 
   final String levelId;
+  final LevelTheme theme;
+  MazeScenery? _scenery;
   final PuzzleLauncher _requestPuzzle;
   final _clearedGates = ValueNotifier<int>(0);
   final _puzzleScore = ValueNotifier<int>(0);
@@ -102,7 +108,7 @@ class VillageTrailGame extends KidMovementGame
   World get gameplayScene => world;
 
   @override
-  Color backgroundColor() => const Color(0xFF14271F);
+  Color backgroundColor() => theme.background;
 
   static Vector2 _center(GridCoord cell) =>
       Vector2((cell.col + 0.5) * _tileSize, (cell.row + 0.5) * _tileSize);
@@ -145,6 +151,9 @@ class VillageTrailGame extends KidMovementGame
       _requests[gate.gateId] = request;
     }
     final grid = _level.buildTypedGrid();
+    if (theme != LevelTheme.classic) {
+      world.add(_scenery = MazeScenery(grid, theme, _tileSize));
+    }
     for (var row = 0; row < _level.rows; row++) {
       // One rectangle per run of wall tiles keeps collision checks short.
       var runStart = -1;
@@ -163,6 +172,7 @@ class VillageTrailGame extends KidMovementGame
           runStart = -1;
         }
       }
+      if (theme != LevelTheme.classic) continue;
       for (var col = 0; col < _level.cols; col++) {
         final cell = GridCoord(row, col);
         final isWall = grid[row][col] == MazeTileType.wall;
@@ -172,10 +182,7 @@ class VillageTrailGame extends KidMovementGame
             anchor: Anchor.center,
             size: Vector2.all(_tileSize - 2),
             priority: -3,
-            paint: Paint()
-              ..color = isWall
-                  ? const Color(0xFF34493A)
-                  : const Color(0xFFDBBC78),
+            paint: Paint()..color = isWall ? theme.wall : theme.floor,
           ),
         );
       }
@@ -245,7 +252,7 @@ class VillageTrailGame extends KidMovementGame
           anchor: Anchor.center,
           size: Vector2.all(_tileSize - 2),
           priority: 1,
-          paint: Paint()..color = const Color(0xFF5D6F4F),
+          paint: Paint()..color = theme.locked,
         );
         world.add(cover);
         return cover;
@@ -353,6 +360,7 @@ class VillageTrailGame extends KidMovementGame
 
   @override
   void onDispose() {
+    _scenery?.release();
     _clearedGates.dispose();
     _puzzleScore.dispose();
     super.onDispose();
