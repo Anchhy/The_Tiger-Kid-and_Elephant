@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/gameplay/config/level_config.dart';
+import '../features/gameplay/config/playable_maze.dart';
 import '../features/gameplay/level_game_factory.dart';
 import '../features/gameplay/level_theme.dart';
 import '../features/khmer_puzzle/widgets/puzzle_tactile_motion.dart';
@@ -13,37 +14,64 @@ import '../services/level_progress.dart';
 import '../ui/game_theme.dart';
 import 'game_screen.dart';
 
+typedef _Selection = ({
+  PlayerProgress progress,
+  Map<String, PlayableMaze> mazes,
+});
+
 class LevelSelectionScreen extends StatefulWidget {
-  const LevelSelectionScreen({super.key, required this.progress});
+  const LevelSelectionScreen({super.key, required this.progress, this.loader});
 
   final LevelProgress progress;
+  final MazeLevelLoader? loader;
 
   @override
   State<LevelSelectionScreen> createState() => _LevelSelectionScreenState();
 }
 
 class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
-  late Future<PlayerProgress> _progress = widget.progress.loadProgress();
+  MazeLevelLoader get _loader => widget.loader ?? MazeLevelLoader.instance;
+  late Future<_Selection> _selection = _loadSelection();
   bool _openingLevel = false;
 
+  Future<_Selection> _loadSelection() async {
+    final loader = _loader;
+    final progress = await widget.progress.loadProgress();
+    final mazes = <String, PlayableMaze>{};
+    for (final id in levelIds) {
+      if (!mounted) break;
+      if (!loader.hasLevel(id)) continue;
+      try {
+        mazes[id] = await loader.loadPlayable(id);
+      } catch (error) {
+        // A broken level must not disable the rest of the campaign.
+        debugPrint('Could not prepare $id: $error');
+      }
+    }
+    return (progress: progress, mazes: mazes);
+  }
+
   void _refreshProgress() {
-    final progress = widget.progress.loadProgress();
+    final selection = _loadSelection();
     setState(() {
-      _progress = progress;
+      _selection = selection;
     });
   }
 
   Future<void> _selectLevel(
-    int index,
-    PlayerProgress progress, {
+    String levelId,
+    _Selection selection, {
     LevelTheme? preview,
   }) async {
     if (_openingLevel || ModalRoute.of(context)?.isCurrent != true) return;
 
-    final levelId = levelIds[index];
+    final index = levelIds.indexOf(levelId);
+    if (index < 0) return;
+    final progress = selection.progress;
+    final maze = selection.mazes[levelId];
     final unlocked = progress.isUnlocked(levelId);
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-    if (!unlocked || !hasPlayableLevel(levelId)) {
+    if (!unlocked || maze == null) {
       AudioScope.play(context, GameCue.tap);
       messenger.showSnackBar(
         SnackBar(
@@ -58,22 +86,6 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
     }
 
     _openingLevel = true;
-    try {
-      await MazeLevelLoader.instance.load(levelId);
-    } catch (error) {
-      debugPrint('Could not load $levelId: $error');
-      _openingLevel = false;
-      if (!mounted) return;
-      messenger.showSnackBar(
-        const SnackBar(content: Text('មិនអាចបើកកម្រិតនេះបានទេ។')),
-      );
-      return;
-    }
-    if (!mounted) return;
-    if (ModalRoute.of(context)?.isCurrent != true) {
-      _openingLevel = false;
-      return;
-    }
     AudioScope.play(context, GameCue.select);
     if (preview == null) {
       unawaited(
@@ -87,13 +99,15 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
         builder: (_) => GameScreen(
           levelId: levelId,
           onVictory: preview == null ? widget.progress.recordVictory : null,
-          gameFactory: preview == null
-              ? createLevelGame
-              : (id, launcher) => VillageTrailGame(
-                  levelId: id,
-                  requestPuzzle: launcher,
-                  previewTheme: preview,
-                ),
+          puzzleAdapter: _loader.adapter,
+          gameFactory: (id, launcher) {
+            if (id != maze.id) throw StateError('Wrong maze for $id');
+            return VillageTrailGame.fromMaze(
+              maze,
+              launcher,
+              previewTheme: preview,
+            );
+          },
           nextUnlock:
               preview == null &&
                   index + 1 < levelIds.length &&
@@ -103,15 +117,15 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
         ),
       ),
     );
-    if (!mounted) return;
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     _openingLevel = false;
     _refreshProgress();
   }
 
-  Widget _previewButton(String id, PlayerProgress progress) {
+  Widget _previewButton(String id, _Selection selection) {
     final theme = LevelTheme.forLevel(id);
     return OutlinedButton.icon(
-      onPressed: () => _selectLevel(0, progress, preview: theme),
+      onPressed: () => _selectLevel(firstLevelId, selection, preview: theme),
       style: OutlinedButton.styleFrom(
         backgroundColor: theme.background,
         foregroundColor: theme.floor,
@@ -149,8 +163,8 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
           const ColoredBox(color: Color(0xD910281D)),
           SafeArea(
             top: false,
-            child: FutureBuilder<PlayerProgress>(
-              future: _progress,
+            child: FutureBuilder<_Selection>(
+              future: _selection,
               builder: (context, snapshot) {
                 if (snapshot.connectionState != ConnectionState.done) {
                   return const Center(child: CircularProgressIndicator());
@@ -164,10 +178,12 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
                     ),
                   );
                 }
-                final progress = snapshot.requireData;
+                final selection = snapshot.requireData;
+                final progress = selection.progress;
                 final previews = levelIds.where(
                   (id) =>
-                      !hasPlayableLevel(id) &&
+                      selection.mazes.containsKey(firstLevelId) &&
+                      !selection.mazes.containsKey(id) &&
                       LevelTheme.forLevel(id) != LevelTheme.classic,
                 );
                 return Center(
@@ -200,8 +216,11 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
                                   ),
                                   playable:
                                       progress.isUnlocked(levelIds[index]) &&
-                                      hasPlayableLevel(levelIds[index]),
-                                  onTap: () => _selectLevel(index, progress),
+                                      selection.mazes.containsKey(
+                                        levelIds[index],
+                                      ),
+                                  onTap: () =>
+                                      _selectLevel(levelIds[index], selection),
                                 ),
                               ),
                           ],
@@ -219,7 +238,7 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
                             runSpacing: 6,
                             children: [
                               for (final id in previews)
-                                _previewButton(id, progress),
+                                _previewButton(id, selection),
                             ],
                           ),
                         ],
@@ -256,6 +275,7 @@ class _LevelCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final appearance = LevelTheme.forLevel(levelIds[number - 1]);
     final foreground = playable ? darkJungle : parchment;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
@@ -301,6 +321,14 @@ class _LevelCard extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
+                if (appearance != LevelTheme.classic)
+                  Text(
+                    appearance.label,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: foreground,
+                    ),
+                  ),
                 ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 42),
                   child: Text(

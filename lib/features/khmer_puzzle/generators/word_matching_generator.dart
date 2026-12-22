@@ -25,6 +25,7 @@ class WordMatchingGenerator {
     required List<VocabularyItem> vocabularyPool,
     required PuzzleDifficulty difficulty,
     int? pairCountOverride,
+    String? targetVocabularyId,
     Set<String> excludeVocabularyIds = const {},
     String? puzzleId,
     bool useKhmerDefinitions = false,
@@ -62,7 +63,16 @@ class WordMatchingGenerator {
         .where((item) => !excludeVocabularyIds.contains(item.id))
         .toList(growable: false);
 
+    // The first chosen word identifies the round in the completion event.
+    // A curated gate must receive its assigned word after every shuffle.
+    final target = cleanPool.where((item) => item.id == targetVocabularyId);
+    if (targetVocabularyId != null && target.isEmpty) {
+      throw PuzzleGenerationException(
+        'Missing matching target $targetVocabularyId.',
+      );
+    }
     final sourceOrder = <VocabularyItem>[
+      ...target,
       ...(List<VocabularyItem>.of(freshOnly(tierOnly(singlePool)))
         ..shuffle(_random)),
       ...(List<VocabularyItem>.of(freshOnly(tierOnly(shortPool)))

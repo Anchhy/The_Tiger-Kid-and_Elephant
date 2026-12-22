@@ -20,7 +20,11 @@ import 'features/gameplay/maze_test_assets.dart';
 import 'services/recording_effects.dart';
 
 void main() {
-  setUpAll(preloadTestLevels);
+  setUpAll(() async {
+    preloadTestLevels();
+    // Resolve real vocabulary assets outside the widget fake clock.
+    await MazeLevelLoader.instance.loadPlayable(firstLevelId);
+  });
 
   late String? stored;
   late int? legacy;

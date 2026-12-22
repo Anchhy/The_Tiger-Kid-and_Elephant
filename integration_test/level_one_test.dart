@@ -632,6 +632,9 @@ Future<void> _playRiverCrossing(
   await _tapOption(tester, 'ជ្រើសរើសកម្រិត');
   await tester.pumpAndSettle();
   expect(find.text('បានបញ្ចប់\nលេងម្ដងទៀត'), findsNWidgets(2));
+  for (var number = 1; number <= 5; number++) {
+    expect(find.text(levelTitleKm(number)), findsOneWidget);
+  }
   await tester.tap(find.text(levelTitleKm(3)));
   await tester.pumpAndSettle();
   expect(find.byType(GameScreen), findsNothing);
@@ -639,6 +642,14 @@ Future<void> _playRiverCrossing(
     find.text('កម្រិតនេះបានដោះសោហើយ។ ល្បែងមិនទាន់រួចរាល់ទេ។'),
     findsOneWidget,
   );
+  await tester.tap(find.text(levelTitleKm(4)));
+  await tester.pumpAndSettle();
+  expect(find.byType(GameScreen), findsNothing);
+  expect(find.text('សូមបញ្ចប់កម្រិតទី៣ជាមុនសិន។'), findsOneWidget);
+  expect((await progress.loadProgress()).encode(), saved.encode());
+  await tester.binding.handlePopRoute();
+  await tester.pumpAndSettle();
+  expect(find.text('ចាប់ផ្ដើមលេង'), findsOneWidget);
   await tester.pumpWidget(const SizedBox.shrink());
   await app.main();
   await tester.pumpAndSettle();

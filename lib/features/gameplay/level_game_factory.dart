@@ -7,8 +7,6 @@ import 'package:flutter/widgets.dart';
 
 import '../khmer_puzzle/integration/puzzle_completion_event.dart';
 import '../khmer_puzzle/integration/puzzle_request.dart';
-import '../khmer_puzzle/models/puzzle_enums.dart';
-import '../khmer_puzzle/services/puzzle_difficulty_service.dart';
 import 'ai/tiger_brain.dart';
 import 'ai/tiger_navigator.dart';
 import 'collision/wall_map.dart';
@@ -18,6 +16,7 @@ import 'components/maze_scenery.dart';
 import 'components/tiger_component.dart';
 import 'config/level_config.dart';
 import 'config/maze_level_loader.dart';
+import 'config/playable_maze.dart';
 import 'input/kid_input_game.dart';
 import 'level_outcome_events.dart';
 import 'level_theme.dart';
@@ -31,11 +30,6 @@ typedef PuzzleLauncher =
     Future<PuzzleCompletionEvent?> Function(PuzzleRequest request);
 typedef LevelGameFactory =
     FlameGame Function(String levelId, PuzzleLauncher requestPuzzle);
-
-/// Whether [levelId] has a maze file. Load it with
-/// `MazeLevelLoader.instance.load` before creating its game.
-bool hasPlayableLevel(String levelId) =>
-    MazeLevelLoader.instance.hasLevel(levelId);
 
 FlameGame createLevelGame(String levelId, PuzzleLauncher requestPuzzle) {
   return VillageTrailGame(levelId: levelId, requestPuzzle: requestPuzzle);
@@ -52,21 +46,27 @@ class VillageTrailGame extends KidMovementGame
     required PuzzleLauncher requestPuzzle,
     LevelConfig? level,
     LevelTheme? previewTheme,
-  }) => VillageTrailGame._(
-    levelId,
-    level ?? MazeLevelLoader.instance.levelFor(levelId),
+  }) => VillageTrailGame.fromMaze(
+    PlayableMaze(levelId, level ?? MazeLevelLoader.instance.levelFor(levelId)),
     requestPuzzle,
-    previewTheme ?? LevelTheme.forLevel(levelId),
+    previewTheme: previewTheme,
   );
 
-  VillageTrailGame._(this.levelId, this._level, this._requestPuzzle, this.theme)
-    : super(
-        movement: MovementState(cornerAssist: _tileSize * _cornerAssist),
-        camera: CameraComponent.withFixedResolution(
-          width: _level.cols * _tileSize,
-          height: _level.rows * _tileSize,
-        ),
-      ) {
+  VillageTrailGame.fromMaze(
+    PlayableMaze maze,
+    this._requestPuzzle, {
+    LevelTheme? previewTheme,
+  }) : levelId = maze.id,
+       _level = maze.level,
+       _requests = maze.requests,
+       theme = previewTheme ?? LevelTheme.forLevel(maze.id),
+       super(
+         movement: MovementState(cornerAssist: _tileSize * _cornerAssist),
+         camera: CameraComponent.withFixedResolution(
+           width: maze.level.cols * _tileSize,
+           height: maze.level.rows * _tileSize,
+         ),
+       ) {
     camera.viewfinder.anchor = Anchor.topLeft;
   }
 
@@ -76,7 +76,6 @@ class VillageTrailGame extends KidMovementGame
   /// Up to 30% of a tile: enough to line the Kid up with a side corridor it
   /// is pushing towards, not enough to pull it round a solid wall.
   static const _cornerAssist = 0.3;
-  static const _lessons = {'G1': 'family', 'G2': 'food', 'G3': 'animals'};
 
   final String levelId;
   final LevelTheme theme;
@@ -91,7 +90,7 @@ class VillageTrailGame extends KidMovementGame
   final _lockedPaths = <GridCoord, RectangleComponent>{};
   final _markers = <KhmerPuzzleGateConfig, SpriteComponent>{};
   final _rewardedPuzzles = <String>{};
-  final _requests = <String, PuzzleRequest>{};
+  final Map<String, PuzzleRequest> _requests;
   final _solved = <KhmerPuzzleGateConfig>{};
   KhmerPuzzleGateConfig? _occupiedGate;
   bool _openingPuzzle = false;
@@ -129,27 +128,6 @@ class VillageTrailGame extends KidMovementGame
   Future<void> onLoad() async {
     await super.onLoad();
 
-    _level.validateMaze();
-    for (final gate in _level.puzzleGates) {
-      // Preserve Village Trail's matching rounds. River Crossing uses the
-      // verified vocabulary and tile modes assigned by the puzzle module.
-      final request = levelId == firstLevelId
-          ? PuzzleRequest(
-              levelId: levelId,
-              puzzleType: PuzzleType.wordMatching,
-              difficulty: PuzzleDifficulty.easy,
-              category: _lessons[gate.gateId],
-            )
-          : const PuzzleDifficultyService().buildRequestForCheckpoint(
-              levelId: levelId,
-              gateId: gate.gateId,
-            );
-      if (request == null) {
-        throw FormatException('Missing puzzle for ${gate.gateId}');
-      }
-      request.validate();
-      _requests[gate.gateId] = request;
-    }
     final grid = _level.buildTypedGrid();
     if (theme != LevelTheme.classic) {
       world.add(_scenery = MazeScenery(grid, theme, _tileSize));

@@ -3,14 +3,15 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../khmer_puzzle/data/khmer_vocabulary_loader.dart';
+import '../../khmer_puzzle/integration/puzzle_integration_adapter.dart';
+import '../../khmer_puzzle/repositories/khmer_puzzle_repository.dart';
+import '../../khmer_puzzle/services/puzzle_difficulty_service.dart';
 import 'level_config.dart';
+import 'playable_maze.dart';
 
-/// The JSON file that defines each playable level.
-///
-/// To add a level, put its maze in `assets/data/mazes/` (same format as the
-/// existing files) and add one entry here. Nothing else in the game needs to
-/// change: the level selector, the Flame scene, the walls, the gates and the
-/// Tigers are all built from the loaded [LevelConfig].
+/// Shipped mazes. Levels 3 and 4 use the same file naming convention once
+/// their checkpoint assignments are supplied.
 const mazeLevelAssets = {
   firstLevelId: 'assets/data/mazes/level_01.json',
   secondLevelId: 'assets/data/mazes/level_02.json',
@@ -25,20 +26,63 @@ const mazeLevelAssets = {
 /// Loading is asynchronous; [levelFor] then returns the cached level
 /// synchronously, which is what the game factory needs.
 class MazeLevelLoader {
-  MazeLevelLoader({AssetBundle? bundle, Map<String, String>? assets})
-    : _bundle = bundle,
-      _assets = assets ?? mazeLevelAssets;
+  MazeLevelLoader({
+    AssetBundle? bundle,
+    Map<String, String>? assets,
+    PuzzleDifficultyService puzzles = const PuzzleDifficultyService(),
+  }) : _bundle = bundle,
+       _puzzles = puzzles,
+       _assets =
+           assets ??
+           {
+             ...mazeLevelAssets,
+             for (final id in [thirdLevelId, fourthLevelId])
+               if (puzzles.getAssignedQuestionsForLevel(id).isNotEmpty)
+                 id: 'assets/data/mazes/$id.json',
+           };
 
   /// Shared loader used by the app.
   static final MazeLevelLoader instance = MazeLevelLoader();
 
   final AssetBundle? _bundle;
   final Map<String, String> _assets;
+  final _prepared = <String, PlayableMaze>{};
   final _cache = <String, LevelConfig>{};
   final _pending = <String, Future<LevelConfig>>{};
 
-  /// Whether [levelId] has a maze file and can be played.
-  bool hasLevel(String levelId) => _assets.containsKey(levelId);
+  final PuzzleDifficultyService _puzzles;
+  late final adapter = PuzzleIntegrationAdapter(
+    repository: KhmerPuzzleRepository(
+      loader: KhmerVocabularyLoader(assetBundle: _bundle),
+    ),
+    difficultyService: _puzzles,
+  );
+
+  /// Verify the same requests and offline vocabulary the Khmer screen will
+  /// use. Do not retain generated rounds or share a game between attempts.
+  Future<PlayableMaze> loadPlayable(String id) async {
+    final cached = _prepared[id];
+    if (cached != null) return cached;
+    final maze = PlayableMaze(id, await load(id), puzzles: _puzzles);
+    for (final entry in maze.requests.entries) {
+      final result = await adapter.loadPuzzle(
+        entry.value,
+        useKhmerDefinitions: true,
+      );
+      final target = entry.value.configuration.targetVocabularyId;
+      if (!result.isSuccess ||
+          (target != null && result.puzzle?.targetVocabulary.id != target)) {
+        throw FormatException(
+          'Invalid puzzle for $id/${entry.key}: ${result.error?.code}',
+        );
+      }
+    }
+    return _prepared[id] = maze;
+  }
+
+  /// A registered path alone does not guarantee a playable level.
+  bool hasLevel(String levelId) =>
+      levelIds.contains(levelId) && _assets.containsKey(levelId);
 
   /// The IDs of every level with a maze file.
   Iterable<String> get playableLevelIds => _assets.keys;
@@ -64,7 +108,7 @@ class MazeLevelLoader {
   Future<LevelConfig> load(String levelId) {
     final cached = _cache[levelId];
     if (cached != null) return SynchronousFuture(cached);
-    final path = _assets[levelId];
+    final path = hasLevel(levelId) ? _assets[levelId] : null;
     if (path == null) {
       return Future.error(
         ArgumentError.value(levelId, 'levelId', 'Level is unavailable'),
@@ -85,6 +129,7 @@ class MazeLevelLoader {
       throw ArgumentError.value(levelId, 'levelId', 'Level is unavailable');
     }
     level.validateMaze();
+    _prepared.remove(levelId);
     _cache[levelId] = level;
   }
 
@@ -112,7 +157,9 @@ class MazeLevelLoader {
       throw const FormatException('A level file must hold a JSON object');
     }
     final level = LevelConfig.fromJson(json);
-    if (levelId != null && levelIds.indexOf(levelId) + 1 != level.levelNumber) {
+    if (levelId != null &&
+        (!levelIds.contains(levelId) ||
+            levelIds.indexOf(levelId) + 1 != level.levelNumber)) {
       throw FormatException(
         'Level number ${level.levelNumber} does not match $levelId',
       );

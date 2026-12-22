@@ -142,6 +142,27 @@ void main() {
     expect(saved.bestScores, {firstLevelId: 28, 'level_02': 60});
   });
 
+  test(
+    'duplicate victories unlock exactly one level per save across reloads',
+    () async {
+      legacy = 1;
+      for (final id in [secondLevelId, thirdLevelId, fourthLevelId]) {
+        final progress = openProgress();
+        final number = levelIds.indexOf(id) + 1;
+        await Future.wait([
+          progress.recordVictory(id, score: 480),
+          progress.recordVictory(id, score: 480),
+        ]);
+        legacy = null;
+        final saved = await openProgress().loadProgress();
+        expect(saved.completedLevels, levelIds.take(number));
+        expect(saved.highestUnlockedLevel, number + 1);
+        expect(saved.bestScores[id], 480);
+        expect(writes, number - 1);
+      }
+    },
+  );
+
   test('a failed write keeps prior progress and permits retry', () async {
     legacy = 1;
     var shouldFail = true;

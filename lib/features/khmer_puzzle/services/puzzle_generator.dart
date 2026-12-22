@@ -68,6 +68,7 @@ class PuzzleGenerator {
         requireImage: requireImage,
       ),
       PuzzleType.wordMatching => _wordMatchingGenerator.generate(
+        targetVocabularyId: targetVocabularyId,
         vocabularyPool: pool,
         difficulty: difficulty,
         excludeVocabularyIds: excludeVocabularyIds,

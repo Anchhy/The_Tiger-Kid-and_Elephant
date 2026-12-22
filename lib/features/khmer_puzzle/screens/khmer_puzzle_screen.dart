@@ -301,6 +301,7 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
       levelId: widget.levelId,
       result: result,
       maxAttempts: puzzle.prompt.maxAttempts,
+      round: widget.targetVocabularyId == null ? null : puzzle,
       currentStreak: widget.currentStreak,
       overrideScore: widget.scoreCalculator,
     );
