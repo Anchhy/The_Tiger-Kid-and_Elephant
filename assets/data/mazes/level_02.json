@@ -1,0 +1,80 @@
+{
+  "levelNumber": 2,
+  "levelNameEn": "River Crossing",
+  "levelNameKm": "ឆ្លងទន្លេ",
+  "unlockedByDefault": false,
+  "rows": 9,
+  "cols": 9,
+  "rawAsciiGrid": [
+    ["#", "#", "#", "#", "#", "#", "#", "#", "#"],
+    ["#", "K", ".", "G1", "#", "D", "#", "#", "#"],
+    ["#", ".", "#", ".", "#", ".", "#", "#", "#"],
+    ["#", ".", ".", ".", ".", ".", ".", "T", "#"],
+    ["#", ".", "#", "#", "#", "#", "#", ".", "#"],
+    ["#", ".", ".", ".", ".", ".", ".", ".", "#"],
+    ["#", ".", "#", "G2", ".", "G3", "#", ".", "#"],
+    ["#", "#", "#", "#", "#", ".", ".", "E", "#"],
+    ["#", "#", "#", "#", "#", "#", "#", "#", "#"]
+  ],
+  "kidSpawn": {"row": 1, "col": 1},
+  "elephantGoal": {"row": 7, "col": 7},
+  "tutorialSafeZone": [{"row": 1, "col": 1}, {"row": 1, "col": 2}],
+  "safeWaitingAlcoves": [{"row": 2, "col": 1}, {"row": 6, "col": 1}, {"row": 6, "col": 7}],
+  "minorBranchRewardCoord": {"row": 1, "col": 5},
+  "initialHintsAvailable": 2,
+  "puzzleGates": [
+    {
+      "gateId": "G1",
+      "location": {"row": 1, "col": 3},
+      "targetTiles": ["ទ", "ឹក"],
+      "formedWord": "ទឹក",
+      "transliteration": "Tuek",
+      "englishMeaning": "Water",
+      "visualCueAsset": "assets/images/cues/cue_water.png",
+      "distractorTiles": ["ម", "ី"],
+      "tilesToReveal": [{"row": 2, "col": 3}]
+    },
+    {
+      "gateId": "G2",
+      "location": {"row": 6, "col": 3},
+      "targetTiles": ["ដ", "ី"],
+      "formedWord": "ដី",
+      "transliteration": "Dei",
+      "englishMeaning": "Dirt/Earth",
+      "visualCueAsset": "assets/images/cues/cue_dirt.png",
+      "distractorTiles": ["ា", "ោ"],
+      "tilesToReveal": [{"row": 6, "col": 4}]
+    },
+    {
+      "gateId": "G3",
+      "location": {"row": 6, "col": 5},
+      "targetTiles": ["ត្រ", "ី"],
+      "formedWord": "ត្រី",
+      "transliteration": "Trey",
+      "englishMeaning": "Fish",
+      "visualCueAsset": "assets/images/cues/cue_fish.png",
+      "distractorTiles": ["ខ", "ួ"],
+      "tilesToReveal": [{"row": 7, "col": 5}, {"row": 7, "col": 6}]
+    }
+  ],
+  "tigers": [
+    {
+      "tigerId": "T2_RIVER",
+      "spawnLocation": {"row": 3, "col": 7},
+      "patrolWaypoints": [{"row": 3, "col": 7}, {"row": 5, "col": 7}, {"row": 5, "col": 1}, {"row": 3, "col": 1}],
+      "secondsPerTile": 0.9,
+      "chaseSecondsPerTile": 0.8,
+      "proximityAlertRadius": 2,
+      "puzzleTimeSpeedMultiplier": 0.0
+    }
+  ],
+  "onboardingSteps": [
+    {
+      "stepOrder": 1,
+      "triggerCoord": {"row": 1, "col": 1},
+      "titleKey": "tutorial_level2_title",
+      "instructionKey": "tutorial_level2_desc",
+      "highlightFirstMatchingPair": false
+    }
+  ]
+}

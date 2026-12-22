@@ -1,0 +1,100 @@
+{
+  "levelNumber": 1,
+  "levelNameEn": "Village Trail",
+  "levelNameKm": "ផ្លូវលំក្នុងភូមិ",
+  "unlockedByDefault": true,
+  "rows": 9,
+  "cols": 9,
+  "rawAsciiGrid": [
+    ["#", "#", "#", "#", "#", "#", "#", "#", "#"],
+    ["#", "K", ".", "G1", ".", ".", ".", "D", "#"],
+    ["#", "#", "#", "#", "#", ".", "#", "#", "#"],
+    ["#", ".", ".", ".", ".", ".", "#", "#", "#"],
+    ["#", ".", "#", "#", ".", "#", "#", "#", "#"],
+    ["#", "T", ".", ".", ".", ".", "G2", ".", "#"],
+    ["#", "#", "#", "#", "#", "#", "#", ".", "#"],
+    ["#", "#", "#", "#", "E", ".", "G3", ".", "#"],
+    ["#", "#", "#", "#", "#", "#", "#", "#", "#"]
+  ],
+  "kidSpawn": {"row": 1, "col": 1},
+  "elephantGoal": {"row": 7, "col": 4},
+  "tutorialSafeZone": [{"row": 1, "col": 1}, {"row": 1, "col": 2}],
+  "safeWaitingAlcoves": [{"row": 3, "col": 5}, {"row": 5, "col": 5}],
+  "minorBranchRewardCoord": {"row": 1, "col": 7},
+  "initialHintsAvailable": 2,
+  "puzzleGates": [
+    {
+      "gateId": "G1",
+      "location": {"row": 1, "col": 3},
+      "targetTiles": ["ត", "ា"],
+      "formedWord": "តា",
+      "transliteration": "Ta",
+      "englishMeaning": "Grandfather",
+      "visualCueAsset": "assets/images/cues/cue_grandfather.png",
+      "distractorTiles": ["ិ", "ុ"],
+      "tilesToReveal": [{"row": 1, "col": 4}, {"row": 1, "col": 5}, {"row": 1, "col": 6}, {"row": 1, "col": 7}, {"row": 2, "col": 5}]
+    },
+    {
+      "gateId": "G2",
+      "location": {"row": 5, "col": 6},
+      "targetTiles": ["ដ", "ៃ"],
+      "formedWord": "ដៃ",
+      "transliteration": "Dai",
+      "englishMeaning": "Hand",
+      "visualCueAsset": "assets/images/cues/cue_hand.png",
+      "distractorTiles": ["ា", "ូ"],
+      "tilesToReveal": [{"row": 5, "col": 7}, {"row": 6, "col": 7}, {"row": 7, "col": 7}]
+    },
+    {
+      "gateId": "G3",
+      "location": {"row": 7, "col": 6},
+      "targetTiles": ["គ", "ោ"],
+      "formedWord": "គោ",
+      "transliteration": "Ko",
+      "englishMeaning": "Cow",
+      "visualCueAsset": "assets/images/cues/cue_cow.png",
+      "distractorTiles": ["ៅ", "េ"],
+      "tilesToReveal": [{"row": 7, "col": 5}, {"row": 7, "col": 4}]
+    }
+  ],
+  "tigers": [
+    {
+      "tigerId": "T1_VILLAGE",
+      "spawnLocation": {"row": 5, "col": 1},
+      "patrolWaypoints": [{"row": 5, "col": 1}, {"row": 3, "col": 1}, {"row": 3, "col": 4}, {"row": 5, "col": 4}],
+      "secondsPerTile": 1.2,
+      "proximityAlertRadius": 2,
+      "puzzleTimeSpeedMultiplier": 0.0
+    }
+  ],
+  "onboardingSteps": [
+    {
+      "stepOrder": 1,
+      "triggerCoord": {"row": 1, "col": 1},
+      "titleKey": "tutorial_move_title",
+      "instructionKey": "tutorial_move_desc",
+      "highlightFirstMatchingPair": false
+    },
+    {
+      "stepOrder": 2,
+      "triggerCoord": {"row": 1, "col": 3},
+      "titleKey": "tutorial_puzzle_title",
+      "instructionKey": "tutorial_puzzle_desc",
+      "highlightFirstMatchingPair": true
+    },
+    {
+      "stepOrder": 3,
+      "triggerCoord": {"row": 3, "col": 5},
+      "titleKey": "tutorial_tiger_title",
+      "instructionKey": "tutorial_tiger_desc",
+      "highlightFirstMatchingPair": false
+    },
+    {
+      "stepOrder": 4,
+      "triggerCoord": {"row": 7, "col": 4},
+      "titleKey": "tutorial_victory_title",
+      "instructionKey": "tutorial_victory_desc",
+      "highlightFirstMatchingPair": false
+    }
+  ]
+}

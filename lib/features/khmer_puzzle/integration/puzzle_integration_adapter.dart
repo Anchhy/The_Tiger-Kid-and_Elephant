@@ -8,7 +8,7 @@ import '../services/puzzle_difficulty_service.dart';
 import '../services/puzzle_generator.dart';
 import '../services/puzzle_hint_service.dart';
 import '../services/puzzle_validation_service.dart';
-import '../services/score_calculator.dart';
+import '../services/puzzle_reward_service.dart';
 import 'puzzle_completion_event.dart';
 import 'puzzle_request.dart';
 
@@ -91,7 +91,7 @@ class PuzzleIntegrationAdapter {
     );
   }
 
-  const PuzzleIntegrationAdapter._(
+  PuzzleIntegrationAdapter._(
     this.difficultyService,
     this._generator,
     this._validator,
@@ -104,6 +104,33 @@ class PuzzleIntegrationAdapter {
   final PuzzleValidationService _validator;
   final PuzzleHintService _hintService;
   final PuzzleScoreCalculator? scoreCalculator;
+  // Weak keys allow each loaded round to be collected after navigation.
+  final _completed = Expando<bool>();
+  final _matched = Expando<Set<String>>();
+
+  /// Loads a curated question by gate ID or one-based checkpoint order.
+  /// An invalid selector never falls back to a random question.
+  Future<PuzzleLoadOutcome> loadPuzzleForCheckpoint({
+    required String levelId,
+    String? gateId,
+    int? checkpointOrder,
+  }) async {
+    final request = difficultyService.buildRequestForCheckpoint(
+      levelId: levelId,
+      gateId: gateId,
+      checkpointOrder: checkpointOrder,
+    );
+    if (request == null) {
+      return const PuzzleLoadOutcome.failure(
+        PuzzleIntegrationError(
+          code: 'INVALID_REQUEST',
+          message:
+              'Provide an assigned level and either a valid gate ID or checkpoint order.',
+        ),
+      );
+    }
+    return loadPuzzle(request);
+  }
 
   /// Generates a puzzle calibrated for [levelId] via [difficultyService].
   Future<PuzzleLoadOutcome> loadPuzzleForLevel({
@@ -206,8 +233,30 @@ class PuzzleIntegrationAdapter {
     return session.requestNextHint();
   }
 
-  /// Validates an answer submission and emits a [PuzzleCompletionEvent] when
-  /// the puzzle reaches a terminal state (solved or max attempts reached).
+  /// Builds the same terminal payload for widget and headless rounds.
+  PuzzleCompletionEvent completionFor({
+    required String levelId,
+    required PuzzleResult result,
+    required int maxAttempts,
+    int currentStreak = 0,
+    PuzzleScoreCalculator? overrideScore,
+    PuzzleRewardService rewards = const PuzzleRewardService(),
+  }) {
+    final reward = rewards.calculate(
+      result,
+      currentStreak: currentStreak,
+      maxAttempts: maxAttempts,
+      scoreCalculator: overrideScore ?? scoreCalculator,
+    );
+    return PuzzleCompletionEvent.fromResult(
+      levelId: levelId,
+      result: result,
+      isCompleted: true,
+      reward: reward,
+    );
+  }
+
+  /// Only a solved round or a final valid wrong answer produces an event.
   PuzzleSubmissionOutcome submitAnswer({
     required PuzzleRequest request,
     required Puzzle puzzle,
@@ -219,6 +268,8 @@ class PuzzleIntegrationAdapter {
     int attempts = 1,
     int hintsUsed = 0,
     bool alreadyCompleted = false,
+    int currentStreak = 0,
+    PuzzleRewardService rewards = const PuzzleRewardService(),
   }) {
     if (puzzle.id.trim().isEmpty) {
       return const PuzzleSubmissionOutcome.failure(
@@ -229,57 +280,45 @@ class PuzzleIntegrationAdapter {
       );
     }
 
-    if (alreadyCompleted) {
-      final duplicateResult = _validator.validateSubmission(
-        puzzle: puzzle,
-        selectedOptionId: selectedOptionId,
-        leftOptionId: leftOptionId,
-        rightOptionId: rightOptionId,
-        selectedSyllables: selectedSyllables,
-        completedPairIds: completedPairIds,
-        attempts: attempts,
-        hintsUsed: hintsUsed,
-        alreadySolved: true,
-      );
-      return PuzzleSubmissionOutcome.success(
-        result: duplicateResult,
-        completionEvent: null,
-      );
-    }
-
+    final matched = {...?_matched[puzzle], ...completedPairIds};
     final result = _validator.validateSubmission(
       puzzle: puzzle,
       selectedOptionId: selectedOptionId,
       leftOptionId: leftOptionId,
       rightOptionId: rightOptionId,
       selectedSyllables: selectedSyllables,
-      completedPairIds: completedPairIds,
+      completedPairIds: matched,
       attempts: attempts,
       hintsUsed: hintsUsed,
+      alreadySolved: alreadyCompleted || _completed[puzzle] == true,
     );
 
     final outOfAttempts =
-        !result.isSolved && attempts >= puzzle.prompt.maxAttempts;
+        result.validationStatus == AnswerValidationStatus.incorrect &&
+        attempts == puzzle.prompt.maxAttempts;
     final roundSolved =
         result.isSolved &&
         (puzzle.type != PuzzleType.wordMatching ||
-            (completedPairIds.length ~/ 2) + 1 >= puzzle.prompt.options.length);
-    final isTerminal = roundSolved || outOfAttempts;
-
-    final completionEvent = isTerminal
-        ? PuzzleCompletionEvent.fromResult(
-            levelId: request.levelId,
-            result: result,
-            isCompleted: true,
-            score: roundSolved
-                ? (scoreCalculator?.call(result) ??
-                      const ScoreCalculator().calculateForResult(result))
-                : null,
-          )
-        : null;
-
+            matched.length + 2 == puzzle.prompt.options.length * 2);
+    if (result.isSolved && !roundSolved) {
+      _matched[puzzle] = matched
+        ..addAll([leftOptionId!.trim(), rightOptionId!.trim()]);
+    }
+    PuzzleCompletionEvent? completionEvent;
+    if (!result.isDuplicate && (roundSolved || outOfAttempts)) {
+      completionEvent = completionFor(
+        levelId: request.levelId,
+        result: result,
+        maxAttempts: puzzle.prompt.maxAttempts,
+        currentStreak: currentStreak,
+        rewards: rewards,
+      );
+      _completed[puzzle] = true;
+    }
     return PuzzleSubmissionOutcome.success(
-      result: result,
+      result: completionEvent == null
+          ? result
+          : result.withScore(completionEvent.score!),
       completionEvent: completionEvent,
     );
   }

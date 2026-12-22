@@ -219,7 +219,8 @@ void main() {
         } else {
           expect(controller.state, PuzzleGameState.completed);
           expect(controller.canSubmit, isFalse);
-          expect(controller.score, 100);
+          expect(controller.score, 110);
+          expect(controller.completionEvent?.reward?.starsEarned, 3);
         }
       }
     });

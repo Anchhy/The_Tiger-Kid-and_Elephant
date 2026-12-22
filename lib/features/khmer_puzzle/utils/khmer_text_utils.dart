@@ -8,6 +8,13 @@ class KhmerTextUtils {
 
   static final RegExp _khmerBlockPattern = RegExp(r'[\u1780-\u17FF]');
   static final RegExp _leadingCombiningMark = RegExp(r'^[\u17B4-\u17D3]');
+  // A Coeng and its base must stay together within one stored segment.
+  static final RegExp _brokenCoeng = RegExp(
+    r'(^\u17D2|\u17D2(?![\u1780-\u17B3]))',
+  );
+  static final RegExp _invalidFragment = RegExp(
+    r'[^\u1780-\u17B3\u17B6-\u17D3]',
+  );
   static final RegExp _whitespaceRuns = RegExp(r'\s+');
 
   /// Normalizes whitespace consistently while preserving all Khmer consonants,
@@ -59,7 +66,10 @@ class KhmerTextUtils {
       return false;
     }
     if (syllables.any(
-      (segment) => segment.isEmpty || _leadingCombiningMark.hasMatch(segment),
+      (segment) =>
+          segment.isEmpty ||
+          _leadingCombiningMark.hasMatch(segment) ||
+          _brokenCoeng.hasMatch(segment),
     )) {
       return false;
     }
@@ -75,7 +85,12 @@ class KhmerTextUtils {
     if (khmerWord.isEmpty || tiles.length < 2) {
       return false;
     }
-    if (tiles.any((tile) => tile.isEmpty)) {
+    if (tiles.any(
+      (tile) =>
+          tile.isEmpty ||
+          _invalidFragment.hasMatch(tile) ||
+          _brokenCoeng.hasMatch(tile),
+    )) {
       return false;
     }
     if (_leadingCombiningMark.hasMatch(tiles.first)) {

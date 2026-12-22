@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tiger_kid_elephant/features/khmer_puzzle/khmer_puzzle.dart';
+import 'package:tiger_kid_elephant/services/game_audio.dart';
+
+import '../../../services/recording_effects.dart';
 
 class _InMemoryVocabBundle extends CachingAssetBundle {
   _InMemoryVocabBundle(this._payload);
@@ -163,18 +166,24 @@ void main() {
         final hints = <HintResponse>[];
         final completionEvents = <PuzzleCompletionEvent>[];
 
+        final effects = RecordingEffects();
+        final audio = effects.open();
+        addTearDown(audio.dispose);
         await tester.pumpWidget(
-          MaterialApp(
-            theme: AngkorPuzzleTheme.storybookThemeData(),
-            home: WordMatchingScreen.fromRequest(
-              request: request,
-              repository: repo,
-              adapter: adapter,
-              scoreCalculator: (result) => 85,
-              onAnswerFeedback: feedbackResults.add,
-              onPairMatched: matchedPairs.add,
-              onHintRequested: hints.add,
-              onCompletionEvent: completionEvents.add,
+          AudioScope(
+            audio: audio,
+            child: MaterialApp(
+              theme: AngkorPuzzleTheme.storybookThemeData(),
+              home: WordMatchingScreen.fromRequest(
+                request: request,
+                repository: repo,
+                adapter: adapter,
+                scoreCalculator: (result) => 85,
+                onAnswerFeedback: feedbackResults.add,
+                onPairMatched: matchedPairs.add,
+                onHintRequested: hints.add,
+                onCompletionEvent: completionEvents.add,
+              ),
             ),
           ),
         );
@@ -196,6 +205,13 @@ void main() {
         await tapMatchingOption(tester, firstKhmer);
         await tapMatchingOption(tester, wrongEnglish);
 
+        expect(effects.played, [GameCue.incorrect]);
+        expect(
+          tester
+              .widget<PuzzleFeedbackBanner>(find.byType(PuzzleFeedbackBanner))
+              .isCorrect,
+          isFalse,
+        );
         expect(feedbackResults, hasLength(1));
         expect(feedbackResults.single.isSolved, isFalse);
         expect(matchedPairs, isEmpty);
@@ -214,6 +230,10 @@ void main() {
           await tapMatchingOption(tester, pairMeanings[option.label]!);
         }
 
+        expect(
+          effects.played.where((cue) => cue == GameCue.correct),
+          hasLength(3),
+        );
         expect(matchedPairs, hasLength(leftOptions.length));
         expect(feedbackResults.where((r) => r.isSolved), hasLength(3));
         expect(completionEvents, hasLength(1));
@@ -344,7 +364,7 @@ void main() {
         expect(completionEvents.single.levelId, 'level_02_retry');
         expect(completionEvents.single.isCompleted, isTrue);
         expect(completionEvents.single.isCorrect, isFalse);
-        expect(completionEvents.single.score, isNull);
+        expect(completionEvents.single.score, 0);
       },
     );
 

@@ -1,3 +1,4 @@
+import '../integration/puzzle_assignment.dart';
 import '../integration/puzzle_request.dart';
 import '../models/puzzle_enums.dart';
 
@@ -447,6 +448,91 @@ class PuzzleDifficultyService {
   /// Returns the [DifficultySettings] applied for [levelId].
   DifficultySettings getSettingsForLevel(String levelId) {
     return getSettings(resolveDifficultyForLevel(levelId));
+  }
+
+  static const _assignments = <String, List<PuzzleAssignment>>{
+    // Village Trail follows the three gate words in the active maze.
+    'level_01': [
+      PuzzleAssignment(
+        levelId: 'level_01',
+        gateId: 'G1',
+        order: 1,
+        puzzleType: PuzzleType.shortWordBuilding,
+        difficulty: PuzzleDifficulty.easy,
+        category: 'family',
+        targetVocabularyId: 'ta',
+      ),
+      PuzzleAssignment(
+        levelId: 'level_01',
+        gateId: 'G2',
+        order: 2,
+        puzzleType: PuzzleType.shortWordBuilding,
+        difficulty: PuzzleDifficulty.easy,
+        category: 'daily_life',
+        targetVocabularyId: 'hand',
+      ),
+      PuzzleAssignment(
+        levelId: 'level_01',
+        gateId: 'G3',
+        order: 3,
+        puzzleType: PuzzleType.shortWordBuilding,
+        difficulty: PuzzleDifficulty.easy,
+        category: 'animals',
+        targetVocabularyId: 'cow',
+      ),
+    ],
+    // River Crossing uses these assignments at the three bridge gates.
+    'level_02': [
+      PuzzleAssignment(
+        levelId: 'level_02',
+        gateId: 'G1',
+        order: 1,
+        puzzleType: PuzzleType.shortWordBuilding,
+        difficulty: PuzzleDifficulty.medium,
+        category: 'animals',
+        targetVocabularyId: 'monkey',
+      ),
+      PuzzleAssignment(
+        levelId: 'level_02',
+        gateId: 'G2',
+        order: 2,
+        puzzleType: PuzzleType.shortWordBuilding,
+        difficulty: PuzzleDifficulty.medium,
+        category: 'nature',
+        targetVocabularyId: 'star',
+      ),
+      PuzzleAssignment(
+        levelId: 'level_02',
+        gateId: 'G3',
+        order: 3,
+        puzzleType: PuzzleType.syllableOrdering,
+        difficulty: PuzzleDifficulty.medium,
+        category: 'nature',
+        targetVocabularyId: 'forest',
+      ),
+    ],
+  };
+
+  /// Curated questions in route order, or an empty list for an unassigned level.
+  /// These are independent of the general level profiles and their clamping.
+  List<PuzzleAssignment> getAssignedQuestionsForLevel(String levelId) =>
+      _assignments[levelId.trim()] ?? const [];
+
+  /// Select by gate ID or, when the maze has no IDs, by one-based route order.
+  /// Returns null for unknown levels, missing selectors or ambiguous requests.
+  PuzzleRequest? buildRequestForCheckpoint({
+    required String levelId,
+    String? gateId,
+    int? checkpointOrder,
+  }) {
+    if (gateId != null && checkpointOrder != null) return null;
+    final gate = gateId?.trim();
+    for (final question in getAssignedQuestionsForLevel(levelId)) {
+      if (question.gateId == gate || question.order == checkpointOrder) {
+        return question.toRequest();
+      }
+    }
+    return null;
   }
 
   /// Builds a [PuzzleRequest] calibrated to [levelId]'s configured profile.

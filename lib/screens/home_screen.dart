@@ -1,12 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../features/gameplay/character_sprites.dart';
+import '../features/khmer_puzzle/widgets/puzzle_tactile_motion.dart';
 import '../l10n/khmer.dart';
+import '../services/game_audio.dart';
+import '../services/level_progress.dart';
 import '../ui/game_theme.dart';
+import '../ui/sound_toggle.dart';
 import 'level_selection_screen.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, required this.progress});
+
+  final LevelProgress progress;
 
   @override
   Widget build(BuildContext context) {
@@ -49,9 +55,11 @@ class HomeScreen extends StatelessWidget {
                 final play = FilledButton.icon(
                   onPressed: () {
                     if (ModalRoute.of(context)?.isCurrent != true) return;
+                    AudioScope.play(context, GameCue.start);
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => const LevelSelectionScreen(),
+                        builder: (_) =>
+                            LevelSelectionScreen(progress: progress),
                       ),
                     );
                   },
@@ -63,7 +71,21 @@ class HomeScreen extends StatelessWidget {
                   crossAxisAlignment: wide
                       ? CrossAxisAlignment.start
                       : CrossAxisAlignment.center,
-                  children: [title, const SizedBox(height: 24), play],
+                  children: [
+                    title,
+                    const SizedBox(height: 24),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      alignment: wide
+                          ? WrapAlignment.start
+                          : WrapAlignment.center,
+                      children: [
+                        TactilePressScale(enabled: true, child: play),
+                        const SoundToggle(),
+                      ],
+                    ),
+                  ],
                 );
                 final characters = SizedBox(
                   height: wide ? 176 : 152,

@@ -269,7 +269,7 @@ void main() {
 
       expect(events, hasLength(1));
       expect(events.single.isFailed, isTrue);
-      expect(events.single.score, isNull);
+      expect(events.single.score, 0);
     });
 
     testWidgets('example host opens syllable and short word overlays', (

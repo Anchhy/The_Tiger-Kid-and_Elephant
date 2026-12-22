@@ -107,8 +107,8 @@ class ShortWordBuildingGenerator {
       ...tiles,
       ...distractors,
     ], targetPrefix: tiles);
-    final resolvedId =
-        puzzleId ?? 'short_${target.id}_${_random.nextInt(100000)}';
+    // The puzzle ID is public, so keep the target ID in the answer key.
+    final resolvedId = puzzleId ?? 'short_${_random.nextInt(0x100000000)}';
 
     return Puzzle(
       prompt: PuzzlePrompt(
@@ -178,8 +178,11 @@ class ShortWordBuildingGenerator {
       ),
     );
 
-    final chips = List<String>.of(<String>[...targetTiles, ...cleanDistractors])
-      ..shuffle(rng);
+    final chips = ShortWordBuildingGenerator(random: rng)
+        ._shuffleDistinctPrefix([
+          ...targetTiles,
+          ...cleanDistractors,
+        ], targetPrefix: targetTiles);
 
     return Puzzle(
       prompt: PuzzlePrompt(

@@ -1,11 +1,9 @@
 import 'dart:io';
 
-import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tiger_kid_elephant/features/gameplay/character_sprites.dart';
 import 'package:tiger_kid_elephant/features/gameplay/config/level_config.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_game_factory.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_outcome_events.dart';
@@ -14,6 +12,8 @@ import 'package:tiger_kid_elephant/features/khmer_puzzle/khmer_puzzle.dart';
 import 'package:tiger_kid_elephant/l10n/khmer.dart';
 import 'package:tiger_kid_elephant/screens/game_screen.dart';
 import 'package:tiger_kid_elephant/ui/level_result_dialog.dart';
+
+import 'maze_test_assets.dart';
 
 const _levelId = 'level_01';
 const _request = PuzzleRequest(
@@ -116,21 +116,6 @@ Future<void> _finishRouteTransition(WidgetTester tester) async {
   await tester.pump();
 }
 
-Future<void> _loadVillageSprites(WidgetTester tester) async {
-  await tester.runAsync(() async {
-    for (final image in [
-      CharacterSprites.kidReadMap,
-      ...CharacterSprites.kidWalk,
-      ...CharacterSprites.kidRun,
-      CharacterSprites.elephant,
-      ...CharacterSprites.tigerWalk,
-      'levels/level_stele_checkpoint.png',
-    ]) {
-      await Sprite.load(image);
-    }
-  });
-}
-
 Future<void> _solveWordMatching(WidgetTester tester) async {
   final puzzle = tester
       .widget<WordMatchingWidget>(find.byType(WordMatchingWidget))
@@ -157,6 +142,8 @@ VillageTrailGame _villageGame(WidgetTester tester) =>
         as VillageTrailGame;
 
 void main() {
+  setUpAll(preloadTestLevels);
+
   testWidgets('long Khmer labels fit at large text sizes and remain tappable', (
     tester,
   ) async {
@@ -208,7 +195,7 @@ void main() {
   testWidgets('holding the touch controls opens, closes and retries a gate', (
     tester,
   ) async {
-    await _loadVillageSprites(tester);
+    await loadMazeSprites(tester);
     await tester.pumpWidget(
       MaterialApp(
         home: GameScreen(
@@ -275,6 +262,11 @@ void main() {
     expect(game.paused, isFalse);
     expect(find.text('ដោះស្រាយល្បែងផ្គុំបានហើយ!'), findsOneWidget);
     expect(find.text('ច្រក ១ / ៣'), findsOneWidget);
+    expect(game.puzzleScore.value, greaterThan(0));
+    expect(
+      find.text('ពិន្ទុ ${khmerNumber(game.puzzleScore.value)}'),
+      findsOneWidget,
+    );
 
     await walk(Icons.keyboard_arrow_left, shortWalk);
     await walk(Icons.keyboard_arrow_right, shortWalk);
@@ -289,12 +281,180 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('pause clears held input and the landscape board stays square', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(520, 260));
+    await loadMazeSprites(tester);
+    await tester.pumpWidget(
+      MaterialApp(home: const GameScreen(levelId: _levelId)),
+    );
+    await _finishRouteTransition(tester);
+    final game = _villageGame(tester);
+    final board = find.byType(GameWidget<FlameGame>);
+    final right = find.byIcon(Icons.keyboard_arrow_right);
+    expect(tester.getSize(board).aspectRatio, closeTo(1, 0.001));
+    expect(tester.getRect(board).right, lessThan(tester.getRect(right).left));
+    expect(tester.getSize(right).width, greaterThanOrEqualTo(48));
+
+    final finger = await tester.startGesture(tester.getCenter(right));
+    await tester.pump();
+    final start = game.kid!.position.x;
+    await tester.pump(const Duration(milliseconds: 130));
+    expect(game.kid!.position.x, greaterThan(start));
+    await tester.tap(find.byTooltip('ផ្អាក'));
+    await tester.pump();
+    final pausedAt = game.kid!.position.x;
+    await tester.pump(const Duration(seconds: 1));
+    expect(game.paused, isTrue);
+    expect(game.kid!.position.x, pausedAt);
+    expect(game.movement.direction.x, 0);
+
+    await tester.tap(find.byTooltip('បន្តលេង'));
+    await tester.pump(const Duration(milliseconds: 130));
+    expect(game.paused, isFalse);
+    expect(game.kid!.position.x, pausedAt);
+    await finger.up();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+    expect(game.movement.direction.x, 1);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+    expect(game.movement.direction.x, 0);
+
+    final disposing = await tester.startGesture(tester.getCenter(right));
+    expect(game.movement.direction.x, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(game.movement.direction.x, 0);
+    await disposing.up();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('River Crossing validates gate rewards and freezes on capture', (
+    tester,
+  ) async {
+    await loadMazeSprites(tester);
+    final config = riverCrossingLevel;
+    var puzzleId = 'round-1';
+    var score = 160;
+    var correct = false;
+    final game = VillageTrailGame(
+      levelId: secondLevelId,
+      requestPuzzle: (request) async => PuzzleCompletionEvent(
+        levelId: request.levelId,
+        puzzleId: puzzleId,
+        puzzleType: request.puzzleType,
+        difficulty: request.difficulty,
+        vocabularyId: request.configuration.targetVocabularyId!,
+        isCompleted: true,
+        isCorrect: correct,
+        attempts: 1,
+        hintsUsed: 0,
+        score: score,
+      ),
+    );
+
+    await tester.pumpWidget(MaterialApp(home: GameWidget(game: game)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+
+    final player = game.kid!;
+    final tiger = game.tigers.single;
+    final tile = game.size.x / config.cols;
+    final spawn = player.position.clone();
+    expect(game.remainingLives, 1);
+    expect(game.puzzleScore.value, 0);
+    expect(tiger.spawnPosition, Vector2(7.5 * tile, 3.5 * tile));
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+    expect(player.position.x, tile + player.collisionSize.x / 2);
+    expect(tiger.position, isNot(tiger.spawnPosition));
+    expect(
+      game.walls.overlaps(
+        tiger.position.x,
+        tiger.position.y,
+        tiger.collisionSize.x,
+        tiger.collisionSize.y,
+      ),
+      isFalse,
+    );
+
+    Future<void> visit(int index) async {
+      player.position.setFrom(spawn);
+      await tester.pump(const Duration(milliseconds: 16));
+      final gate = config.puzzleGates[index].location;
+      player.position.setValues(
+        (gate.col + 0.5) * tile,
+        (gate.row + 0.5) * tile,
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    await visit(0);
+    expect(game.puzzleScore.value, 0);
+    correct = true;
+    await visit(0);
+    await visit(0);
+    expect(game.puzzleScore.value, 160);
+    await visit(1); // Reuse the first puzzle ID at a different gate.
+    expect(game.clearedGates.value, 1);
+    expect(game.puzzleScore.value, 160);
+    puzzleId = 'round-2';
+    score = -20;
+    await visit(1);
+    expect(game.puzzleScore.value, 160);
+    expect(game.clearedGates.value, 1);
+    score = 160;
+    await visit(1);
+    expect(game.puzzleScore.value, 320);
+    player.position.setFrom(game.elephantGoal!.position);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(game.outcome, isNull);
+
+    final events = <LevelOutcome>[];
+    game.outcomes.listen(events.add);
+    game.pauseEngine();
+    tiger.position.setFrom(player.position);
+    await tester.pump(const Duration(seconds: 1));
+    expect(game.remainingLives, 1);
+    game.resumeEngine();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+
+    await visit(2);
+    expect(events, [LevelOutcome.tigerCaughtKid]);
+    expect(game.remainingLives, 0);
+    expect(player.enabled, isFalse);
+    expect(tiger.enabled, isFalse);
+    expect(game.puzzleScore.value, 320);
+
+    game.retry();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(game.remainingLives, 1);
+    expect(game.puzzleScore.value, 0);
+    expect(game.clearedGates.value, 0);
+    expect(game.elephantGoal!.visitor, isNull);
+    final bridge = config.puzzleGates.first.tilesToReveal.first;
+    final x = (bridge.col + 0.5) * tile;
+    final y = (bridge.row + 0.5) * tile;
+    expect(game.walls.overlaps(x, y, 1, 1), isTrue);
+    puzzleId = 'round-1';
+    await visit(0);
+    expect(game.puzzleScore.value, 160);
+    expect(game.walls.overlaps(x, y, 1, 1), isFalse);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
   testWidgets('all gates unlock paths and the elephant triggers Victory', (
     tester,
   ) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(640, 320));
-    await _loadVillageSprites(tester);
+    await loadMazeSprites(tester);
     await tester.pumpWidget(
       MaterialApp(
         home: GameScreen(
@@ -306,7 +466,7 @@ void main() {
     await _finishRouteTransition(tester);
     final game = _villageGame(tester);
 
-    const config = level1VillageTrailConfig;
+    final config = villageTrailLevel;
     final tileSize = game.size.x / config.cols;
     Vector2 center(GridCoord cell) =>
         Vector2((cell.col + 0.5) * tileSize, (cell.row + 0.5) * tileSize);
@@ -398,7 +558,7 @@ void main() {
   testWidgets('tiger catch supports Retry, Levels, Back, and Home', (
     tester,
   ) async {
-    await _loadVillageSprites(tester);
+    await loadMazeSprites(tester);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(

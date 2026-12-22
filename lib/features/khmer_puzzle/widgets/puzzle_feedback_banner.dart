@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/khmer.dart';
+import '../../../ui/feedback_pop.dart';
 import '../models/puzzle_result.dart';
 import '../utils/khmer_text_utils.dart';
 import 'angkor_puzzle_theme.dart';
@@ -11,6 +12,7 @@ class PuzzleFeedbackBanner extends StatelessWidget {
     super.key,
     required this.message,
     required this.isCorrect,
+    this.answer,
     this.educationalNote = '',
     this.remainingAttempts,
     this.maxAttempts,
@@ -36,6 +38,7 @@ class PuzzleFeedbackBanner extends StatelessWidget {
               ? result.educationalNote
               : (exhausted ? fallbackRetryNote : ''));
     return PuzzleFeedbackBanner(
+      answer: result,
       message: !khmer
           ? result.feedbackMessage
           : switch ((result.isSolved, finished)) {
@@ -51,6 +54,7 @@ class PuzzleFeedbackBanner extends StatelessWidget {
     );
   }
 
+  final PuzzleResult? answer;
   final String message;
   final bool isCorrect;
   final String educationalNote;
@@ -108,7 +112,20 @@ class PuzzleFeedbackBanner extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(iconData, color: accent),
+            FeedbackPop(
+              key: ObjectKey(answer),
+              celebrate: isCorrect,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: Icon(iconData, color: accent, size: 22),
+                ),
+              ),
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(

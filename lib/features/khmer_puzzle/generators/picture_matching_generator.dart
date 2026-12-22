@@ -93,7 +93,7 @@ class PictureMatchingGenerator {
     final distractors = <VocabularyItem>[];
     final usedIds = <String>{target.id};
     final usedKhmer = <String>{target.khmerWord};
-    final usedImages = <String>{if (requireImage) target.imagePath.trim()};
+    final usedImages = <String>{target.imagePath.trim()};
 
     final shuffledPool = List<VocabularyItem>.of(candidates)..shuffle(_random);
     final shortShuffled = shuffledPool
@@ -124,13 +124,11 @@ class PictureMatchingGenerator {
         break;
       }
       final trimmedImage = item.imagePath.trim();
-      if (requireImage && usedImages.contains(trimmedImage)) {
+      if (trimmedImage.isNotEmpty && usedImages.contains(trimmedImage)) {
         continue;
       }
       if (usedIds.add(item.id) && usedKhmer.add(item.khmerWord)) {
-        if (requireImage) {
-          usedImages.add(trimmedImage);
-        }
+        usedImages.add(trimmedImage);
         distractors.add(item);
       }
     }
@@ -150,21 +148,14 @@ class PictureMatchingGenerator {
     for (var i = 0; i < selectedItems.length; i++) {
       final item = selectedItems[i];
       final optionId = 'opt_$i';
-      options.add(
-        PuzzleOption(
-          id: optionId,
-          label: item.khmerWord,
-          imagePath: item.imagePath,
-        ),
-      );
+      options.add(PuzzleOption(id: optionId, label: item.khmerWord));
       itemsByOptionId[optionId] = item;
       if (item.id == target.id) {
         correctOptionId = optionId;
       }
     }
 
-    final resolvedId =
-        puzzleId ?? 'pic_${target.id}_${_random.nextInt(100000)}';
+    final resolvedId = puzzleId ?? 'pic_${_random.nextInt(0x100000000)}';
 
     return Puzzle(
       prompt: PuzzlePrompt(

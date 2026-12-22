@@ -374,6 +374,7 @@ class _KhmerChoiceCard extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
+            enableFeedback: false,
             onTap: enabled ? onTap : null,
             borderRadius: BorderRadius.circular(14),
             child: ConstrainedBox(

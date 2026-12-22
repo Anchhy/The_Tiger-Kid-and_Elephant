@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/khmer.dart';
+import '../../../services/game_audio.dart';
+import '../../../ui/feedback_pop.dart';
 import '../integration/puzzle_completion_event.dart';
 import '../integration/puzzle_integration_adapter.dart';
 import '../integration/puzzle_request.dart';
@@ -10,7 +12,7 @@ import '../models/puzzle_result.dart';
 import '../repositories/khmer_puzzle_repository.dart';
 import '../services/puzzle_hint_service.dart';
 import '../services/puzzle_validation_service.dart';
-import '../services/score_calculator.dart';
+import '../widgets/puzzle_outcome_overlays.dart';
 import '../widgets/angkor_puzzle_theme.dart';
 import '../widgets/picture_matching_widget.dart';
 import '../widgets/puzzle_state_views.dart';
@@ -38,6 +40,7 @@ class KhmerPuzzleScreen extends StatefulWidget {
     this.onlyVerifiedSpelling = false,
     this.onlyVerifiedMeaning = false,
     this.scoreCalculator,
+    this.currentStreak = 0,
     this.onCompleted,
     this.onCompletionEvent,
     this.onAnswerFeedback,
@@ -56,6 +59,7 @@ class KhmerPuzzleScreen extends StatefulWidget {
     this.repository,
     this.adapter,
     this.scoreCalculator,
+    this.currentStreak = 0,
     this.onCompleted,
     this.onCompletionEvent,
     this.onAnswerFeedback,
@@ -88,6 +92,7 @@ class KhmerPuzzleScreen extends StatefulWidget {
   final bool onlyVerifiedSpelling;
   final bool onlyVerifiedMeaning;
   final PuzzleScoreCalculator? scoreCalculator;
+  final int currentStreak;
   final ValueChanged<PuzzleResult>? onCompleted;
   final ValueChanged<PuzzleCompletionEvent>? onCompletionEvent;
   final ValueChanged<PuzzleResult>? onAnswerFeedback;
@@ -124,6 +129,7 @@ class KhmerPuzzleScreen extends StatefulWidget {
     KhmerPuzzleRepository? repository,
     PuzzleIntegrationAdapter? adapter,
     PuzzleScoreCalculator? scoreCalculator,
+    int currentStreak = 0,
     ValueChanged<PuzzleCompletionEvent>? onCompletionEvent,
     ValueChanged<PuzzleResult>? onAnswerFeedback,
     ValueChanged<PuzzleResult>? onPairMatched,
@@ -158,6 +164,7 @@ class KhmerPuzzleScreen extends StatefulWidget {
                 repository: repository,
                 adapter: adapter,
                 scoreCalculator: scoreCalculator,
+                currentStreak: currentStreak,
                 onCompletionEvent: (event) {
                   capturedEvent = event;
                   onCompletionEvent?.call(event);
@@ -186,7 +193,8 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
 
   Puzzle? _puzzle;
   bool _isLoading = true;
-  bool _completionEmitted = false;
+  PuzzleCompletionEvent? _completion;
+  PuzzleResult? _result;
   String? _errorMessage;
   bool? _useKhmer;
   int _loadId = 0;
@@ -235,7 +243,8 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
     final useKhmer = _useKhmer == true;
     setState(() {
       _isLoading = true;
-      _completionEmitted = false;
+      _completion = null;
+      _result = null;
       _errorMessage = null;
     });
 
@@ -268,29 +277,44 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
     });
   }
 
+  void _answer(PuzzleResult result) {
+    if (_completion == null &&
+        !result.isDuplicate &&
+        result.validationStatus != AnswerValidationStatus.invalidInput) {
+      AudioScope.play(
+        context,
+        result.isSolved ? GameCue.correct : GameCue.incorrect,
+      );
+    }
+    widget.onAnswerFeedback?.call(result);
+  }
+
   void _handleCompleted(PuzzleResult result) {
-    if (_completionEmitted) {
+    final puzzle = _puzzle;
+    if (_completion != null ||
+        puzzle == null ||
+        result.isDuplicate ||
+        result.validationStatus == AnswerValidationStatus.invalidInput) {
       return;
     }
-    setState(() => _completionEmitted = true);
-    widget.onCompleted?.call(result);
-
-    final computedScore = result.isSolved
-        ? (widget.scoreCalculator?.call(result) ??
-              _adapter.scoreCalculator?.call(result) ??
-              const ScoreCalculator().calculateForResult(result))
-        : null;
-
-    final event = PuzzleCompletionEvent.fromResult(
+    final event = _adapter.completionFor(
       levelId: widget.levelId,
       result: result,
-      isCompleted: true,
-      score: computedScore,
+      maxAttempts: puzzle.prompt.maxAttempts,
+      currentStreak: widget.currentStreak,
+      overrideScore: widget.scoreCalculator,
     );
+    final scored = result.withScore(event.score!);
+    setState(() {
+      _completion = event;
+      _result = scored;
+    });
+    widget.onCompleted?.call(scored);
     widget.onCompletionEvent?.call(event);
   }
 
   void _closeScreen() {
+    AudioScope.play(context, GameCue.tap);
     if (widget.onClose != null) {
       widget.onClose!.call();
       return;
@@ -300,6 +324,31 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final event = _completion;
+    // Embedded maze routes keep the finished board and their own return action.
+    // Standalone puzzles and dialogs show the full victory card.
+    final actionLabel = widget.completionActionLabel;
+    if (event != null && event.isPassed && actionLabel == null) {
+      final item = _puzzle!.type == PuzzleType.wordMatching
+          ? _puzzle!.answerKey.itemsByOptionId.values.firstWhere(
+              (v) => v.id == event.vocabularyId,
+              orElse: () => _puzzle!.targetVocabulary,
+            )
+          : _puzzle!.targetVocabulary;
+      return Scaffold(
+        backgroundColor: AngkorPuzzleTheme.of(context).recessedTray,
+        body: SafeArea(
+          child: PuzzleVictoryView(
+            result: _result!,
+            reward: event.reward,
+            khmerWord: item.khmerWord,
+            englishMeaning: item.englishMeaning,
+            onContinue: _closeScreen,
+            continueLabel: _useKhmer == true ? 'បន្ត' : 'Continue',
+          ),
+        ),
+      );
+    }
     const validator = PuzzleValidationService();
     final hintService = PuzzleHintService(useKhmer: _useKhmer == true);
 
@@ -311,7 +360,7 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
         onRetry: _loadPuzzle,
         onClose: _closeScreen,
         onCompleted: _handleCompleted,
-        onAnswerFeedback: widget.onAnswerFeedback,
+        onAnswerFeedback: _answer,
         onHintRequested: widget.onHintRequested,
         validator: validator,
         hintService: hintService,
@@ -324,7 +373,7 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
         onRetry: _loadPuzzle,
         onClose: _closeScreen,
         onCompleted: _handleCompleted,
-        onAnswerFeedback: widget.onAnswerFeedback,
+        onAnswerFeedback: _answer,
         onPairMatched: widget.onPairMatched,
         onHintRequested: widget.onHintRequested,
         validator: validator,
@@ -338,7 +387,7 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
         onRetry: _loadPuzzle,
         onClose: _closeScreen,
         onCompleted: _handleCompleted,
-        onAnswerFeedback: widget.onAnswerFeedback,
+        onAnswerFeedback: _answer,
         onHintRequested: widget.onHintRequested,
         validator: validator,
         hintService: hintService,
@@ -346,18 +395,29 @@ class _KhmerPuzzleScreenState extends State<KhmerPuzzleScreen> {
       ),
     };
 
-    final actionLabel = widget.completionActionLabel;
     return Scaffold(
       body: SafeArea(child: body),
-      bottomNavigationBar: _completionEmitted && actionLabel != null
+      bottomNavigationBar: event != null
           ? SafeArea(
               minimum: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-              child: Center(
-                heightFactor: 1,
-                child: FilledButton(
-                  onPressed: _closeScreen,
-                  child: Text(actionLabel),
-                ),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 16,
+                children: [
+                  FeedbackPop(
+                    celebrate: event.isPassed,
+                    child: PuzzleRewardSummary(
+                      reward: event.reward!,
+                      compact: true,
+                    ),
+                  ),
+                  if (actionLabel != null)
+                    FilledButton(
+                      onPressed: _closeScreen,
+                      child: Text(actionLabel),
+                    ),
+                ],
               ),
             )
           : null,

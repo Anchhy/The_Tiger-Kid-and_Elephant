@@ -18,6 +18,7 @@ class MovementState {
     this.walkSpeed = 170,
     this.sprintSpeed = 320,
     this.dragDeadZone = 12,
+    this.cornerAssist = 0,
   }) : assert(
          sprintSpeed >= walkSpeed,
          'sprintSpeed must be at least walkSpeed',
@@ -26,6 +27,10 @@ class MovementState {
   final double walkSpeed;
   final double sprintSpeed;
   final double dragDeadZone;
+
+  /// How far, in pixels, the player is nudged sideways to line up with an
+  /// opening it is pushing towards. See `moveWithCollision`. Zero turns it off.
+  final double cornerAssist;
 
   final Set<MovementDirection> _pressed = <MovementDirection>{};
   final Set<MovementDirection> _touch = <MovementDirection>{};
@@ -92,18 +97,13 @@ class MovementState {
     if (_pressed.isNotEmpty || _touch.isNotEmpty) {
       var x = 0.0;
       var y = 0.0;
-      for (final direction in _pressed.union(_touch)) {
-        switch (direction) {
-          case MovementDirection.up:
-            y -= 1;
-          case MovementDirection.down:
-            y += 1;
-          case MovementDirection.left:
-            x -= 1;
-          case MovementDirection.right:
-            x += 1;
-        }
-      }
+      // Same as iterating the union of both sets, without allocating one.
+      bool held(MovementDirection d) =>
+          _pressed.contains(d) || _touch.contains(d);
+      if (held(MovementDirection.up)) y -= 1;
+      if (held(MovementDirection.down)) y += 1;
+      if (held(MovementDirection.left)) x -= 1;
+      if (held(MovementDirection.right)) x += 1;
       final length = math.sqrt(x * x + y * y);
       if (length > 0) {
         return (x: x / length, y: y / length);
@@ -152,6 +152,7 @@ class MovementState {
       size: size,
       walls: walls,
       collisionSize: collisionSize,
+      cornerAssist: cornerAssist,
     );
   }
 }
