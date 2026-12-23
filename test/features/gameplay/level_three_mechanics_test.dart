@@ -1,4 +1,5 @@
 import 'package:flame/game.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tiger_kid_elephant/features/gameplay/ai/tiger_brain.dart';
@@ -109,6 +110,28 @@ void main() {
       expect(game.tigerWalls.overlaps(centre.x, centre.y, 1, 1), isTrue);
       expect(game.isSafePosition(centre), isTrue);
     }
+    await _unmount(tester);
+  });
+
+  testWidgets('stepping out of an alcove away from a Tiger is not a catch', (
+    tester,
+  ) async {
+    final game = await _mount(tester);
+    final kid = game.kid!;
+    final tiger = game.tigers.single..enabled = false;
+    // Kid low in the (2, 5) alcove; the Tiger just below it in the corridor,
+    // its box overlapping the Kid's (the alcove is a wall to the Tiger).
+    kid.position.setValues(5.5 * 128, 370);
+    tiger.position.setValues(5.5 * 128, 3 * 128 + 22);
+    game.update(1 / 60);
+    expect(game.outcome, isNull);
+
+    // One long frame walks the Kid up out of the alcove, clear of the Tiger.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
+    game.update(0.7);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
+    expect(game.isSafePosition(kid.position), isFalse);
+    expect(game.outcome, isNull);
     await _unmount(tester);
   });
 

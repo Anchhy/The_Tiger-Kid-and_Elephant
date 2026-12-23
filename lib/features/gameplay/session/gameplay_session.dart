@@ -191,14 +191,21 @@ mixin GameplaySession on KidMovementGame, LevelOutcomeEvents {
         isSafePosition(player.position)) {
       return false;
     }
+    // Overlaps while the Kid was still safe never count: a Kid starting the
+    // frame on a safe tile is only caught by where it ends up.
+    final sweepFrom = kidFrom == null || isSafePosition(kidFrom)
+        ? null
+        : kidFrom;
     for (var i = 0; i < _tigers.length; i++) {
       final tiger = _tigers[i];
       if (tiger.isMounted &&
           sweptBoxesOverlap(
-            aFrom: i < tigersFrom.length ? tigersFrom[i] : tiger.position,
+            aFrom: sweepFrom != null && i < tigersFrom.length
+                ? tigersFrom[i]
+                : tiger.position,
             aTo: tiger.position,
             aSize: tiger.collisionSize,
-            bFrom: kidFrom ?? player.position,
+            bFrom: sweepFrom ?? player.position,
             bTo: player.position,
             bSize: player.collisionSize,
           )) {
