@@ -121,6 +121,23 @@ class TigerBrain {
         walls.hasLineOfSight(self.x, self.y, target.x, target.y);
   }
 
+  /// Whether the Tiger at [self] notices [target] within [range]: it must
+  /// see it and, when its [navigator] can tell, be able to get to it. A Kid
+  /// seen across a Tiger-only tile is ignored, so the Tiger neither chases
+  /// nor waits by the wall nearest to it.
+  bool _notices(GamePoint self, GamePoint target, double range, WallMap walls) {
+    if (!canSee(self, target, range, walls)) return false;
+    final nav = navigator;
+    return nav is! RouteAwareNavigator ||
+        nav.canReach(
+          fromX: self.x,
+          fromY: self.y,
+          toX: target.x,
+          toY: target.y,
+          walls: walls,
+        );
+  }
+
   /// Returns to prowling from the start of the patrol route and forgets the
   /// target (for example on level retry).
   void reset() {
@@ -164,13 +181,13 @@ class TigerBrain {
     switch (_state) {
       case TigerState.prowling:
         if (target != null &&
-            canSee(self, target, config.detectionRange, walls)) {
+            _notices(self, target, config.detectionRange, walls)) {
           _state = TigerState.chasing;
           _lastSeen = target;
           _timeUnseen = 0;
         }
       case TigerState.chasing:
-        if (target != null && canSee(self, target, config.loseRange, walls)) {
+        if (target != null && _notices(self, target, config.loseRange, walls)) {
           _lastSeen = target;
           _timeUnseen = 0;
         } else {

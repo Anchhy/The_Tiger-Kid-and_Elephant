@@ -10,11 +10,11 @@ import '../../khmer_puzzle/services/puzzle_difficulty_service.dart';
 import 'level_config.dart';
 import 'playable_maze.dart';
 
-/// Shipped mazes. Levels 3 and 4 use the same file naming convention once
-/// their checkpoint assignments are supplied.
+/// Shipped mazes. Level 4 follows the same naming convention once assigned.
 const mazeLevelAssets = {
   firstLevelId: 'assets/data/mazes/level_01.json',
   secondLevelId: 'assets/data/mazes/level_02.json',
+  thirdLevelId: 'assets/data/mazes/level_03.json',
 };
 
 /// Loads, checks and caches maze levels stored as JSON assets.
@@ -36,9 +36,8 @@ class MazeLevelLoader {
            assets ??
            {
              ...mazeLevelAssets,
-             for (final id in [thirdLevelId, fourthLevelId])
-               if (puzzles.getAssignedQuestionsForLevel(id).isNotEmpty)
-                 id: 'assets/data/mazes/$id.json',
+             if (puzzles.getAssignedQuestionsForLevel(fourthLevelId).isNotEmpty)
+               fourthLevelId: 'assets/data/mazes/$fourthLevelId.json',
            };
 
   /// Shared loader used by the app.

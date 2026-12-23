@@ -158,6 +158,7 @@ void main() {
       final bundle = _Bundle()..files['assets/data/mazes/level_04.json'] = '{';
       final loader = MazeLevelLoader(
         bundle: bundle,
+        puzzles: const _Questions(gates: 0),
         assets: {
           ...mazeLevelAssets,
           thirdLevelId: 'assets/data/mazes/level_03.json',

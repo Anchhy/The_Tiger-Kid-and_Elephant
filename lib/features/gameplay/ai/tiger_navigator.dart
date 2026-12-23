@@ -21,6 +21,23 @@ abstract interface class TigerNavigator {
   });
 }
 
+/// A navigator that also knows whether a destination can be reached at all.
+///
+/// The Tiger uses this to ignore a Kid it can see but cannot get to (for
+/// example across a Tiger-only safe tile), instead of pressing against the
+/// wall in front of the Kid.
+abstract interface class RouteAwareNavigator implements TigerNavigator {
+  /// Whether a route through [walls] leads from ([fromX], [fromY]) to
+  /// ([toX], [toY]).
+  bool canReach({
+    required double fromX,
+    required double fromY,
+    required double toX,
+    required double toY,
+    required WallMap walls,
+  });
+}
+
 /// Placeholder navigator: heads straight for the destination.
 ///
 /// Wall collision still applies, so the Tiger slides along walls rather than
@@ -50,7 +67,7 @@ class DirectNavigator implements TigerNavigator {
 /// The grid is rebuilt only when a different [WallMap] is passed in (the game
 /// creates a new map whenever a gate opens), and the last route is reused
 /// while the Tiger stays on the same tile heading to the same tile.
-class GridNavigator implements TigerNavigator {
+class GridNavigator implements RouteAwareNavigator {
   GridNavigator({
     required this.tileSize,
     required this.rows,
@@ -84,13 +101,7 @@ class GridNavigator implements TigerNavigator {
     final to = _cellAt(toX, toY);
     if (from == null || to == null || from == to) return (x: toX, y: toY);
 
-    if (!identical(walls, _gridWalls)) _rebuild(walls);
-    final next = _routeFrom == from && _routeTo == to
-        ? _routeNext
-        : _firstStep(from, to);
-    _routeFrom = from;
-    _routeTo = to;
-    _routeNext = next;
+    final next = _route(from, to, walls);
     if (next == null) return (x: toX, y: toY);
 
     final here = _centre(from);
@@ -102,6 +113,31 @@ class GridNavigator implements TigerNavigator {
       return (x: here.x, y: fromY);
     }
     return ahead;
+  }
+
+  /// Off-grid points and points on the Tiger's own tile count as reachable.
+  @override
+  bool canReach({
+    required double fromX,
+    required double fromY,
+    required double toX,
+    required double toY,
+    required WallMap walls,
+  }) {
+    final from = _cellAt(fromX, fromY);
+    final to = _cellAt(toX, toY);
+    if (from == null || to == null || from == to) return true;
+    return _route(from, to, walls) != null;
+  }
+
+  /// The tile after [from] on a shortest route to [to], reusing the last
+  /// search when nothing changed.
+  int? _route(int from, int to, WallMap walls) {
+    if (!identical(walls, _gridWalls)) _rebuild(walls);
+    if (_routeFrom == from && _routeTo == to) return _routeNext;
+    _routeFrom = from;
+    _routeTo = to;
+    return _routeNext = _firstStep(from, to);
   }
 
   int? _cellAt(double x, double y) {

@@ -45,9 +45,10 @@ void main() {
     () async {
       final loader = MazeLevelLoader(bundle: _DiskBundle());
       final levels = await loader.loadAll();
-      expect(levels.map((level) => level.levelNumber), [1, 2]);
+      expect(levels.map((level) => level.levelNumber), [1, 2, 3]);
       expect(loader.levelFor(firstLevelId).levelNameEn, 'Village Trail');
       expect(loader.levelFor(secondLevelId).levelNameEn, 'River Crossing');
+      expect(loader.levelFor(thirdLevelId).levelNameEn, 'Jungle Trail');
     },
   );
 
@@ -66,10 +67,10 @@ void main() {
 
   test('unknown and unloaded levels are reported clearly', () async {
     final loader = MazeLevelLoader(bundle: _DiskBundle());
-    expect(loader.hasLevel('level_03'), isFalse);
-    expect(() => loader.levelFor('level_03'), throwsArgumentError);
+    expect(loader.hasLevel('level_99'), isFalse);
+    expect(() => loader.levelFor('level_99'), throwsArgumentError);
     expect(() => loader.levelFor(firstLevelId), throwsStateError);
-    await expectLater(loader.load('level_03'), throwsArgumentError);
+    await expectLater(loader.load('level_99'), throwsArgumentError);
   });
 
   test('JSON round trip keeps every field, including the chase pace', () {

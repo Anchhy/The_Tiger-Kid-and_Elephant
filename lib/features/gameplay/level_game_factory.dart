@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import '../khmer_puzzle/integration/puzzle_completion_event.dart';
 import '../khmer_puzzle/integration/puzzle_request.dart';
 import 'ai/tiger_brain.dart';
+import 'ai/tiger_difficulty.dart';
 import 'ai/tiger_navigator.dart';
 import 'collision/wall_map.dart';
 import 'components/elephant_goal_component.dart';
@@ -186,15 +187,14 @@ class VillageTrailGame extends KidMovementGame
         Tiger(
           position: _center(tiger.spawnLocation),
           brain: TigerBrain(
-            config: TigerConfig(
-              prowlSpeed: _tileSize / tiger.secondsPerTile,
-              chaseSpeed: switch (tiger.chaseSecondsPerTile) {
-                final pace? => _tileSize / pace,
-                null => const TigerConfig().chaseSpeed,
-              },
-              detectionRange: _tileSize * tiger.proximityAlertRadius,
-              loseRange: _tileSize * (tiger.proximityAlertRadius + 1),
-            ),
+            // Level tuning plus the fairness cap (the Kid can always walk
+            // away from a chase).
+            config: TigerDifficulty.fromObstacle(
+              tiger,
+              tileSize: _tileSize,
+              kidWalkSpeed: movement.walkSpeed,
+            ).toConfig(),
+            // Each Tiger gets its own navigator: it caches that Tiger's route.
             navigator: GridNavigator(
               tileSize: _tileSize,
               rows: _level.rows,

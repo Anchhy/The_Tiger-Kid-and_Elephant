@@ -210,6 +210,35 @@ void main() {
       expect(scene.game.sessionState, GameSessionState.lost);
     });
 
+    testWidgets('a long frame cannot carry the Kid through a Tiger', (
+      tester,
+    ) async {
+      // 120px apart: no overlap before the frame. One 1.5s frame walks the
+      // Kid 255px right, past the Tiger and clear of it on the far side.
+      final tiger = _stillTiger(Vector2(420, 300));
+      final scene = await _mount(tester, tiger: tiger);
+      scene.advance();
+      expect(scene.game.isPlaying, isTrue);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+      scene.advance(dt: 1.5);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+
+      expect(scene.kid.position.x - tiger.position.x, greaterThan(56));
+      expect(scene.game.fired, [LevelOutcome.tigerCaughtKid]);
+    });
+
+    testWidgets('moving the Kid between frames is not a catch on the way', (
+      tester,
+    ) async {
+      // A host (or a respawn) placing the Kid is a jump, not a walk past.
+      final scene = await _mount(tester, tiger: _stillTiger(Vector2(420, 300)));
+      scene.advance();
+      scene.kid.position.setValues(600, 300);
+      scene.advance();
+      expect(scene.game.isPlaying, isTrue);
+    });
+
     testWidgets('an outcome reported by the host also freezes play', (
       tester,
     ) async {

@@ -1,0 +1,80 @@
+{
+  "levelNumber": 3,
+  "levelNameEn": "Jungle Trail",
+  "levelNameKm": "ផ្លូវព្រៃ",
+  "unlockedByDefault": false,
+  "rows": 9,
+  "cols": 9,
+  "rawAsciiGrid": [
+    ["#", "#", "#", "#", "#", "#", "#", "#", "#"],
+    ["#", "K", ".", ".", ".", ".", ".", "D", "#"],
+    ["#", "#", "#", "#", "#", ".", "#", "#", "#"],
+    ["#", ".", "G1", ".", ".", ".", ".", "T", "#"],
+    ["#", ".", "#", ".", ".", ".", ".", ".", "#"],
+    ["#", ".", ".", ".", "G2", "#", "#", "#", "#"],
+    ["#", "#", "#", "#", ".", ".", "G3", "#", "#"],
+    ["#", ".", ".", "#", "#", ".", ".", "E", "#"],
+    ["#", "#", "#", "#", "#", "#", "#", "#", "#"]
+  ],
+  "kidSpawn": {"row": 1, "col": 1},
+  "elephantGoal": {"row": 7, "col": 7},
+  "tutorialSafeZone": [{"row": 1, "col": 1}, {"row": 1, "col": 2}],
+  "safeWaitingAlcoves": [{"row": 2, "col": 5}, {"row": 5, "col": 2}, {"row": 7, "col": 1}],
+  "minorBranchRewardCoord": {"row": 1, "col": 7},
+  "initialHintsAvailable": 2,
+  "puzzleGates": [
+    {
+      "gateId": "G1",
+      "location": {"row": 3, "col": 2},
+      "targetTiles": ["ភ្ន", "ំ"],
+      "formedWord": "ភ្នំ",
+      "transliteration": "Phnom",
+      "englishMeaning": "Mountain",
+      "visualCueAsset": "assets/images/cues/cue_mountain.png",
+      "distractorTiles": ["ា", "ោ"],
+      "tilesToReveal": [{"row": 4, "col": 1}, {"row": 5, "col": 1}]
+    },
+    {
+      "gateId": "G2",
+      "location": {"row": 5, "col": 4},
+      "targetTiles": ["ព្រ", "ៃ"],
+      "formedWord": "ព្រៃ",
+      "transliteration": "Prei",
+      "englishMeaning": "Jungle/Forest",
+      "visualCueAsset": "assets/images/cues/cue_forest.png",
+      "distractorTiles": ["ា", "ូ"],
+      "tilesToReveal": [{"row": 6, "col": 4}, {"row": 6, "col": 5}]
+    },
+    {
+      "gateId": "G3",
+      "location": {"row": 6, "col": 6},
+      "targetTiles": ["ផ្ក", "ា"],
+      "formedWord": "ផ្កា",
+      "transliteration": "Pkaa",
+      "englishMeaning": "Flower",
+      "visualCueAsset": "assets/images/cues/cue_flower.png",
+      "distractorTiles": ["ី", "ោ"],
+      "tilesToReveal": [{"row": 7, "col": 5}, {"row": 7, "col": 6}]
+    }
+  ],
+  "tigers": [
+    {
+      "tigerId": "T3_JUNGLE",
+      "spawnLocation": {"row": 3, "col": 7},
+      "patrolWaypoints": [{"row": 3, "col": 7}, {"row": 3, "col": 3}, {"row": 4, "col": 3}, {"row": 4, "col": 7}],
+      "secondsPerTile": 0.8,
+      "chaseSecondsPerTile": 0.7,
+      "proximityAlertRadius": 3,
+      "puzzleTimeSpeedMultiplier": 0.0
+    }
+  ],
+  "onboardingSteps": [
+    {
+      "stepOrder": 1,
+      "triggerCoord": {"row": 1, "col": 1},
+      "titleKey": "tutorial_level3_title",
+      "instructionKey": "tutorial_level3_desc",
+      "highlightFirstMatchingPair": false
+    }
+  ]
+}
