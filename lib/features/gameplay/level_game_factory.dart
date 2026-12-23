@@ -132,22 +132,7 @@ class VillageTrailGame extends KidMovementGame
 
     _level.validateMaze();
     for (final gate in _level.puzzleGates) {
-      // Preserve Village Trail's matching rounds. River Crossing uses the
-      // verified vocabulary and tile modes assigned by the puzzle module.
-      final request = levelId == firstLevelId
-          ? PuzzleRequest(
-              levelId: levelId,
-              puzzleType: PuzzleType.wordMatching,
-              difficulty: PuzzleDifficulty.easy,
-              category: _lessons[gate.gateId],
-            )
-          : const PuzzleDifficultyService().buildRequestForCheckpoint(
-              levelId: levelId,
-              gateId: gate.gateId,
-            );
-      if (request == null) {
-        throw FormatException('Missing puzzle for ${gate.gateId}');
-      }
+      final request = _puzzleRequestFor(gate);
       request.validate();
       _requests[gate.gateId] = request;
     }
@@ -315,6 +300,31 @@ class VillageTrailGame extends KidMovementGame
       return;
     }
     _occupiedGate = null;
+  }
+
+  /// The puzzle a gate asks for.
+  ///
+  /// * Village Trail keeps its own matching rounds.
+  /// * Other levels use the question the puzzle module assigned to the gate.
+  /// * A gate with no assigned question (a level whose curated questions are
+  ///   not written yet) gets a puzzle built from the puzzle module's profile
+  ///   for the level, so the level still loads and plays. An assigned
+  ///   question always takes precedence.
+  PuzzleRequest _puzzleRequestFor(KhmerPuzzleGateConfig gate) {
+    if (levelId == firstLevelId) {
+      return PuzzleRequest(
+        levelId: levelId,
+        puzzleType: PuzzleType.wordMatching,
+        difficulty: PuzzleDifficulty.easy,
+        category: _lessons[gate.gateId],
+      );
+    }
+    const service = PuzzleDifficultyService();
+    return service.buildRequestForCheckpoint(
+          levelId: levelId,
+          gateId: gate.gateId,
+        ) ??
+        service.buildRequestForLevel(levelId: levelId);
   }
 
   Future<void> _openGate(KhmerPuzzleGateConfig gate) async {
