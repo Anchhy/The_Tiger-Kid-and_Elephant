@@ -14,6 +14,7 @@ import 'level_config.dart';
 const mazeLevelAssets = {
   firstLevelId: 'assets/data/mazes/level_01.json',
   secondLevelId: 'assets/data/mazes/level_02.json',
+  thirdLevelId: 'assets/data/mazes/level_03.json',
 };
 
 /// Loads, checks and caches maze levels stored as JSON assets.

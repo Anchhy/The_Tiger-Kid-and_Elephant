@@ -194,10 +194,10 @@ void main() {
   test(
     'missing, conflicting or unknown checkpoint keys fail without clamping',
     () async {
-      expect(service.getAssignedQuestionsForLevel('level_03'), isEmpty);
+      expect(service.getAssignedQuestionsForLevel('level_04'), isEmpty);
       for (final (levelId, gateId, order) in <(String, String?, int?)>[
         ('', 'G1', null),
-        ('level_03', 'G1', null),
+        ('level_04', 'G1', null),
         ('oops1', 'G1', null),
         ('level_01', '', null),
         ('level_02', 'G4', null),

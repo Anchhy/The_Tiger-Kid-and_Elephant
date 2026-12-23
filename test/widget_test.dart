@@ -55,7 +55,7 @@ void main() {
     );
   });
 
-  for (final number in [3, 4]) {
+  for (final number in [4]) {
     testWidgets('preview $number keeps real walls and gates without saving', (
       tester,
     ) async {

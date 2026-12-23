@@ -22,6 +22,25 @@ void main() {
     }
   });
 
+  test('Jungle Trail has a closed perimeter and reachable gates', () {
+    final level = testLevel(thirdLevelId);
+    level.validateMaze();
+    final grid = level.buildTypedGrid();
+    expect(level.levelNameEn, 'Jungle Trail');
+    expect(grid[1][1], MazeTileType.kidSpawn);
+    expect(grid[3][7], MazeTileType.tigerSpawn);
+    expect(grid[7][7], MazeTileType.elephantGoal);
+    for (final gate in level.puzzleGates) {
+      expect(
+        grid[gate.location.row][gate.location.col],
+        MazeTileType.puzzleGate,
+      );
+      for (final cell in gate.tilesToReveal) {
+        expect(grid[cell.row][cell.col], MazeTileType.hiddenPath);
+      }
+    }
+  });
+
   group('Level 1 Config Validation', () {
     test('Builds typed grid matching 9x9 bounds', () {
       final grid = villageTrailLevel.buildTypedGrid();

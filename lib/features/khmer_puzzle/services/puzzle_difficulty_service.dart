@@ -511,6 +511,36 @@ class PuzzleDifficultyService {
         targetVocabularyId: 'forest',
       ),
     ],
+    // Jungle Trail uses these assignments at the three jungle gates.
+    'level_03': [
+      PuzzleAssignment(
+        levelId: 'level_03',
+        gateId: 'G1',
+        order: 1,
+        puzzleType: PuzzleType.shortWordBuilding,
+        difficulty: PuzzleDifficulty.medium,
+        category: 'nature',
+        targetVocabularyId: 'mountain',
+      ),
+      PuzzleAssignment(
+        levelId: 'level_03',
+        gateId: 'G2',
+        order: 2,
+        puzzleType: PuzzleType.shortWordBuilding,
+        difficulty: PuzzleDifficulty.medium,
+        category: 'nature',
+        targetVocabularyId: 'forest',
+      ),
+      PuzzleAssignment(
+        levelId: 'level_03',
+        gateId: 'G3',
+        order: 3,
+        puzzleType: PuzzleType.syllableOrdering,
+        difficulty: PuzzleDifficulty.medium,
+        category: 'nature',
+        targetVocabularyId: 'flower',
+      ),
+    ],
   };
 
   /// Curated questions in route order, or an empty list for an unassigned level.
