@@ -57,7 +57,10 @@ void main() {
     final scene = find.byType(GameWidget<FlameGame>);
     VillageTrailGame current() =>
         tester.widget<GameWidget<FlameGame>>(scene).game! as VillageTrailGame;
-    for (final number in [4]) {
+    // Level 4 is the only level still shown as a theme preview (Level 3 is
+    // playable). Play it muted first, which must stay silent and ends by
+    // turning sound back on, then with sound, which must play the cues.
+    for (final (number, muted) in [(4, true), (4, false)]) {
       final theme = LevelTheme.forLevel(levelIds[number - 1]);
       await _tapOption(tester, '${levelTitleKm(number)} • ${theme.label}');
       await _pumpUntil(
@@ -120,7 +123,7 @@ void main() {
         'accepted gate',
       );
       expect(game.puzzleScore.value, greaterThan(0));
-      if (number == 3) {
+      if (muted) {
         expect(effects.played, isEmpty);
         await tester.tap(find.byTooltip('សំឡេងបិទ'));
         await tester.pump();
@@ -648,12 +651,18 @@ Future<void> _playRiverCrossing(
   await tester.tap(find.text(levelTitleKm(4)));
   await tester.pumpAndSettle();
   expect(find.text('សូមបញ្ចប់កម្រិតទី៣ជាមុនសិន។'), findsOneWidget);
+  // Opening Level 3 records it as the last level played; that is what a cold
+  // start must bring back.
+  final beforeRestart = await progress.loadProgress();
+  expect(beforeRestart.lastPlayedLevel, thirdLevelId);
+  expect(beforeRestart.completedLevels, saved.completedLevels);
+  expect(beforeRestart.bestScores, saved.bestScores);
   await tester.pumpWidget(const SizedBox.shrink());
   await app.main();
   await tester.pumpAndSettle();
   await tester.tap(find.text('ចាប់ផ្ដើមលេង'));
   await tester.pumpAndSettle();
-  expect((await progress.loadProgress()).encode(), saved.encode());
+  expect((await progress.loadProgress()).encode(), beforeRestart.encode());
   expect(find.text('បានបញ្ចប់\nលេងម្ដងទៀត'), findsNWidgets(2));
 }
 
