@@ -142,8 +142,12 @@ mixin GameplaySession on KidMovementGame, LevelOutcomeEvents {
 
   @override
   void update(double dt) {
+    // Where everyone starts this frame, so a catch is detected even when a
+    // long frame (or a sprint) carries the Kid and a Tiger past each other.
+    final kidFrom = kid?.position.clone();
+    final tigersFrom = [for (final tiger in _tigers) tiger.position.clone()];
     super.update(dt);
-    if (!paused && isPlaying && _caughtByTiger()) {
+    if (!paused && isPlaying && _caughtByTiger(kidFrom, tigersFrom)) {
       reportOutcome(LevelOutcome.tigerCaughtKid);
     }
   }
@@ -177,20 +181,26 @@ mixin GameplaySession on KidMovementGame, LevelOutcomeEvents {
     }
   }
 
-  bool _caughtByTiger() {
+  /// Whether a Tiger's box touched the Kid's at any moment of this frame,
+  /// with both moving in a straight line from where they started
+  /// ([kidFrom], [tigersFrom]) to where they are now.
+  bool _caughtByTiger(Vector2? kidFrom, List<Vector2> tigersFrom) {
     final player = kid;
     if (player == null ||
         !player.isMounted ||
         isSafePosition(player.position)) {
       return false;
     }
-    for (final tiger in _tigers) {
+    for (var i = 0; i < _tigers.length; i++) {
+      final tiger = _tigers[i];
       if (tiger.isMounted &&
-          _boxesOverlap(
-            tiger.position,
-            tiger.collisionSize,
-            player.position,
-            player.collisionSize,
+          sweptBoxesOverlap(
+            aFrom: i < tigersFrom.length ? tigersFrom[i] : tiger.position,
+            aTo: tiger.position,
+            aSize: tiger.collisionSize,
+            bFrom: kidFrom ?? player.position,
+            bTo: player.position,
+            bSize: player.collisionSize,
           )) {
         return true;
       }
@@ -199,8 +209,37 @@ mixin GameplaySession on KidMovementGame, LevelOutcomeEvents {
   }
 }
 
-/// Whether two centred boxes overlap (touching edges do not count).
-bool _boxesOverlap(Vector2 a, Vector2 aSize, Vector2 b, Vector2 bSize) {
-  return (a.x - b.x).abs() < (aSize.x + bSize.x) / 2 &&
-      (a.y - b.y).abs() < (aSize.y + bSize.y) / 2;
+/// Whether two centred boxes, each moving in a straight line from its `From`
+/// to its `To` centre over the same time, overlap at any moment (touching
+/// edges do not count). With no movement this is a plain overlap test.
+bool sweptBoxesOverlap({
+  required Vector2 aFrom,
+  required Vector2 aTo,
+  required Vector2 aSize,
+  required Vector2 bFrom,
+  required Vector2 bTo,
+  required Vector2 bSize,
+}) {
+  // B's motion relative to A, tested against A's box grown by B's.
+  final axes = [
+    (aFrom.x, aTo.x, bFrom.x, bTo.x, (aSize.x + bSize.x) / 2),
+    (aFrom.y, aTo.y, bFrom.y, bTo.y, (aSize.y + bSize.y) / 2),
+  ];
+  var enter = 0.0;
+  var exit = 1.0;
+  for (final (a0, a1, b0, b1, half) in axes) {
+    final start = b0 - a0;
+    final delta = (b1 - a1) - start;
+    if (delta == 0) {
+      if (start.abs() >= half) return false;
+      continue;
+    }
+    var t0 = (-half - start) / delta;
+    var t1 = (half - start) / delta;
+    if (t0 > t1) (t0, t1) = (t1, t0);
+    if (t0 > enter) enter = t0;
+    if (t1 < exit) exit = t1;
+    if (enter >= exit) return false;
+  }
+  return true;
 }
