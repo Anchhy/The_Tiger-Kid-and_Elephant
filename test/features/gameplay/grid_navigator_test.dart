@@ -130,4 +130,34 @@ void main() {
     expect(step(_walls), _centre(2, 1));
     expect(step(opened), _centre(1, 2));
   });
+
+  group('canReach', () {
+    bool reach(WallMap walls, (int, int) from, (int, int) to) {
+      final a = _centre(from.$1, from.$2);
+      final b = _centre(to.$1, to.$2);
+      return _navigator().canReach(
+        fromX: a.x,
+        fromY: a.y,
+        toX: b.x,
+        toY: b.y,
+        walls: walls,
+      );
+    }
+
+    test('is true along a corridor, even the long way round', () {
+      expect(reach(_walls, (1, 1), (1, 3)), isTrue);
+      expect(reach(_walls, (1, 1), (1, 1)), isTrue);
+    });
+
+    test('is false when a wall or a Tiger-only tile cuts the way', () {
+      final cut = WallMap([
+        ..._walls.walls,
+        // A Tiger-only tile at the bottom of the U.
+        const WallRect(200, 300, _tile, _tile),
+      ]);
+      expect(reach(cut, (1, 1), (1, 3)), isFalse);
+      expect(reach(cut, (1, 1), (3, 2)), isFalse);
+      expect(reach(cut, (1, 1), (3, 1)), isTrue);
+    });
+  });
 }

@@ -434,4 +434,62 @@ void main() {
       expect(brain.patrolIndex, 0);
     });
   });
+
+  group('targets the Tiger cannot reach', () {
+    // A 1x5 strip of 100px tiles. A small block on the middle tile's centre
+    // closes the tile to the navigator but leaves a sight line above it, like
+    // a Kid seen across a Tiger-only safe tile.
+    const block = WallRect(230, 30, 40, 40);
+    final cut = WallMap(const [block]);
+    const kid = (x: 450.0, y: 20.0);
+    const bounds = (width: 500.0, height: 100.0);
+
+    TigerBrain brain() => TigerBrain(
+      config: const TigerConfig(detectionRange: 500, loseRange: 500),
+      navigator: GridNavigator(tileSize: 100, rows: 1, cols: 5),
+    );
+
+    GamePoint run(TigerBrain brain, GamePoint from, WallMap walls, int frames) {
+      var p = from;
+      for (var i = 0; i < frames; i++) {
+        p = brain.step(
+          self: p,
+          target: kid,
+          dt: 1 / 60,
+          bounds: bounds,
+          size: (width: 20, height: 20),
+          walls: walls,
+          collisionSize: (width: 20, height: 20),
+        );
+      }
+      return p;
+    }
+
+    test('a visible but unreachable Kid is ignored, not camped at', () {
+      final tiger = brain();
+      const start = (x: 50.0, y: 20.0);
+      expect(tiger.canSee(start, kid, 500, cut), isTrue);
+      final end = run(tiger, start, cut, 180);
+      expect(tiger.state, TigerState.prowling);
+      expect(end, start);
+    });
+
+    test('the same Kid is chased once a route opens', () {
+      final tiger = brain();
+      run(tiger, (x: 50.0, y: 20.0), WallMap.empty, 1);
+      expect(tiger.state, TigerState.chasing);
+    });
+
+    test('a chase ends when the way to the Kid closes', () {
+      final tiger = brain();
+      const at = (x: 50.0, y: 20.0);
+      run(tiger, at, WallMap.empty, 1);
+      expect(tiger.state, TigerState.chasing);
+      // Held in place, so only the closed route changes; loseDelay is 1s.
+      for (var i = 0; i < 70; i++) {
+        run(tiger, at, cut, 1);
+      }
+      expect(tiger.state, TigerState.prowling);
+    });
+  });
 }
