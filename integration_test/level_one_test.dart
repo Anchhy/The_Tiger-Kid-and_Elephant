@@ -57,7 +57,7 @@ void main() {
     final scene = find.byType(GameWidget<FlameGame>);
     VillageTrailGame current() =>
         tester.widget<GameWidget<FlameGame>>(scene).game! as VillageTrailGame;
-    for (final number in [3, 4]) {
+    for (final number in [4]) {
       final theme = LevelTheme.forLevel(levelIds[number - 1]);
       await _tapOption(tester, '${levelTitleKm(number)} • ${theme.label}');
       await _pumpUntil(
@@ -633,12 +633,21 @@ Future<void> _playRiverCrossing(
   await tester.pumpAndSettle();
   expect(find.text('បានបញ្ចប់\nលេងម្ដងទៀត'), findsNWidgets(2));
   await tester.tap(find.text(levelTitleKm(3)));
-  await tester.pumpAndSettle();
-  expect(find.byType(GameScreen), findsNothing);
-  expect(
-    find.text('កម្រិតនេះបានដោះសោហើយ។ ល្បែងមិនទាន់រួចរាល់ទេ។'),
-    findsOneWidget,
+  await _pumpUntil(
+    tester,
+    () =>
+        scene.evaluate().isNotEmpty &&
+        current().kid?.isMounted == true &&
+        current().tigers.single.isMounted &&
+        _routeReady(tester, scene),
+    'Level 3 characters',
   );
+  expect(current().levelId, thirdLevelId);
+  await tester.tap(find.byTooltip('ថយក្រោយ'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(levelTitleKm(4)));
+  await tester.pumpAndSettle();
+  expect(find.text('សូមបញ្ចប់កម្រិតទី៣ជាមុនសិន។'), findsOneWidget);
   await tester.pumpWidget(const SizedBox.shrink());
   await app.main();
   await tester.pumpAndSettle();
