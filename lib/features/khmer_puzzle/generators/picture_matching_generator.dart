@@ -96,28 +96,44 @@ class PictureMatchingGenerator {
     final usedImages = <String>{target.imagePath.trim()};
 
     final shuffledPool = List<VocabularyItem>.of(candidates)..shuffle(_random);
-    final shortShuffled = shuffledPool
-        .where((item) => item.syllableCount <= settings.maxSyllables)
+    bool inTier(VocabularyItem item) =>
+        settings.allowedVocabularyTiers.contains(item.difficulty);
+    final tierShort = shuffledPool
+        .where(
+          (item) => inTier(item) && item.syllableCount <= settings.maxSyllables,
+        )
         .toList(growable: false);
-    final longShuffled = shuffledPool
-        .where((item) => item.syllableCount > settings.maxSyllables)
+    final tierLong = shuffledPool
+        .where(
+          (item) => inTier(item) && item.syllableCount > settings.maxSyllables,
+        )
         .toList(growable: false);
-    final prioritizedPool = target.category.trim().isNotEmpty
-        ? <VocabularyItem>[
-            ...shortShuffled.where(
-              (item) => item.category.trim() == target.category.trim(),
-            ),
-            ...shortShuffled.where(
-              (item) => item.category.trim() != target.category.trim(),
-            ),
-            ...longShuffled.where(
-              (item) => item.category.trim() == target.category.trim(),
-            ),
-            ...longShuffled.where(
-              (item) => item.category.trim() != target.category.trim(),
-            ),
-          ]
-        : <VocabularyItem>[...shortShuffled, ...longShuffled];
+    final otherShort = shuffledPool
+        .where(
+          (item) =>
+              !inTier(item) && item.syllableCount <= settings.maxSyllables,
+        )
+        .toList(growable: false);
+    final otherLong = shuffledPool
+        .where(
+          (item) => !inTier(item) && item.syllableCount > settings.maxSyllables,
+        )
+        .toList(growable: false);
+    List<VocabularyItem> byCategory(List<VocabularyItem> group) {
+      if (target.category.trim().isEmpty) return group;
+      final cat = target.category.trim();
+      return <VocabularyItem>[
+        ...group.where((item) => item.category.trim() == cat),
+        ...group.where((item) => item.category.trim() != cat),
+      ];
+    }
+
+    final prioritizedPool = <VocabularyItem>[
+      ...byCategory(tierShort),
+      ...byCategory(tierLong),
+      ...byCategory(otherShort),
+      ...byCategory(otherLong),
+    ];
 
     for (final item in prioritizedPool) {
       if (distractors.length >= optionCount - 1) {

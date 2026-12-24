@@ -298,6 +298,7 @@ class PuzzleDifficultyService {
       recommendedPuzzleTypes: [
         PuzzleType.pictureMatching,
         PuzzleType.wordMatching,
+        PuzzleType.shortWordBuilding,
       ],
       preferredCategory: 'animals',
     ),
@@ -451,25 +452,25 @@ class PuzzleDifficultyService {
   }
 
   static const _assignments = <String, List<PuzzleAssignment>>{
-    // Village Trail follows the three gate words in the active maze.
+    // Village Trail eases beginners through Picture -> Word -> Short Word.
+    // Categories stay disjoint (animals / food / family) so words never repeat.
     'level_01': [
       PuzzleAssignment(
         levelId: 'level_01',
         gateId: 'G1',
         order: 1,
-        puzzleType: PuzzleType.shortWordBuilding,
+        puzzleType: PuzzleType.pictureMatching,
         difficulty: PuzzleDifficulty.easy,
-        category: 'family',
-        targetVocabularyId: 'ta',
+        category: 'animals',
+        targetVocabularyId: 'cow',
       ),
       PuzzleAssignment(
         levelId: 'level_01',
         gateId: 'G2',
         order: 2,
-        puzzleType: PuzzleType.shortWordBuilding,
+        puzzleType: PuzzleType.wordMatching,
         difficulty: PuzzleDifficulty.easy,
-        category: 'daily_life',
-        targetVocabularyId: 'hand',
+        category: 'food',
       ),
       PuzzleAssignment(
         levelId: 'level_01',
@@ -477,8 +478,8 @@ class PuzzleDifficultyService {
         order: 3,
         puzzleType: PuzzleType.shortWordBuilding,
         difficulty: PuzzleDifficulty.easy,
-        category: 'animals',
-        targetVocabularyId: 'cow',
+        category: 'family',
+        targetVocabularyId: 'ta',
       ),
     ],
     // River Crossing uses these assignments at the three bridge gates.
