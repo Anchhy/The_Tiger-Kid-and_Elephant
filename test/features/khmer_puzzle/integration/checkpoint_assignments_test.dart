@@ -17,6 +17,7 @@ void main() {
   const expected = {
     'level_01': ['ta', 'hand', 'cow'],
     'level_02': ['monkey', 'star', 'forest'],
+    'level_03': ['mountain', 'flower', 'rain'],
   };
 
   setUpAll(() async {
@@ -44,6 +45,21 @@ void main() {
     },
   );
 
+  test(
+    'Jungle Trail gates align with curated Level 3 Khmer puzzle assignments',
+    () async {
+      final jungle = testLevel(thirdLevelId);
+      final gates = jungle.puzzleGates;
+      final questions = service.getAssignedQuestionsForLevel(thirdLevelId);
+      expect(questions.map((q) => q.gateId), gates.map((g) => g.gateId));
+      final g1Item = await repository.getByIdOrThrow(
+        questions.first.targetVocabularyId,
+      );
+      expect(g1Item.khmerWord, gates.first.formedWord);
+      expect(g1Item.formationTiles, gates.first.targetTiles);
+    },
+  );
+
   test('each level has ordered, immutable and globally distinct targets', () {
     final seen = <String>{};
     for (final entry in expected.entries) {
@@ -63,7 +79,7 @@ void main() {
         );
         expect(
           question.puzzleType,
-          question.targetVocabularyId == 'forest'
+          const {'forest', 'rain'}.contains(question.targetVocabularyId)
               ? PuzzleType.syllableOrdering
               : PuzzleType.shortWordBuilding,
         );
@@ -112,7 +128,13 @@ void main() {
           )!;
           expect(request.levelId, levelId);
           expect(request.category, item.category);
-          expect(request.difficulty, item.difficulty);
+          expect(
+            service.getSettings(request.difficulty).allowedVocabularyTiers,
+            contains(item.difficulty),
+          );
+          if (levelId != 'level_03') {
+            expect(request.difficulty, item.difficulty);
+          }
           expect(request.configuration.targetVocabularyId, target);
           expect(request.configuration.onlyVerifiedSpelling, isTrue);
           expect(request.configuration.onlyVerifiedMeaning, isTrue);
@@ -205,6 +227,8 @@ void main() {
         ('level_02', null, null),
         ('level_02', null, 0),
         ('level_01', null, 4),
+        ('level_03', 'G4', null),
+        ('level_03', null, 4),
         ('level_01', 'G1', 2),
         ('level_02', 'bad', 1),
       ]) {

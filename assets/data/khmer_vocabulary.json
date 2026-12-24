@@ -860,7 +860,15 @@
       "meaning": "verified",
       "syllables": "verified",
       "example": "needs_review"
-    }
+    },
+    "formationTiles": [
+      "ភ្ន",
+      "ំ"
+    ],
+    "distractorTiles": [
+      "ា",
+      "ោ"
+    ]
   },
   {
     "id": "grandfather",
