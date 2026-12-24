@@ -10,8 +10,11 @@ final class PuzzleAssignment {
     required this.puzzleType,
     required this.difficulty,
     required this.category,
-    required this.targetVocabularyId,
-  }) : assert(order > 0);
+    this.targetVocabularyId,
+  }) : assert(order > 0),
+       assert(
+         puzzleType == PuzzleType.wordMatching || targetVocabularyId != null,
+       );
 
   final String levelId;
   final String gateId;
@@ -21,7 +24,7 @@ final class PuzzleAssignment {
   final PuzzleType puzzleType;
   final PuzzleDifficulty difficulty;
   final String category;
-  final String targetVocabularyId;
+  final String? targetVocabularyId;
 
   PuzzleRequest toRequest() => PuzzleRequest(
     levelId: levelId,
@@ -29,7 +32,9 @@ final class PuzzleAssignment {
     difficulty: difficulty,
     category: category,
     configuration: PuzzleRequestConfig(
-      targetVocabularyId: targetVocabularyId,
+      targetVocabularyId: puzzleType == PuzzleType.wordMatching
+          ? null
+          : targetVocabularyId,
       onlyVerifiedSpelling: true,
       onlyVerifiedMeaning: true,
       requireVerifiedSyllables: true,
@@ -44,7 +49,7 @@ final class PuzzleAssignment {
     'puzzleType': puzzleType.name,
     'difficulty': difficulty.name,
     'category': category,
-    'targetVocabularyId': targetVocabularyId,
+    if (targetVocabularyId != null) 'targetVocabularyId': targetVocabularyId,
   };
 
   factory PuzzleAssignment.fromJson(Map<String, dynamic> json) {
@@ -61,17 +66,23 @@ final class PuzzleAssignment {
       throw const FormatException('"order" must be a positive integer.');
     }
     final type = readString('puzzleType');
+    final puzzleType = PuzzleType.values.firstWhere(
+      (value) => value.name == type,
+      orElse: () => throw FormatException('Unknown puzzle type "$type".'),
+    );
+    final rawTarget = json['targetVocabularyId'];
+    final targetVocabularyId =
+        puzzleType == PuzzleType.wordMatching && rawTarget == null
+        ? null
+        : readString('targetVocabularyId');
     return PuzzleAssignment(
       levelId: readString('levelId'),
       gateId: readString('gateId'),
       order: order,
-      puzzleType: PuzzleType.values.firstWhere(
-        (value) => value.name == type,
-        orElse: () => throw FormatException('Unknown puzzle type "$type".'),
-      ),
+      puzzleType: puzzleType,
       difficulty: PuzzleDifficulty.fromString(readString('difficulty')),
       category: readString('category'),
-      targetVocabularyId: readString('targetVocabularyId'),
+      targetVocabularyId: targetVocabularyId,
     );
   }
 }

@@ -114,6 +114,8 @@ class PuzzleIntegrationAdapter {
     required String levelId,
     String? gateId,
     int? checkpointOrder,
+    bool useKhmerDefinitions = false,
+    Set<String> excludeVocabularyIds = const {},
   }) async {
     final request = difficultyService.buildRequestForCheckpoint(
       levelId: levelId,
@@ -129,7 +131,11 @@ class PuzzleIntegrationAdapter {
         ),
       );
     }
-    return loadPuzzle(request);
+    return loadPuzzle(
+      request,
+      useKhmerDefinitions: useKhmerDefinitions,
+      excludeVocabularyIds: excludeVocabularyIds,
+    );
   }
 
   /// Generates a puzzle calibrated for [levelId] via [difficultyService].
@@ -140,6 +146,8 @@ class PuzzleIntegrationAdapter {
     String? categoryOverride,
     bool includePreferredCategory = true,
     PuzzleRequestConfig configuration = const PuzzleRequestConfig(),
+    bool useKhmerDefinitions = false,
+    Set<String> excludeVocabularyIds = const {},
   }) {
     final request = difficultyService.buildRequestForLevel(
       levelId: levelId,
@@ -149,7 +157,11 @@ class PuzzleIntegrationAdapter {
       includePreferredCategory: includePreferredCategory,
       configuration: configuration,
     );
-    return loadPuzzle(request);
+    return loadPuzzle(
+      request,
+      useKhmerDefinitions: useKhmerDefinitions,
+      excludeVocabularyIds: excludeVocabularyIds,
+    );
   }
 
   /// Parses an untyped M1/M5 JSON map and loads a puzzle safely.
@@ -171,6 +183,7 @@ class PuzzleIntegrationAdapter {
   Future<PuzzleLoadOutcome> loadPuzzle(
     PuzzleRequest request, {
     bool useKhmerDefinitions = false,
+    Set<String> excludeVocabularyIds = const {},
   }) async {
     try {
       request.validate();
@@ -179,6 +192,7 @@ class PuzzleIntegrationAdapter {
         difficulty: request.difficulty,
         category: request.category,
         targetVocabularyId: request.configuration.targetVocabularyId,
+        excludeVocabularyIds: excludeVocabularyIds,
         onlyVerifiedSpelling: request.configuration.onlyVerifiedSpelling,
         onlyVerifiedMeaning: request.configuration.onlyVerifiedMeaning,
         requireVerifiedSyllables:
