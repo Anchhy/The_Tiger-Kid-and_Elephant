@@ -511,7 +511,7 @@ class PuzzleDifficultyService {
         targetVocabularyId: 'forest',
       ),
     ],
-    // Jungle Trail uses these assignments at the three jungle gates.
+    // Jungle Trail assigns distinct nature words across all three jungle gates.
     'level_03': [
       PuzzleAssignment(
         levelId: 'level_03',
@@ -529,7 +529,7 @@ class PuzzleDifficultyService {
         puzzleType: PuzzleType.shortWordBuilding,
         difficulty: PuzzleDifficulty.medium,
         category: 'nature',
-        targetVocabularyId: 'forest',
+        targetVocabularyId: 'flower',
       ),
       PuzzleAssignment(
         levelId: 'level_03',
@@ -538,7 +538,7 @@ class PuzzleDifficultyService {
         puzzleType: PuzzleType.syllableOrdering,
         difficulty: PuzzleDifficulty.medium,
         category: 'nature',
-        targetVocabularyId: 'flower',
+        targetVocabularyId: 'rain',
       ),
     ],
   };
