@@ -51,23 +51,34 @@ class PictureMatchingGenerator {
         ),
       );
     } else {
-      final preferred = candidates
+      final allowedTier = candidates
+          .where(
+            (item) => settings.allowedVocabularyTiers.contains(item.difficulty),
+          )
+          .toList(growable: false);
+      final preferred = allowedTier
           .where((item) => item.difficulty == difficulty)
           .toList(growable: false);
-      final tierPool = preferred.isNotEmpty
-          ? preferred
-          : candidates
-                .where(
-                  (item) =>
-                      settings.allowedVocabularyTiers.contains(item.difficulty),
-                )
-                .toList(growable: false);
-      final nonExcludedTier = tierPool
+      final nonExcludedPreferred = preferred
           .where((item) => !excludeVocabularyIds.contains(item.id))
           .toList(growable: false);
-      final selectionTier = nonExcludedTier.isNotEmpty
-          ? nonExcludedTier
-          : tierPool;
+      final nonExcludedAllowed = allowedTier
+          .where((item) => !excludeVocabularyIds.contains(item.id))
+          .toList(growable: false);
+      final nonExcludedAll = candidates
+          .where((item) => !excludeVocabularyIds.contains(item.id))
+          .toList(growable: false);
+      final selectionTier = nonExcludedPreferred.isNotEmpty
+          ? nonExcludedPreferred
+          : (nonExcludedAllowed.isNotEmpty
+                ? nonExcludedAllowed
+                : (nonExcludedAll.isNotEmpty
+                      ? nonExcludedAll
+                      : (preferred.isNotEmpty
+                            ? preferred
+                            : (allowedTier.isNotEmpty
+                                  ? allowedTier
+                                  : candidates))));
       final shortSelection = selectionTier
           .where((item) => item.syllableCount <= settings.maxSyllables)
           .toList(growable: false);

@@ -71,13 +71,27 @@ class ShortWordBuildingGenerator {
             (item) => settings.allowedVocabularyTiers.contains(item.difficulty),
           )
           .toList(growable: false);
-      final tierBase = tierMatch.isNotEmpty ? tierMatch : eligible;
-      final nonExcludedTier = tierBase
+      final preferredMatch = tierMatch
+          .where((item) => item.difficulty == difficulty)
+          .toList(growable: false);
+      final nonExcludedPreferred = preferredMatch
           .where((item) => !excludeVocabularyIds.contains(item.id))
           .toList(growable: false);
-      final activeTier = nonExcludedTier.isNotEmpty
-          ? nonExcludedTier
-          : tierBase;
+      final nonExcludedTier = tierMatch
+          .where((item) => !excludeVocabularyIds.contains(item.id))
+          .toList(growable: false);
+      final nonExcludedAll = eligible
+          .where((item) => !excludeVocabularyIds.contains(item.id))
+          .toList(growable: false);
+      final activeTier = nonExcludedPreferred.isNotEmpty
+          ? nonExcludedPreferred
+          : (nonExcludedTier.isNotEmpty
+                ? nonExcludedTier
+                : (nonExcludedAll.isNotEmpty
+                      ? nonExcludedAll
+                      : (preferredMatch.isNotEmpty
+                            ? preferredMatch
+                            : (tierMatch.isNotEmpty ? tierMatch : eligible))));
       final shortCapMatch = activeTier
           .where((item) => item.syllableCount <= settings.maxSyllables)
           .toList(growable: false);

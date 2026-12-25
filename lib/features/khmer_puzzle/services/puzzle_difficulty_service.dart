@@ -542,6 +542,36 @@ class PuzzleDifficultyService {
         targetVocabularyId: 'rain',
       ),
     ],
+    // Ancient Temple (Level 4) mixes all three medium puzzle modes with
+    // verified vocabulary distinct from Levels 1-3.
+    'level_04': [
+      PuzzleAssignment(
+        levelId: 'level_04',
+        gateId: 'G1',
+        order: 1,
+        puzzleType: PuzzleType.pictureMatching,
+        difficulty: PuzzleDifficulty.medium,
+        category: 'daily_life',
+        targetVocabularyId: 'bicycle',
+      ),
+      PuzzleAssignment(
+        levelId: 'level_04',
+        gateId: 'G2',
+        order: 2,
+        puzzleType: PuzzleType.wordMatching,
+        difficulty: PuzzleDifficulty.medium,
+        category: 'food',
+      ),
+      PuzzleAssignment(
+        levelId: 'level_04',
+        gateId: 'G3',
+        order: 3,
+        puzzleType: PuzzleType.syllableOrdering,
+        difficulty: PuzzleDifficulty.medium,
+        category: 'education',
+        targetVocabularyId: 'book',
+      ),
+    ],
   };
 
   /// Curated questions in route order, or an empty list for an unassigned level.

@@ -237,7 +237,7 @@ class GameSessionManager extends ChangeNotifier {
     }
 
     _questionsAttempted++;
-    _usedVocabularyIds.add(puzzle.targetVocabulary.id);
+    _recordUsedVocabulary(puzzle);
 
     if (result.isSolved) {
       _correctAnswers++;
@@ -345,6 +345,21 @@ class GameSessionManager extends ChangeNotifier {
     );
   }
 
+  void _recordUsedVocabulary(Puzzle puzzle) {
+    if (puzzle.type == PuzzleType.wordMatching) {
+      for (final option in puzzle.prompt.options) {
+        final item = puzzle.answerKey.itemsByOptionId[option.id];
+        if (item != null) {
+          _usedVocabularyIds.add(item.id);
+        }
+      }
+      if (_usedVocabularyIds.isNotEmpty) {
+        return;
+      }
+    }
+    _usedVocabularyIds.add(puzzle.targetVocabulary.id);
+  }
+
   Future<void> _loadQuestionAt({
     required int questionIndex,
     required GameSessionStatus readyStatus,
@@ -369,7 +384,7 @@ class GameSessionManager extends ChangeNotifier {
       // If generator wrapped due to category/difficulty subset exhaustion,
       // reset the exclusion pool cleanly for the next cycle while recording
       // this cycle's new target.
-      if (_usedVocabularyIds.contains(generated.targetVocabulary.id)) {
+      if (_isAlreadyUsed(generated)) {
         _usedVocabularyIds.clear();
       }
 
@@ -422,6 +437,17 @@ class GameSessionManager extends ChangeNotifier {
       ),
     };
     return filtered.length;
+  }
+
+  bool _isAlreadyUsed(Puzzle puzzle) {
+    if (puzzle.type == PuzzleType.wordMatching) {
+      final roundIds = puzzle.prompt.options
+          .map((o) => puzzle.answerKey.itemsByOptionId[o.id]?.id)
+          .whereType<String>()
+          .toList(growable: false);
+      return roundIds.isNotEmpty && roundIds.every(_usedVocabularyIds.contains);
+    }
+    return _usedVocabularyIds.contains(puzzle.targetVocabulary.id);
   }
 
   Future<Puzzle> _generateSingleQuestion() {

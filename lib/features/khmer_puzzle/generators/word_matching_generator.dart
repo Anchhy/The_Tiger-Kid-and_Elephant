@@ -53,6 +53,9 @@ class WordMatchingGenerator {
               .toList(growable: false)
         : const <VocabularyItem>[];
 
+    List<VocabularyItem> exactTier(List<VocabularyItem> items) => items
+        .where((item) => item.difficulty == difficulty)
+        .toList(growable: false);
     List<VocabularyItem> tierOnly(List<VocabularyItem> items) => items
         .where(
           (item) => settings.allowedVocabularyTiers.contains(item.difficulty),
@@ -63,15 +66,22 @@ class WordMatchingGenerator {
         .toList(growable: false);
 
     final sourceOrder = <VocabularyItem>[
+      ...(List<VocabularyItem>.of(freshOnly(exactTier(singlePool)))
+        ..shuffle(_random)),
+      ...(List<VocabularyItem>.of(freshOnly(exactTier(shortPool)))
+        ..shuffle(_random)),
       ...(List<VocabularyItem>.of(freshOnly(tierOnly(singlePool)))
         ..shuffle(_random)),
       ...(List<VocabularyItem>.of(freshOnly(tierOnly(shortPool)))
+        ..shuffle(_random)),
+      ...(List<VocabularyItem>.of(freshOnly(exactTier(cleanPool)))
         ..shuffle(_random)),
       ...(List<VocabularyItem>.of(freshOnly(singlePool))..shuffle(_random)),
       ...(List<VocabularyItem>.of(freshOnly(shortPool))..shuffle(_random)),
       ...(List<VocabularyItem>.of(freshOnly(tierOnly(cleanPool)))
         ..shuffle(_random)),
       ...(List<VocabularyItem>.of(freshOnly(cleanPool))..shuffle(_random)),
+      ...(List<VocabularyItem>.of(exactTier(shortPool))..shuffle(_random)),
       ...(List<VocabularyItem>.of(tierOnly(shortPool))..shuffle(_random)),
       ...(List<VocabularyItem>.of(tierOnly(cleanPool))..shuffle(_random)),
       ...(List<VocabularyItem>.of(cleanPool)..shuffle(_random)),
