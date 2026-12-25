@@ -32,13 +32,7 @@ class MazeLevelLoader {
     PuzzleDifficultyService puzzles = const PuzzleDifficultyService(),
   }) : _bundle = bundle,
        _puzzles = puzzles,
-       _assets =
-           assets ??
-           {
-             ...mazeLevelAssets,
-             if (puzzles.getAssignedQuestionsForLevel(fourthLevelId).isNotEmpty)
-               fourthLevelId: 'assets/data/mazes/$fourthLevelId.json',
-           };
+       _assets = assets ?? mazeLevelAssets;
 
   /// Shared loader used by the app.
   static final MazeLevelLoader instance = MazeLevelLoader();

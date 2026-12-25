@@ -298,6 +298,7 @@ class PuzzleDifficultyService {
       recommendedPuzzleTypes: [
         PuzzleType.pictureMatching,
         PuzzleType.wordMatching,
+        PuzzleType.shortWordBuilding,
       ],
       preferredCategory: 'animals',
     ),
@@ -451,25 +452,25 @@ class PuzzleDifficultyService {
   }
 
   static const _assignments = <String, List<PuzzleAssignment>>{
-    // Village Trail follows the three gate words in the active maze.
+    // Village Trail eases beginners through Picture -> Word -> Short Word.
+    // Categories stay disjoint (animals / food / family) so words never repeat.
     'level_01': [
       PuzzleAssignment(
         levelId: 'level_01',
         gateId: 'G1',
         order: 1,
-        puzzleType: PuzzleType.shortWordBuilding,
+        puzzleType: PuzzleType.pictureMatching,
         difficulty: PuzzleDifficulty.easy,
-        category: 'family',
-        targetVocabularyId: 'ta',
+        category: 'animals',
+        targetVocabularyId: 'cow',
       ),
       PuzzleAssignment(
         levelId: 'level_01',
         gateId: 'G2',
         order: 2,
-        puzzleType: PuzzleType.shortWordBuilding,
+        puzzleType: PuzzleType.wordMatching,
         difficulty: PuzzleDifficulty.easy,
-        category: 'daily_life',
-        targetVocabularyId: 'hand',
+        category: 'food',
       ),
       PuzzleAssignment(
         levelId: 'level_01',
@@ -477,8 +478,8 @@ class PuzzleDifficultyService {
         order: 3,
         puzzleType: PuzzleType.shortWordBuilding,
         difficulty: PuzzleDifficulty.easy,
-        category: 'animals',
-        targetVocabularyId: 'cow',
+        category: 'family',
+        targetVocabularyId: 'ta',
       ),
     ],
     // River Crossing uses these assignments at the three bridge gates.
@@ -511,7 +512,7 @@ class PuzzleDifficultyService {
         targetVocabularyId: 'forest',
       ),
     ],
-    // Jungle Trail uses these assignments at the three jungle gates.
+    // Jungle Trail assigns distinct nature words across all three jungle gates.
     'level_03': [
       PuzzleAssignment(
         levelId: 'level_03',
@@ -529,7 +530,7 @@ class PuzzleDifficultyService {
         puzzleType: PuzzleType.shortWordBuilding,
         difficulty: PuzzleDifficulty.medium,
         category: 'nature',
-        targetVocabularyId: 'forest',
+        targetVocabularyId: 'flower',
       ),
       PuzzleAssignment(
         levelId: 'level_03',
@@ -538,7 +539,37 @@ class PuzzleDifficultyService {
         puzzleType: PuzzleType.syllableOrdering,
         difficulty: PuzzleDifficulty.medium,
         category: 'nature',
-        targetVocabularyId: 'flower',
+        targetVocabularyId: 'rain',
+      ),
+    ],
+    // Ancient Temple (Level 4) mixes all three medium puzzle modes with
+    // verified vocabulary distinct from Levels 1-3.
+    'level_04': [
+      PuzzleAssignment(
+        levelId: 'level_04',
+        gateId: 'G1',
+        order: 1,
+        puzzleType: PuzzleType.pictureMatching,
+        difficulty: PuzzleDifficulty.medium,
+        category: 'daily_life',
+        targetVocabularyId: 'bicycle',
+      ),
+      PuzzleAssignment(
+        levelId: 'level_04',
+        gateId: 'G2',
+        order: 2,
+        puzzleType: PuzzleType.wordMatching,
+        difficulty: PuzzleDifficulty.medium,
+        category: 'food',
+      ),
+      PuzzleAssignment(
+        levelId: 'level_04',
+        gateId: 'G3',
+        order: 3,
+        puzzleType: PuzzleType.syllableOrdering,
+        difficulty: PuzzleDifficulty.medium,
+        category: 'education',
+        targetVocabularyId: 'book',
       ),
     ],
   };

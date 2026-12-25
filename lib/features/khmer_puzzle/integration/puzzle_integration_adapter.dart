@@ -107,6 +107,14 @@ class PuzzleIntegrationAdapter {
   // Weak keys allow each loaded round to be collected after navigation.
   final _completed = Expando<bool>();
   final _matched = Expando<Set<String>>();
+  final Set<String> _askedVocabularyIds = {};
+
+  /// Read-only snapshot of vocabulary IDs already served in non-repeating flows.
+  Set<String> get askedVocabularyIds =>
+      Set<String>.unmodifiable(_askedVocabularyIds);
+
+  /// Clears tracked vocabulary history so non-repeating draws can start fresh.
+  void resetAskedHistory() => _askedVocabularyIds.clear();
 
   /// Loads a curated question by gate ID or one-based checkpoint order.
   /// An invalid selector never falls back to a random question.
@@ -114,6 +122,9 @@ class PuzzleIntegrationAdapter {
     required String levelId,
     String? gateId,
     int? checkpointOrder,
+    bool useKhmerDefinitions = false,
+    Set<String> excludeVocabularyIds = const {},
+    bool avoidRepeats = false,
   }) async {
     final request = difficultyService.buildRequestForCheckpoint(
       levelId: levelId,
@@ -129,7 +140,12 @@ class PuzzleIntegrationAdapter {
         ),
       );
     }
-    return loadPuzzle(request);
+    return loadPuzzle(
+      request,
+      useKhmerDefinitions: useKhmerDefinitions,
+      excludeVocabularyIds: excludeVocabularyIds,
+      avoidRepeats: avoidRepeats,
+    );
   }
 
   /// Generates a puzzle calibrated for [levelId] via [difficultyService].
@@ -140,6 +156,9 @@ class PuzzleIntegrationAdapter {
     String? categoryOverride,
     bool includePreferredCategory = true,
     PuzzleRequestConfig configuration = const PuzzleRequestConfig(),
+    bool useKhmerDefinitions = false,
+    Set<String> excludeVocabularyIds = const {},
+    bool avoidRepeats = false,
   }) {
     final request = difficultyService.buildRequestForLevel(
       levelId: levelId,
@@ -149,7 +168,12 @@ class PuzzleIntegrationAdapter {
       includePreferredCategory: includePreferredCategory,
       configuration: configuration,
     );
-    return loadPuzzle(request);
+    return loadPuzzle(
+      request,
+      useKhmerDefinitions: useKhmerDefinitions,
+      excludeVocabularyIds: excludeVocabularyIds,
+      avoidRepeats: avoidRepeats,
+    );
   }
 
   /// Parses an untyped M1/M5 JSON map and loads a puzzle safely.
@@ -171,14 +195,21 @@ class PuzzleIntegrationAdapter {
   Future<PuzzleLoadOutcome> loadPuzzle(
     PuzzleRequest request, {
     bool useKhmerDefinitions = false,
+    Set<String> excludeVocabularyIds = const {},
+    bool avoidRepeats = false,
   }) async {
     try {
       request.validate();
+      final combinedExclusions = <String>{
+        ...excludeVocabularyIds,
+        if (avoidRepeats) ..._askedVocabularyIds,
+      };
       final puzzle = await _generator.generate(
         type: request.puzzleType,
         difficulty: request.difficulty,
         category: request.category,
         targetVocabularyId: request.configuration.targetVocabularyId,
+        excludeVocabularyIds: combinedExclusions,
         onlyVerifiedSpelling: request.configuration.onlyVerifiedSpelling,
         onlyVerifiedMeaning: request.configuration.onlyVerifiedMeaning,
         requireVerifiedSyllables:
@@ -186,6 +217,9 @@ class PuzzleIntegrationAdapter {
         requireImage: request.configuration.requireImage,
         useKhmerDefinitions: useKhmerDefinitions,
       );
+      if (avoidRepeats) {
+        _recordAsked(puzzle);
+      }
       return PuzzleLoadOutcome.success(puzzle);
     } on PuzzleRequestException catch (e) {
       return PuzzleLoadOutcome.failure(
@@ -217,6 +251,19 @@ class PuzzleIntegrationAdapter {
         PuzzleIntegrationError(code: 'LOAD_ERROR', message: e.toString()),
       );
     }
+  }
+
+  void _recordAsked(Puzzle puzzle) {
+    final ids = puzzle.type == PuzzleType.wordMatching
+        ? puzzle.prompt.options
+              .map((o) => puzzle.answerKey.itemsByOptionId[o.id]?.id)
+              .whereType<String>()
+              .toList(growable: false)
+        : [puzzle.targetVocabulary.id];
+    if (ids.isNotEmpty && ids.every(_askedVocabularyIds.contains)) {
+      _askedVocabularyIds.clear();
+    }
+    _askedVocabularyIds.addAll(ids);
   }
 
   /// Creates a progressive non-repeating [HintSession] for [puzzle].

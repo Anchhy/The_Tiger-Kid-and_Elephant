@@ -64,14 +64,17 @@ class _Questions extends PuzzleDifficultyService {
         PuzzleAssignment.fromJson({
           ...q.toJson(),
           'levelId': levelId,
-          if (q.order == 1) ...{
+          if (q.order == 1)
             'targetVocabularyId': levelId == thirdLevelId ? firstTarget : 'cow',
-            'puzzleType': PuzzleType.wordMatching.name,
-          },
         }),
     ];
   }
 }
+
+const _fixtureAssets = {
+  ...mazeLevelAssets,
+  fourthLevelId: 'assets/data/mazes/level_04.json',
+};
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -90,6 +93,7 @@ void main() {
       final bundle = _Bundle();
       final loader = MazeLevelLoader(
         bundle: bundle,
+        assets: _fixtureAssets,
         puzzles: const _Questions(),
       );
       await expectLater(loader.loadPlayable('level_99'), throwsArgumentError);
@@ -108,7 +112,11 @@ void main() {
         const _Questions(gates: 2),
         const _Questions(firstTarget: 'missing'),
       ]) {
-        final partial = MazeLevelLoader(bundle: _Bundle(), puzzles: questions);
+        final partial = MazeLevelLoader(
+          bundle: _Bundle(),
+          assets: _fixtureAssets,
+          puzzles: questions,
+        );
         await expectLater(
           partial.loadPlayable(thirdLevelId),
           throwsFormatException,
@@ -188,6 +196,7 @@ void main() {
       final progress = reopen();
       final loader = MazeLevelLoader(
         bundle: _Bundle(),
+        assets: _fixtureAssets,
         puzzles: const _Questions(),
       );
       await _showLevels(tester, progress, loader);

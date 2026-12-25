@@ -161,42 +161,118 @@ void main() {
           return 42;
         },
       );
-      for (final level in ['level_01', 'level_02']) {
+      for (final level in ['level_01', 'level_02', 'level_03', 'level_04']) {
         for (final question
             in adapter.difficultyService.getAssignedQuestionsForLevel(level)) {
+          final request = question.toRequest();
           final puzzle = (await adapter.loadPuzzleForCheckpoint(
             levelId: level,
             gateId: question.gateId,
           )).puzzle!;
-          final tiles = puzzle.answerKey.expectedSyllables;
-          PuzzleSubmissionOutcome submit(List<String> selection) =>
-              adapter.submitAnswer(
-                request: question.toRequest(),
-                puzzle: puzzle,
-                selectedSyllables: selection,
-                currentStreak: 5,
+          late final PuzzleCompletionEvent event;
+          switch (question.puzzleType) {
+            case PuzzleType.pictureMatching:
+              final wrongId = puzzle.prompt.options
+                  .firstWhere((o) => o.id != puzzle.answerKey.correctOptionId)
+                  .id;
+              expect(
+                adapter
+                    .submitAnswer(
+                      request: request,
+                      puzzle: puzzle,
+                      selectedOptionId: wrongId,
+                    )
+                    .completionEvent,
+                isNull,
               );
-          for (final wrong in [
-            <String>[],
-            [''],
-            [tiles.first],
-            [tiles.first, tiles.first],
-            tiles.reversed.toList(),
-            [...tiles, '?'],
-          ]) {
-            final invalid = submit(wrong);
-            expect(invalid.result!.isSolved, isFalse);
-            expect(invalid.completionEvent, isNull);
+              event = adapter
+                  .submitAnswer(
+                    request: request,
+                    puzzle: puzzle,
+                    selectedOptionId: puzzle.answerKey.correctOptionId,
+                    currentStreak: 5,
+                  )
+                  .completionEvent!;
+              expect(
+                adapter
+                    .submitAnswer(
+                      request: request,
+                      puzzle: puzzle,
+                      selectedOptionId: puzzle.answerKey.correctOptionId,
+                    )
+                    .completionEvent,
+                isNull,
+              );
+            case PuzzleType.wordMatching:
+              final firstPair = puzzle.answerKey.expectedPairs.entries.first;
+              final wrongRight = puzzle.prompt.rightOptions
+                  .firstWhere((r) => r.id != firstPair.value)
+                  .id;
+              expect(
+                adapter
+                    .submitAnswer(
+                      request: request,
+                      puzzle: puzzle,
+                      leftOptionId: firstPair.key,
+                      rightOptionId: wrongRight,
+                    )
+                    .completionEvent,
+                isNull,
+              );
+              PuzzleSubmissionOutcome? last;
+              for (final entry in puzzle.answerKey.expectedPairs.entries) {
+                last = adapter.submitAnswer(
+                  request: request,
+                  puzzle: puzzle,
+                  leftOptionId: entry.key,
+                  rightOptionId: entry.value,
+                  currentStreak: 5,
+                );
+              }
+              event = last!.completionEvent!;
+              expect(
+                adapter
+                    .submitAnswer(
+                      request: request,
+                      puzzle: puzzle,
+                      leftOptionId: firstPair.key,
+                      rightOptionId: firstPair.value,
+                    )
+                    .completionEvent,
+                isNull,
+              );
+            case PuzzleType.shortWordBuilding:
+            case PuzzleType.syllableOrdering:
+              final tiles = puzzle.answerKey.expectedSyllables;
+              PuzzleSubmissionOutcome submit(List<String> selection) =>
+                  adapter.submitAnswer(
+                    request: request,
+                    puzzle: puzzle,
+                    selectedSyllables: selection,
+                    currentStreak: 5,
+                  );
+              for (final wrong in [
+                <String>[],
+                [''],
+                [tiles.first],
+                [tiles.first, tiles.first],
+                tiles.reversed.toList(),
+                [...tiles, '?'],
+              ]) {
+                final invalid = submit(wrong);
+                expect(invalid.result!.isSolved, isFalse);
+                expect(invalid.completionEvent, isNull);
+              }
+              event = submit(tiles).completionEvent!;
+              expect(submit(tiles).completionEvent, isNull);
           }
-          final event = submit(tiles).completionEvent!;
           expect(event.starsEarned, 3);
           expect(event.score, 42);
           expect(event.reward!.totalScore, 42);
           expect(event.reward!.bonusHintAwarded, isTrue);
-          expect(submit(tiles).completionEvent, isNull);
         }
       }
-      expect(calls, 6);
+      expect(calls, 12);
     },
   );
 }

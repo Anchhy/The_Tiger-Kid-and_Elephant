@@ -14,9 +14,11 @@ void main() {
   const service = PuzzleDifficultyService();
   final repository = KhmerPuzzleRepository();
   final adapter = PuzzleIntegrationAdapter(repository: repository);
-  const expected = {
-    'level_01': ['ta', 'hand', 'cow'],
+  const expected = <String, List<String?>>{
+    'level_01': ['cow', null, 'ta'],
     'level_02': ['monkey', 'star', 'forest'],
+    'level_03': ['mountain', 'flower', 'rain'],
+    'level_04': ['bicycle', null, 'book'],
   };
 
   setUpAll(() async {
@@ -28,19 +30,46 @@ void main() {
   });
 
   test(
-    'Village Trail matches the active maze gates and curated tiles',
+    'Village Trail configures diverse beginner G1-G3 modes matching maze gates',
     () async {
       final gates = villageTrailLevel.puzzleGates;
       final questions = service.getAssignedQuestionsForLevel(firstLevelId);
       expect(questions.map((q) => q.gateId), gates.map((g) => g.gateId));
-      for (final (index, gate) in gates.indexed) {
-        final item = await repository.getByIdOrThrow(
-          questions[index].targetVocabularyId,
-        );
-        expect(item.khmerWord, gate.formedWord);
-        expect(item.formationTiles, gate.targetTiles);
-        expect(item.isSingleSyllable, isTrue);
-      }
+      expect(questions.map((q) => q.puzzleType), [
+        PuzzleType.pictureMatching,
+        PuzzleType.wordMatching,
+        PuzzleType.shortWordBuilding,
+      ]);
+      expect(questions.map((q) => q.category).toSet(), hasLength(3));
+      expect(
+        questions.every((q) => q.difficulty == PuzzleDifficulty.easy),
+        isTrue,
+      );
+      final g1 = await repository.getByIdOrThrow(
+        questions[0].targetVocabularyId!,
+      );
+      final g3 = await repository.getByIdOrThrow(
+        questions[2].targetVocabularyId!,
+      );
+      expect(g1.isSingleSyllable, isTrue);
+      expect(g1.hasImage, isTrue);
+      expect(g3.isSingleSyllable, isTrue);
+      expect(g3.supportsShortWordBuilding, isTrue);
+    },
+  );
+
+  test(
+    'Jungle Trail gates align with curated Level 3 Khmer puzzle assignments',
+    () async {
+      final jungle = testLevel(thirdLevelId);
+      final gates = jungle.puzzleGates;
+      final questions = service.getAssignedQuestionsForLevel(thirdLevelId);
+      expect(questions.map((q) => q.gateId), gates.map((g) => g.gateId));
+      final g1Item = await repository.getByIdOrThrow(
+        questions.first.targetVocabularyId!,
+      );
+      expect(g1Item.khmerWord, gates.first.formedWord);
+      expect(g1Item.formationTiles, gates.first.targetTiles);
     },
   );
 
@@ -54,19 +83,25 @@ void main() {
         expect(question.levelId, entry.key);
         expect(question.gateId, 'G${index + 1}');
         expect(question.order, index + 1);
-        expect(seen.add(question.targetVocabularyId), isTrue);
+        if (question.targetVocabularyId case final targetId?) {
+          expect(seen.add(targetId), isTrue);
+        }
         expect(
           question.difficulty,
           entry.key == 'level_01'
               ? PuzzleDifficulty.easy
               : PuzzleDifficulty.medium,
         );
-        expect(
-          question.puzzleType,
-          question.targetVocabularyId == 'forest'
-              ? PuzzleType.syllableOrdering
-              : PuzzleType.shortWordBuilding,
-        );
+        final expectedType = switch ((entry.key, question.gateId)) {
+          ('level_01', 'G1') ||
+          ('level_04', 'G1') => PuzzleType.pictureMatching,
+          ('level_01', 'G2') || ('level_04', 'G2') => PuzzleType.wordMatching,
+          ('level_02', 'G3') ||
+          ('level_03', 'G3') ||
+          ('level_04', 'G3') => PuzzleType.syllableOrdering,
+          _ => PuzzleType.shortWordBuilding,
+        };
+        expect(question.puzzleType, expectedType);
         final restored = PuzzleAssignment.fromJson(
           jsonDecode(jsonEncode(question)),
         );
@@ -103,20 +138,64 @@ void main() {
     for (final (index, target) in entry.value.indexed) {
       final gateId = 'G${index + 1}';
       test(
-        '$levelId $gateId loads verified $target and accepts its tiles',
+        '$levelId $gateId loads verified ${target ?? 'food pairs'} and validates cleanly',
         () async {
-          final item = await repository.getByIdOrThrow(target);
           final request = service.buildRequestForCheckpoint(
             levelId: levelId,
             gateId: gateId,
           )!;
           expect(request.levelId, levelId);
-          expect(request.category, item.category);
-          expect(request.difficulty, item.difficulty);
-          expect(request.configuration.targetVocabularyId, target);
           expect(request.configuration.onlyVerifiedSpelling, isTrue);
           expect(request.configuration.onlyVerifiedMeaning, isTrue);
           expect(request.configuration.requireVerifiedSyllables, isTrue);
+
+          final outcome = await adapter.loadPuzzleForCheckpoint(
+            levelId: levelId,
+            gateId: gateId,
+          );
+          expect(outcome.isSuccess, isTrue, reason: outcome.error?.message);
+          final puzzle = outcome.puzzle!;
+          final ordered = await adapter.loadPuzzleForCheckpoint(
+            levelId: levelId,
+            checkpointOrder: index + 1,
+          );
+          expect(ordered.puzzle?.type, request.puzzleType);
+          final prompt = outcome.presentation!;
+          expect(prompt.type, request.puzzleType);
+          expect(prompt.difficulty, request.difficulty);
+          if (target != null) {
+            expect(prompt.puzzleId, isNot(contains(target)));
+          }
+
+          if (request.puzzleType == PuzzleType.wordMatching) {
+            expect(request.configuration.targetVocabularyId, isNull);
+            final expectedPairs = levelId == 'level_01' ? 3 : 4;
+            expect(prompt.options, hasLength(expectedPairs));
+            expect(prompt.rightOptions, hasLength(expectedPairs));
+            PuzzleSubmissionOutcome? finalOutcome;
+            for (final pair in puzzle.answerKey.expectedPairs.entries) {
+              finalOutcome = adapter.submitAnswer(
+                request: request,
+                puzzle: puzzle,
+                leftOptionId: pair.key,
+                rightOptionId: pair.value,
+              );
+            }
+            expect(finalOutcome?.completionEvent?.isPassed, isTrue);
+            expect(finalOutcome?.completionEvent?.levelId, levelId);
+            return;
+          }
+
+          final item = await repository.getByIdOrThrow(target!);
+          expect(request.category, item.category);
+          expect(
+            service.getSettings(request.difficulty).allowedVocabularyTiers,
+            contains(item.difficulty),
+          );
+          if (levelId != 'level_03') {
+            expect(request.difficulty, item.difficulty);
+          }
+          expect(request.configuration.targetVocabularyId, target);
           expect(item.verification.isSpellingVerified, isTrue);
           expect(item.verification.isMeaningVerified, isTrue);
           expect(item.verification.areSyllablesVerified, isTrue);
@@ -131,6 +210,29 @@ void main() {
           expect(item.definitionKm, isNotEmpty);
           // A substring check would misidentify តា inside ម្តាយ as an answer.
           expect(item.definitionKm, isNot(item.khmerWord));
+          expect(
+            (await rootBundle.load(item.imagePath)).lengthInBytes,
+            greaterThan(0),
+          );
+          expect(puzzle.targetVocabulary.id, target);
+          expect(ordered.puzzle?.targetVocabulary.id, target);
+
+          if (request.puzzleType == PuzzleType.pictureMatching) {
+            expect(prompt.promptImagePath, item.imagePath);
+            expect(
+              prompt.options,
+              hasLength(service.getSettings(request.difficulty).optionCount),
+            );
+            expect(prompt.rightOptions, isEmpty);
+            final submit = adapter.submitAnswer(
+              request: request,
+              puzzle: puzzle,
+              selectedOptionId: puzzle.answerKey.correctOptionId,
+            );
+            expect(submit.completionEvent?.isPassed, isTrue);
+            expect(submit.completionEvent?.levelId, levelId);
+            return;
+          }
 
           final short = request.puzzleType == PuzzleType.shortWordBuilding;
           final tiles = short ? item.formationTiles : item.syllables;
@@ -140,28 +242,7 @@ void main() {
             expect(item.supportsSyllableOrdering, isTrue);
           }
           expect(tiles.join(), item.khmerWord);
-          expect(
-            (await rootBundle.load(item.imagePath)).lengthInBytes,
-            greaterThan(0),
-          );
 
-          final outcome = await adapter.loadPuzzleForCheckpoint(
-            levelId: levelId,
-            gateId: gateId,
-          );
-          expect(outcome.isSuccess, isTrue, reason: outcome.error?.message);
-          final puzzle = outcome.puzzle!;
-          expect(puzzle.targetVocabulary.id, target);
-          final ordered = await adapter.loadPuzzleForCheckpoint(
-            levelId: levelId,
-            checkpointOrder: index + 1,
-          );
-          expect(ordered.puzzle?.targetVocabulary.id, target);
-
-          final prompt = outcome.presentation!;
-          expect(prompt.type, request.puzzleType);
-          expect(prompt.difficulty, request.difficulty);
-          expect(prompt.puzzleId, isNot(contains(target)));
           expect(prompt.promptText, item.englishMeaning);
           expect(prompt.options, isEmpty);
           expect(prompt.rightOptions, isEmpty);
@@ -194,10 +275,10 @@ void main() {
   test(
     'missing, conflicting or unknown checkpoint keys fail without clamping',
     () async {
-      expect(service.getAssignedQuestionsForLevel('level_04'), isEmpty);
+      expect(service.getAssignedQuestionsForLevel('level_05'), isEmpty);
       for (final (levelId, gateId, order) in <(String, String?, int?)>[
         ('', 'G1', null),
-        ('level_04', 'G1', null),
+        ('level_05', 'G1', null),
         ('oops1', 'G1', null),
         ('level_01', '', null),
         ('level_02', 'G4', null),
@@ -205,6 +286,10 @@ void main() {
         ('level_02', null, null),
         ('level_02', null, 0),
         ('level_01', null, 4),
+        ('level_03', 'G4', null),
+        ('level_03', null, 4),
+        ('level_04', 'G4', null),
+        ('level_04', null, 4),
         ('level_01', 'G1', 2),
         ('level_02', 'bad', 1),
       ]) {
@@ -234,9 +319,6 @@ void main() {
       tester.view.physicalSize = size;
       for (final levelId in expected.keys) {
         for (final question in service.getAssignedQuestionsForLevel(levelId)) {
-          final item = await repository.getByIdOrThrow(
-            question.targetVocabularyId,
-          );
           await tester.pumpWidget(
             MaterialApp(
               locale: khmerLocale,
@@ -251,10 +333,28 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          expect(find.text(item.definitionKm), findsOneWidget);
-          expect(find.text(item.khmerWord), findsNothing);
-          expect(find.byKey(const ValueKey('bank_0')), findsOneWidget);
-          expect(find.text('ពិនិត្យចម្លើយ'), findsOneWidget);
+          switch (question.puzzleType) {
+            case PuzzleType.pictureMatching:
+              expect(find.byType(PictureMatchingWidget), findsOneWidget);
+              expect(find.text('ដាក់ចម្លើយ'), findsOneWidget);
+            case PuzzleType.wordMatching:
+              expect(find.byType(WordMatchingWidget), findsOneWidget);
+              expect(
+                find.text(
+                  'គូដែលបានផ្គូផ្គង: ០/${levelId == 'level_01' ? '៣' : '៤'}',
+                ),
+                findsOneWidget,
+              );
+            case PuzzleType.shortWordBuilding:
+            case PuzzleType.syllableOrdering:
+              final item = await repository.getByIdOrThrow(
+                question.targetVocabularyId!,
+              );
+              expect(find.text(item.definitionKm), findsOneWidget);
+              expect(find.text(item.khmerWord), findsNothing);
+              expect(find.byKey(const ValueKey('bank_0')), findsOneWidget);
+              expect(find.text('ពិនិត្យចម្លើយ'), findsOneWidget);
+          }
         }
       }
     }

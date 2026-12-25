@@ -56,21 +56,34 @@ class SyllableOrderingGenerator {
           )
           .toList(growable: false);
 
-      final preferred = eligible
+      final allowedTier = eligible
+          .where(
+            (item) => settings.allowedVocabularyTiers.contains(item.difficulty),
+          )
+          .toList(growable: false);
+      final preferred = allowedTier
           .where((item) => item.difficulty == difficulty)
           .toList(growable: false);
-      final basePool = preferred.isNotEmpty
-          ? preferred
-          : eligible
-                .where(
-                  (item) =>
-                      settings.allowedVocabularyTiers.contains(item.difficulty),
-                )
-                .toList(growable: false);
-      final nonExcluded = basePool
+      final nonExcludedPreferred = preferred
           .where((item) => !excludeVocabularyIds.contains(item.id))
           .toList(growable: false);
-      final allowed = nonExcluded.isNotEmpty ? nonExcluded : basePool;
+      final nonExcludedAllowed = allowedTier
+          .where((item) => !excludeVocabularyIds.contains(item.id))
+          .toList(growable: false);
+      final nonExcludedEligible = eligible
+          .where((item) => !excludeVocabularyIds.contains(item.id))
+          .toList(growable: false);
+      final allowed = nonExcludedPreferred.isNotEmpty
+          ? nonExcludedPreferred
+          : (nonExcludedAllowed.isNotEmpty
+                ? nonExcludedAllowed
+                : (nonExcludedEligible.isNotEmpty
+                      ? nonExcludedEligible
+                      : (preferred.isNotEmpty
+                            ? preferred
+                            : (allowedTier.isNotEmpty
+                                  ? allowedTier
+                                  : eligible))));
 
       if (allowed.isEmpty) {
         throw PuzzleGenerationException(

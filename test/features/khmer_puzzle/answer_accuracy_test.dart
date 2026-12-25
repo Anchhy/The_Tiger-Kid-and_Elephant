@@ -55,7 +55,7 @@ void main() {
   test('all bundled words, aliases, hints and tile combinations', () async {
     final items = await repo.getAllVocabulary();
     expect(items, hasLength(65));
-    expect(items.where((v) => v.formationTiles.isNotEmpty), hasLength(20));
+    expect(items.where((v) => v.formationTiles.isNotEmpty), hasLength(21));
     final images = PictureMatchingGenerator(random: Random(21));
     for (final item in items) {
       final word = item.khmerWord;
