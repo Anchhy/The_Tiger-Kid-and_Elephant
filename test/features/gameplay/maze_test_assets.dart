@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:flame/components.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tiger_kid_elephant/features/gameplay/character_sprites.dart';
+import 'package:tiger_kid_elephant/features/gameplay/components/maze_art.dart';
 import 'package:tiger_kid_elephant/features/gameplay/config/level_config.dart';
 import 'package:tiger_kid_elephant/features/gameplay/config/maze_level_loader.dart';
+import 'package:tiger_kid_elephant/features/gameplay/maze_skin.dart';
 
 /// Reads a level's maze file straight from disk, through the same parser and
 /// checks the game uses.
@@ -31,6 +33,7 @@ void preloadTestLevels() {
 Future<void> loadMazeSprites(WidgetTester tester) async {
   preloadTestLevels();
   await tester.runAsync(() async {
+    await Future.wait(MazeSkin.values.map(MazeArt.load));
     for (final image in [
       CharacterSprites.kidReadMap,
       ...CharacterSprites.kidWalk,

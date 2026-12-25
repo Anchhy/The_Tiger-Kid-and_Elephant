@@ -1,27 +1,29 @@
 import 'dart:async';
 
 import 'package:flame/components.dart';
+import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../khmer_puzzle/integration/puzzle_completion_event.dart';
 import '../khmer_puzzle/integration/puzzle_request.dart';
-import '../khmer_puzzle/models/puzzle_enums.dart';
-import '../khmer_puzzle/services/puzzle_difficulty_service.dart';
 import 'ai/tiger_brain.dart';
 import 'ai/tiger_difficulty.dart';
 import 'ai/tiger_navigator.dart';
 import 'collision/wall_map.dart';
 import 'components/elephant_goal_component.dart';
 import 'components/kid_component.dart';
+import 'components/maze_art.dart';
 import 'components/maze_scenery.dart';
 import 'components/tiger_component.dart';
 import 'config/level_config.dart';
 import 'config/maze_level_loader.dart';
+import 'config/playable_maze.dart';
 import 'input/kid_input_game.dart';
 import 'level_outcome_events.dart';
 import 'level_theme.dart';
+import 'maze_skin.dart';
 import 'movement/movement_state.dart';
 import 'session/gameplay_session.dart';
 
@@ -33,8 +35,7 @@ typedef PuzzleLauncher =
 typedef LevelGameFactory =
     FlameGame Function(String levelId, PuzzleLauncher requestPuzzle);
 
-/// Whether [levelId] has a maze file. Load it with
-/// `MazeLevelLoader.instance.load` before creating its game.
+/// Whether [levelId] has a shipped maze file registered in the loader.
 bool hasPlayableLevel(String levelId) =>
     MazeLevelLoader.instance.hasLevel(levelId);
 
@@ -53,21 +54,34 @@ class VillageTrailGame extends KidMovementGame
     required PuzzleLauncher requestPuzzle,
     LevelConfig? level,
     LevelTheme? previewTheme,
-  }) => VillageTrailGame._(
-    levelId,
-    level ?? MazeLevelLoader.instance.levelFor(levelId),
+  }) => VillageTrailGame.fromMaze(
+    PlayableMaze(
+      levelId,
+      level ?? MazeLevelLoader.instance.levelFor(levelId),
+      allowProfileFallback: true,
+    ),
     requestPuzzle,
-    previewTheme ?? LevelTheme.forLevel(levelId),
+    previewTheme: previewTheme,
   );
 
-  VillageTrailGame._(this.levelId, this._level, this._requestPuzzle, this.theme)
-    : super(
-        movement: MovementState(cornerAssist: _tileSize * _cornerAssist),
-        camera: CameraComponent.withFixedResolution(
-          width: _level.cols * _tileSize,
-          height: _level.rows * _tileSize,
-        ),
-      ) {
+  VillageTrailGame.fromMaze(
+    PlayableMaze maze,
+    this._requestPuzzle, {
+    LevelTheme? previewTheme,
+  }) : levelId = maze.id,
+       _level = maze.level,
+       _requests = maze.requests,
+       skin = previewTheme == null
+           ? MazeSkin.forLevel(maze.level.levelNumber)
+           : null,
+       theme = previewTheme ?? LevelTheme.forLevel(maze.id),
+       super(
+         movement: MovementState(cornerAssist: _tileSize * _cornerAssist),
+         camera: CameraComponent.withFixedResolution(
+           width: maze.level.cols * _tileSize,
+           height: maze.level.rows * _tileSize,
+         ),
+       ) {
     camera.viewfinder.anchor = Anchor.topLeft;
   }
 
@@ -77,11 +91,15 @@ class VillageTrailGame extends KidMovementGame
   /// Up to 30% of a tile: enough to line the Kid up with a side corridor it
   /// is pushing towards, not enough to pull it round a solid wall.
   static const _cornerAssist = 0.3;
-  static const _lessons = {'G1': 'family', 'G2': 'food', 'G3': 'animals'};
 
   final String levelId;
   final LevelTheme theme;
+  final MazeSkin? skin;
   MazeScenery? _scenery;
+  MazeEffects? _effects;
+  final _dragAccum = Vector2.zero();
+  double _dragHeldSeconds = 0;
+  double _swipeRemainingSeconds = 0;
   final PuzzleLauncher _requestPuzzle;
   final _clearedGates = ValueNotifier<int>(0);
   final _puzzleScore = ValueNotifier<int>(0);
@@ -90,9 +108,9 @@ class VillageTrailGame extends KidMovementGame
   final _tigerOnlyWalls = <WallRect>[];
   late final _safeCells = _level.safeCells;
   final _lockedPaths = <GridCoord, RectangleComponent>{};
-  final _markers = <KhmerPuzzleGateConfig, SpriteComponent>{};
+  final _markers = <KhmerPuzzleGateConfig, PositionComponent>{};
   final _rewardedPuzzles = <String>{};
-  final _requests = <String, PuzzleRequest>{};
+  final Map<String, PuzzleRequest> _requests;
   final _solved = <KhmerPuzzleGateConfig>{};
   KhmerPuzzleGateConfig? _occupiedGate;
   bool _openingPuzzle = false;
@@ -109,7 +127,7 @@ class VillageTrailGame extends KidMovementGame
   World get gameplayScene => world;
 
   @override
-  Color backgroundColor() => theme.background;
+  Color backgroundColor() => skin?.dark ?? theme.background;
 
   static Vector2 _center(GridCoord cell) =>
       Vector2((cell.col + 0.5) * _tileSize, (cell.row + 0.5) * _tileSize);
@@ -130,14 +148,13 @@ class VillageTrailGame extends KidMovementGame
   Future<void> onLoad() async {
     await super.onLoad();
 
-    _level.validateMaze();
-    for (final gate in _level.puzzleGates) {
-      final request = _puzzleRequestFor(gate);
-      request.validate();
-      _requests[gate.gateId] = request;
-    }
     final grid = _level.buildTypedGrid();
-    if (theme != LevelTheme.classic) {
+    MazeArt? art;
+    if (skin case final appearance?) {
+      await MazeArt.load(appearance);
+      art = MazeArt(appearance, _level);
+      world.add(_scenery = MazeScenery(grid, theme, _tileSize, art: art));
+    } else if (theme != LevelTheme.classic) {
       world.add(_scenery = MazeScenery(grid, theme, _tileSize));
     }
     for (var row = 0; row < _level.rows; row++) {
@@ -158,7 +175,7 @@ class VillageTrailGame extends KidMovementGame
           runStart = -1;
         }
       }
-      if (theme != LevelTheme.classic) continue;
+      if (_scenery != null) continue;
       for (var col = 0; col < _level.cols; col++) {
         final cell = GridCoord(row, col);
         final isWall = grid[row][col] == MazeTileType.wall;
@@ -177,22 +194,39 @@ class VillageTrailGame extends KidMovementGame
     // Safe zones and alcoves are open to the Kid but solid to the Tigers.
     _tigerOnlyWalls.addAll(_safeCells.map(_bounds));
 
-    _checkpointArt = await Sprite.load('levels/level_stele_checkpoint.png');
+    if (skin == null) {
+      _checkpointArt = await Sprite.load('levels/level_stele_checkpoint.png');
+    }
     for (final gate in _level.puzzleGates) {
       _lockGate(gate);
     }
     _updateWalls();
 
     attachKid(
-      Kid(movement: movement, initialPosition: _center(_level.kidSpawn)),
+      Kid(
+        movement: movement,
+        initialPosition: _center(_level.kidSpawn),
+        poses: art?.kidPoses(),
+      ),
     );
-    setElephantGoal(ElephantGoal(position: _center(_level.elephantGoal)));
+    setElephantGoal(
+      ElephantGoal(
+        position: _center(_level.elephantGoal),
+        sprite: art?.sprite('elephant_idle'),
+        targetHeight: art == null ? 110 : 122,
+      ),
+    );
     // Keep the one-shot goal detector idle until every gate is solved.
     elephantGoal!.visitor = null;
     for (final tiger in _level.tigers) {
       addTiger(
         Tiger(
           position: _center(tiger.spawnLocation),
+          targetHeight: art == null ? 72 : 126,
+          walkFrames: art == null
+              ? null
+              : [art.sprite('tiger_idle'), art.sprite('tiger_step')],
+          facesLeft: art != null,
           brain: TigerBrain(
             // Level tuning plus the fairness cap (the Kid can always walk
             // away from a chase).
@@ -218,16 +252,35 @@ class VillageTrailGame extends KidMovementGame
         ),
       );
     }
+    if (art != null) {
+      final effects = _effects = MazeEffects(
+        art: art,
+        kid: kid!,
+        tigers: tigers,
+        allGatesSolved: () => _solved.length == gateCount,
+      );
+      world.add(effects);
+      world.add(
+        MazeForegroundEffects(
+          art: art,
+          effects: effects,
+          tigers: tigers,
+          allGatesSolved: () => _solved.length == gateCount,
+        ),
+      );
+    }
   }
 
   void _lockGate(KhmerPuzzleGateConfig gate) {
-    final marker = SpriteComponent(
-      sprite: _checkpointArt,
-      position: _center(gate.location),
-      anchor: Anchor.center,
-      size: Vector2(72, 93),
-      priority: -1,
-    );
+    final marker = skin != null
+        ? ScrollMarker(_center(gate.location))
+        : SpriteComponent(
+            sprite: _checkpointArt,
+            position: _center(gate.location),
+            anchor: Anchor.center,
+            size: Vector2(72, 93),
+            priority: -1,
+          );
     _markers[gate] = marker;
     world.add(marker);
     for (final path in gate.tilesToReveal) {
@@ -236,8 +289,9 @@ class VillageTrailGame extends KidMovementGame
           position: _center(path),
           anchor: Anchor.center,
           size: Vector2.all(_tileSize - 2),
-          priority: 1,
-          paint: Paint()..color = theme.locked,
+          priority: skin == null ? 1 : -2,
+          paint: Paint()
+            ..color = skin?.dark.withValues(alpha: .58) ?? theme.locked,
         );
         world.add(cover);
         return cover;
@@ -248,6 +302,8 @@ class VillageTrailGame extends KidMovementGame
   @override
   void retry() {
     super.retry();
+    _swipeRemainingSeconds = 0;
+    _effects?.reset();
     elephantGoal?.visitor = null;
     _occupiedGate = null;
     _openingPuzzle = false;
@@ -282,9 +338,91 @@ class VillageTrailGame extends KidMovementGame
   }
 
   @override
+  void onDragStart(DragStartEvent event) {
+    super.onDragStart(event);
+    if (skin == null) return;
+    _dragAccum.setZero();
+    _dragHeldSeconds = 0;
+    _swipeRemainingSeconds = 0;
+    movement.clearDrag();
+  }
+
+  @override
+  void onDragUpdate(DragUpdateEvent event) {
+    if (paused) return;
+    if (skin == null) {
+      super.onDragUpdate(event);
+      return;
+    }
+    _dragAccum.add(event.canvasDelta);
+    movement.setDragDelta(_dragAccum.x, _dragAccum.y);
+  }
+
+  @override
+  void onDragEnd(DragEndEvent event) {
+    if (skin != null &&
+        movement.hasDrag &&
+        _dragHeldSeconds < 0.26 &&
+        _dragAccum.length > 24) {
+      super.onDragEnd(event);
+      // Re-apply swipe vector for the remainder of one tile step.
+      final remaining = (_tileSize / movement.walkSpeed) - _dragHeldSeconds;
+      if (remaining > 0) {
+        movement.setDragDelta(_dragAccum.x, _dragAccum.y);
+        _swipeRemainingSeconds = remaining;
+        return;
+      }
+    }
+    _swipeRemainingSeconds = 0;
+    super.onDragEnd(event);
+  }
+
+  @override
+  void onDragCancel(DragCancelEvent event) {
+    _swipeRemainingSeconds = 0;
+    super.onDragCancel(event);
+  }
+
+  @override
+  void pauseEngine() {
+    _swipeRemainingSeconds = 0;
+    super.pauseEngine();
+  }
+
+  /// Clears any active movement or swipe input (used by the Wait control).
+  void stopMovement() {
+    _swipeRemainingSeconds = 0;
+    movement.clear();
+  }
+
+  @override
   void update(double dt) {
     if (paused || _openingPuzzle) return;
+    if (skin != null) {
+      if (isDragged && movement.hasDrag) {
+        _dragHeldSeconds += dt;
+      } else if (_swipeRemainingSeconds > 0) {
+        if (movement.pressedDirections.isNotEmpty || !movement.hasDrag) {
+          _swipeRemainingSeconds = 0;
+        } else if (dt >= _swipeRemainingSeconds) {
+          final slice = _swipeRemainingSeconds;
+          _swipeRemainingSeconds = 0;
+          super.update(slice);
+          movement.clearDrag();
+          final rest = dt - slice;
+          if (rest > 0) super.update(rest);
+          _checkGates();
+          return;
+        } else {
+          _swipeRemainingSeconds -= dt;
+        }
+      }
+    }
     super.update(dt);
+    _checkGates();
+  }
+
+  void _checkGates() {
     final player = kid;
     if (!isPlaying || player == null || !player.isMounted) {
       return;
@@ -300,31 +438,6 @@ class VillageTrailGame extends KidMovementGame
       return;
     }
     _occupiedGate = null;
-  }
-
-  /// The puzzle a gate asks for.
-  ///
-  /// * Village Trail keeps its own matching rounds.
-  /// * Other levels use the question the puzzle module assigned to the gate.
-  /// * A gate with no assigned question (a level whose curated questions are
-  ///   not written yet) gets a puzzle built from the puzzle module's profile
-  ///   for the level, so the level still loads and plays. An assigned
-  ///   question always takes precedence.
-  PuzzleRequest _puzzleRequestFor(KhmerPuzzleGateConfig gate) {
-    if (levelId == firstLevelId) {
-      return PuzzleRequest(
-        levelId: levelId,
-        puzzleType: PuzzleType.wordMatching,
-        difficulty: PuzzleDifficulty.easy,
-        category: _lessons[gate.gateId],
-      );
-    }
-    const service = PuzzleDifficultyService();
-    return service.buildRequestForCheckpoint(
-          levelId: levelId,
-          gateId: gate.gateId,
-        ) ??
-        service.buildRequestForLevel(levelId: levelId);
   }
 
   Future<void> _openGate(KhmerPuzzleGateConfig gate) async {
@@ -352,6 +465,8 @@ class VillageTrailGame extends KidMovementGame
       }
       _solved.add(gate);
       _markers[gate]?.removeFromParent();
+      _effects?.collect(gate.location);
+      kid?.celebrate();
       for (final cell in gate.tilesToReveal) {
         _lockedPaths.remove(cell)?.removeFromParent();
       }

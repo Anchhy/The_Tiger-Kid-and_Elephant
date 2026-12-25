@@ -3,11 +3,12 @@ import 'dart:convert';
 const firstLevelId = 'level_01';
 const secondLevelId = 'level_02';
 const thirdLevelId = 'level_03';
+const fourthLevelId = 'level_04';
 const levelIds = [
   firstLevelId,
   secondLevelId,
   thirdLevelId,
-  'level_04',
+  fourthLevelId,
   'level_05',
 ];
 

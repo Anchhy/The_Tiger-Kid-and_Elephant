@@ -53,6 +53,7 @@ class PuzzleCompletionEvent {
   factory PuzzleCompletionEvent.fromResult({
     required String levelId,
     required PuzzleResult result,
+    String? roundVocabularyId,
     required bool isCompleted,
     int? score,
     int? starsEarned,
@@ -63,7 +64,7 @@ class PuzzleCompletionEvent {
       puzzleId: result.puzzleId,
       puzzleType: result.puzzleType,
       difficulty: result.difficulty,
-      vocabularyId: result.vocabularyId,
+      vocabularyId: roundVocabularyId ?? result.vocabularyId,
       isCompleted: isCompleted,
       isCorrect: result.isSolved,
       attempts: result.attempts,

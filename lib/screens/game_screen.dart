@@ -11,9 +11,12 @@ import '../features/khmer_puzzle/khmer_puzzle.dart';
 import '../l10n/khmer.dart';
 import '../services/game_audio.dart';
 import '../ui/direction_pad.dart';
+import '../ui/feedback_pop.dart';
 import '../ui/game_theme.dart';
 import '../ui/gameplay_hud.dart';
 import '../ui/level_result_dialog.dart';
+import '../ui/maze_layout.dart';
+import '../ui/sound_toggle.dart';
 
 typedef SaveLevelVictory = Future<void> Function(String levelId, {int? score});
 
@@ -47,6 +50,7 @@ class _GameScreenState extends State<GameScreen> {
   String? _puzzleMessage;
   bool? _puzzleCorrect;
   bool _userPaused = false;
+  Timer? _feedbackTimer;
 
   String get _levelTitle {
     final levelNumber = int.tryParse(widget.levelId.split('_').last);
@@ -101,6 +105,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _endAttempt() {
+    _feedbackTimer?.cancel();
     final game = _game;
     if (game is VillageTrailGame) game.clearedGates.removeListener(_gateOpened);
     unawaited(_outcomeSubscription?.cancel());
@@ -124,6 +129,41 @@ class _GameScreenState extends State<GameScreen> {
     } else {
       _resumeGame();
     }
+  }
+
+  Future<void> _confirmRestart() async {
+    AudioScope.play(context, GameCue.tap);
+    final restart = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: parchment,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: sandstoneGold, width: 2),
+        ),
+        title: const Text('ចាប់ផ្ដើមកម្រិតនេះម្ដងទៀត?'),
+        content: const Text(
+          'ពិន្ទុនិងពាក្យក្នុងជុំនេះនឹងត្រូវកំណត់ឡើងវិញ។\nRestart this attempt and reset its score and scrolls?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              AudioScope.play(context, GameCue.tap);
+              Navigator.pop(context, false);
+            },
+            child: const Text('បោះបង់ • Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('ចាប់ផ្ដើមម្ដងទៀត • Restart'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || restart != true || !_userPaused) return;
+    AudioScope.play(context, GameCue.retry);
+    _endAttempt();
+    setState(_startAttempt);
   }
 
   Future<void> _showResult(Object attempt, LevelOutcome outcome) async {
@@ -161,6 +201,7 @@ class _GameScreenState extends State<GameScreen> {
       barrierDismissible: false,
       builder: (_) => LevelResultDialog(
         levelTitle: _levelTitle,
+        skin: game is VillageTrailGame ? game.skin : null,
         outcome: outcome,
         score: score,
         nextUnlock: widget.nextUnlock,
@@ -236,19 +277,46 @@ class _GameScreenState extends State<GameScreen> {
     final shouldResume = !game.paused;
     game.pauseEngine();
     PuzzleCompletionEvent? completion;
+    final skin = game is VillageTrailGame ? game.skin : null;
+    final puzzle = KhmerPuzzleScreen.fromRequest(
+      request: request,
+      adapter: widget.puzzleAdapter,
+      onCompletionEvent: (event) => completion ??= event,
+      completionActionLabel: 'ត្រឡប់ទៅផ្លូវខ្វាត់ខ្វែង',
+    );
     final route = MaterialPageRoute<void>(
       builder: (_) => Theme(
         data: puzzleTheme(
           game is VillageTrailGame ? game.theme : LevelTheme.classic,
+          skin: skin,
         ),
-        child: KhmerPuzzleScreen.fromRequest(
-          request: request,
-          adapter: widget.puzzleAdapter,
-          onCompletionEvent: (event) => completion ??= event,
-          completionActionLabel: 'ត្រឡប់ទៅផ្លូវខ្វាត់ខ្វែង',
-        ),
+        child: skin == null
+            ? puzzle
+            : ColoredBox(
+                color: skin.dark,
+                child: SafeArea(
+                  minimum: const EdgeInsets.all(8),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 820),
+                      child: FeedbackPop(
+                        celebrate: false,
+                        child: Container(
+                          decoration: mazePanel(skin, radius: 20),
+                          padding: const EdgeInsets.all(2),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(17),
+                            child: puzzle,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
       ),
     );
+    _feedbackTimer?.cancel();
     setState(() {
       _puzzleRoute = route;
       _puzzleMessage = null;
@@ -273,6 +341,13 @@ class _GameScreenState extends State<GameScreen> {
           _ => 'អស់ឱកាសហើយ។ ចាកចេញពីច្រក រួចដើរចូលវិញដើម្បីសាកម្ដងទៀត។',
         };
       });
+      if (skin != null) {
+        _feedbackTimer = Timer(const Duration(seconds: 4), () {
+          if (mounted && _attempt == attempt) {
+            setState(() => _puzzleMessage = null);
+          }
+        });
+      }
       return result;
     } finally {
       if (mounted && attempt == _attempt && gameRoute?.isActive == true) {
@@ -287,8 +362,15 @@ class _GameScreenState extends State<GameScreen> {
     final game = _game;
     final maze = game is VillageTrailGame ? game : null;
     final theme = maze?.theme ?? LevelTheme.classic;
+    final skin = maze?.skin;
     final blocked = _puzzleRoute != null || _levelOutcome != null;
     final navigator = Navigator.of(context);
+
+    void leaveLevel() {
+      AudioScope.play(context, GameCue.tap);
+      navigator.maybePop();
+    }
+
     final gameWidget = GameWidget<FlameGame>(
       key: GlobalObjectKey(_attempt),
       game: game,
@@ -303,13 +385,22 @@ class _GameScreenState extends State<GameScreen> {
     );
     final board = DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFF86754D),
+        color: skin == null ? const Color(0xFF86754D) : sandstoneGold,
         borderRadius: BorderRadius.circular(12),
+        boxShadow: skin == null
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x66000000),
+                  offset: Offset(0, 4),
+                  blurRadius: 10,
+                ),
+              ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(2),
+        padding: const EdgeInsets.all(2.5),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(9.5),
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -326,7 +417,7 @@ class _GameScreenState extends State<GameScreen> {
                     ),
                   ),
                 ),
-              if (_userPaused && !blocked)
+              if (skin == null && _userPaused && !blocked)
                 const IgnorePointer(
                   child: ColoredBox(
                     color: Color(0x9910281D),
@@ -365,112 +456,189 @@ class _GameScreenState extends State<GameScreen> {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            const Image(
-              image: AssetImage(templeBackground),
-              fit: BoxFit.cover,
-              excludeFromSemantics: true,
-            ),
-            ColoredBox(
-              color: theme == LevelTheme.classic
-                  ? const Color(0xE810281D)
-                  : theme.background.withValues(alpha: .91),
-            ),
-            SafeArea(
-              minimum: const EdgeInsets.all(8),
-              child: Column(
-                children: [
-                  GameplayHud(
-                    levelTitle: theme == LevelTheme.classic
-                        ? _levelTitle
-                        : '$_levelTitle • ${theme.label}',
-                    paused: _userPaused,
-                    onBack: !blocked && navigator.canPop()
-                        ? () {
-                            AudioScope.play(context, GameCue.tap);
-                            navigator.maybePop();
-                          }
-                        : null,
-                    onPauseToggle: blocked ? null : _togglePause,
-                    clearedGates: maze?.clearedGates,
-                    gateCount: maze?.gateCount ?? 0,
-                    puzzleScore: maze?.puzzleScore,
-                    lives: maze?.remainingLives,
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        if (game is! KidMovementGame) return playfield;
-                        final landscape =
-                            MediaQuery.orientationOf(context) ==
-                            Orientation.landscape;
-                        final pad = DirectionPad(
-                          key: GlobalObjectKey(game),
-                          movement: game.movement,
-                          enabled: !blocked && !_userPaused,
-                          buttonSize: constraints.maxHeight >= 240 ? 58 : 48,
-                        );
-                        return Flex(
-                          direction: landscape
-                              ? Axis.horizontal
-                              : Axis.vertical,
-                          crossAxisAlignment: landscape
-                              ? CrossAxisAlignment.end
-                              : CrossAxisAlignment.center,
+            if (maze != null && skin != null) ...[
+              MazeLayout(
+                game: maze,
+                board: playfield,
+                onBack: !blocked && !_userPaused && navigator.canPop()
+                    ? leaveLevel
+                    : null,
+                onPause: blocked || _userPaused ? null : _togglePause,
+                enabled: !blocked && !_userPaused,
+                message: _puzzleMessage,
+                correct: _puzzleCorrect,
+              ),
+              if (_userPaused && !blocked)
+                ColoredBox(
+                  color: const Color(0xB4000000),
+                  child: Center(
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 360),
+                      decoration: mazePanel(skin, radius: 22),
+                      margin: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(16),
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Expanded(child: playfield),
-                            const SizedBox(width: 12, height: 8),
-                            Padding(
-                              padding: EdgeInsets.only(
-                                right: landscape ? 8 : 0,
-                                bottom: landscape ? 8 : 0,
+                            const Text(
+                              'បានផ្អាក • Paused',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: parchment,
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
                               ),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.bottomRight,
-                                child: pad,
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                  if (status != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Wrap(
-                          alignment: WrapAlignment.center,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 6,
-                          children: [
-                            Icon(
-                              switch (_puzzleCorrect) {
-                                true => Icons.check_circle_outline,
-                                false => Icons.refresh_rounded,
-                                null => Icons.info_outline_rounded,
-                              },
-                              size: 18,
-                              color: _puzzleCorrect == true
-                                  ? const Color(0xFFB8DB9D)
-                                  : sandstoneGold,
                             ),
                             Text(
-                              status,
+                              '${skin.nameKm} • ${skin.nameEn}',
                               textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: parchment),
+                              style: const TextStyle(
+                                color: sandstoneGold,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
+                            const SizedBox(height: 12),
+                            Tooltip(
+                              message: 'បន្តលេង',
+                              child: FilledButton.icon(
+                                onPressed: _togglePause,
+                                icon: const Icon(Icons.play_arrow_rounded),
+                                label: const Text('បន្តលេង • Resume'),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            const SoundToggle(),
+                            const SizedBox(height: 4),
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                foregroundColor: parchment,
+                              ),
+                              onPressed: _confirmRestart,
+                              icon: const Icon(Icons.restart_alt),
+                              label: const Text('ចាប់ផ្ដើមម្ដងទៀត • Restart'),
+                            ),
+                            if (navigator.canPop())
+                              TextButton.icon(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: parchment,
+                                ),
+                                onPressed: leaveLevel,
+                                icon: const Icon(Icons.grid_view_rounded),
+                                label: const Text('ជ្រើសរើសកម្រិត • Levels'),
+                              ),
                           ],
                         ),
                       ),
                     ),
-                ],
+                  ),
+                ),
+            ] else ...[
+              const Image(
+                image: AssetImage(templeBackground),
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
               ),
-            ),
+              ColoredBox(
+                color: theme == LevelTheme.classic
+                    ? const Color(0xE810281D)
+                    : theme.background.withValues(alpha: .91),
+              ),
+              SafeArea(
+                minimum: const EdgeInsets.all(8),
+                child: Column(
+                  children: [
+                    GameplayHud(
+                      levelTitle: theme == LevelTheme.classic
+                          ? _levelTitle
+                          : '$_levelTitle • ${theme.label}',
+                      paused: _userPaused,
+                      onBack: !blocked && navigator.canPop()
+                          ? leaveLevel
+                          : null,
+                      onPauseToggle: blocked ? null : _togglePause,
+                      clearedGates: maze?.clearedGates,
+                      gateCount: maze?.gateCount ?? 0,
+                      puzzleScore: maze?.puzzleScore,
+                      lives: maze?.remainingLives,
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          if (game is! KidMovementGame) return playfield;
+                          final landscape =
+                              MediaQuery.orientationOf(context) ==
+                              Orientation.landscape;
+                          final pad = DirectionPad(
+                            key: GlobalObjectKey(game),
+                            movement: game.movement,
+                            enabled: !blocked && !_userPaused,
+                            buttonSize: constraints.maxHeight >= 240 ? 58 : 48,
+                          );
+                          return Flex(
+                            direction: landscape
+                                ? Axis.horizontal
+                                : Axis.vertical,
+                            crossAxisAlignment: landscape
+                                ? CrossAxisAlignment.end
+                                : CrossAxisAlignment.center,
+                            children: [
+                              Expanded(child: playfield),
+                              const SizedBox(width: 12, height: 8),
+                              Padding(
+                                padding: EdgeInsets.only(
+                                  right: landscape ? 8 : 0,
+                                  bottom: landscape ? 8 : 0,
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.bottomRight,
+                                  child: pad,
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                    if (status != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            children: [
+                              Icon(
+                                switch (_puzzleCorrect) {
+                                  true => Icons.check_circle_outline,
+                                  false => Icons.refresh_rounded,
+                                  null => Icons.info_outline_rounded,
+                                },
+                                size: 18,
+                                color: _puzzleCorrect == true
+                                    ? const Color(0xFFB8DB9D)
+                                    : sandstoneGold,
+                              ),
+                              Text(
+                                status,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: parchment),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),

@@ -285,6 +285,7 @@ class PuzzleIntegrationAdapter {
     required String levelId,
     required PuzzleResult result,
     required int maxAttempts,
+    Puzzle? round,
     int currentStreak = 0,
     PuzzleScoreCalculator? overrideScore,
     PuzzleRewardService rewards = const PuzzleRewardService(),
@@ -298,6 +299,10 @@ class PuzzleIntegrationAdapter {
     return PuzzleCompletionEvent.fromResult(
       levelId: levelId,
       result: result,
+      // The last matched pair need not be the word assigned to this gate.
+      roundVocabularyId: round?.type == PuzzleType.wordMatching
+          ? round?.targetVocabulary.id
+          : null,
       isCompleted: true,
       reward: reward,
     );
@@ -357,6 +362,7 @@ class PuzzleIntegrationAdapter {
         levelId: request.levelId,
         result: result,
         maxAttempts: puzzle.prompt.maxAttempts,
+        round: request.configuration.targetVocabularyId == null ? null : puzzle,
         currentStreak: currentStreak,
         rewards: rewards,
       );
