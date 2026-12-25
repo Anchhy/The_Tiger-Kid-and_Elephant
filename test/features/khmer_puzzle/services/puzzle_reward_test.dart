@@ -161,7 +161,7 @@ void main() {
           return 42;
         },
       );
-      for (final level in ['level_01', 'level_02', 'level_03']) {
+      for (final level in ['level_01', 'level_02', 'level_03', 'level_04']) {
         for (final question
             in adapter.difficultyService.getAssignedQuestionsForLevel(level)) {
           final request = question.toRequest();
@@ -272,7 +272,7 @@ void main() {
           expect(event.reward!.bonusHintAwarded, isTrue);
         }
       }
-      expect(calls, 9);
+      expect(calls, 12);
     },
   );
 }

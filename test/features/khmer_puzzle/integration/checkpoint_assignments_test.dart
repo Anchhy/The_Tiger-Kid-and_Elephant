@@ -18,6 +18,7 @@ void main() {
     'level_01': ['cow', null, 'ta'],
     'level_02': ['monkey', 'star', 'forest'],
     'level_03': ['mountain', 'flower', 'rain'],
+    'level_04': ['bicycle', null, 'book'],
   };
 
   setUpAll(() async {
@@ -92,10 +93,12 @@ void main() {
               : PuzzleDifficulty.medium,
         );
         final expectedType = switch ((entry.key, question.gateId)) {
-          ('level_01', 'G1') => PuzzleType.pictureMatching,
-          ('level_01', 'G2') => PuzzleType.wordMatching,
+          ('level_01', 'G1') ||
+          ('level_04', 'G1') => PuzzleType.pictureMatching,
+          ('level_01', 'G2') || ('level_04', 'G2') => PuzzleType.wordMatching,
           ('level_02', 'G3') ||
-          ('level_03', 'G3') => PuzzleType.syllableOrdering,
+          ('level_03', 'G3') ||
+          ('level_04', 'G3') => PuzzleType.syllableOrdering,
           _ => PuzzleType.shortWordBuilding,
         };
         expect(question.puzzleType, expectedType);
@@ -166,8 +169,9 @@ void main() {
 
           if (request.puzzleType == PuzzleType.wordMatching) {
             expect(request.configuration.targetVocabularyId, isNull);
-            expect(prompt.options, hasLength(3));
-            expect(prompt.rightOptions, hasLength(3));
+            final expectedPairs = levelId == 'level_01' ? 3 : 4;
+            expect(prompt.options, hasLength(expectedPairs));
+            expect(prompt.rightOptions, hasLength(expectedPairs));
             PuzzleSubmissionOutcome? finalOutcome;
             for (final pair in puzzle.answerKey.expectedPairs.entries) {
               finalOutcome = adapter.submitAnswer(
@@ -215,7 +219,10 @@ void main() {
 
           if (request.puzzleType == PuzzleType.pictureMatching) {
             expect(prompt.promptImagePath, item.imagePath);
-            expect(prompt.options, hasLength(3));
+            expect(
+              prompt.options,
+              hasLength(service.getSettings(request.difficulty).optionCount),
+            );
             expect(prompt.rightOptions, isEmpty);
             final submit = adapter.submitAnswer(
               request: request,
@@ -268,10 +275,10 @@ void main() {
   test(
     'missing, conflicting or unknown checkpoint keys fail without clamping',
     () async {
-      expect(service.getAssignedQuestionsForLevel('level_04'), isEmpty);
+      expect(service.getAssignedQuestionsForLevel('level_05'), isEmpty);
       for (final (levelId, gateId, order) in <(String, String?, int?)>[
         ('', 'G1', null),
-        ('level_04', 'G1', null),
+        ('level_05', 'G1', null),
         ('oops1', 'G1', null),
         ('level_01', '', null),
         ('level_02', 'G4', null),
@@ -281,6 +288,8 @@ void main() {
         ('level_01', null, 4),
         ('level_03', 'G4', null),
         ('level_03', null, 4),
+        ('level_04', 'G4', null),
+        ('level_04', null, 4),
         ('level_01', 'G1', 2),
         ('level_02', 'bad', 1),
       ]) {
@@ -330,7 +339,12 @@ void main() {
               expect(find.text('ដាក់ចម្លើយ'), findsOneWidget);
             case PuzzleType.wordMatching:
               expect(find.byType(WordMatchingWidget), findsOneWidget);
-              expect(find.text('គូដែលបានផ្គូផ្គង: ០/៣'), findsOneWidget);
+              expect(
+                find.text(
+                  'គូដែលបានផ្គូផ្គង: ០/${levelId == 'level_01' ? '៣' : '៤'}',
+                ),
+                findsOneWidget,
+              );
             case PuzzleType.shortWordBuilding:
             case PuzzleType.syllableOrdering:
               final item = await repository.getByIdOrThrow(
