@@ -5,11 +5,14 @@ import 'package:flame/components.dart';
 
 import '../config/level_config.dart';
 import '../level_theme.dart';
+import 'maze_art.dart';
 
 /// Bake the decorations once. No hit boxes, per-frame path construction or RNG.
 class MazeScenery extends Component {
-  MazeScenery(this.grid, this.theme, this.tileSize) : super(priority: -3);
+  MazeScenery(this.grid, this.theme, this.tileSize, {this.art})
+    : super(priority: -3);
   final List<List<MazeTileType>> grid;
+  final MazeArt? art;
   final LevelTheme theme;
   final double tileSize;
   Image? _board;
@@ -17,6 +20,9 @@ class MazeScenery extends Component {
   @override
   void onMount() {
     super.onMount();
+    art?.pads.clear();
+    art?.reflections.clear();
+    art?.portals.clear();
     final recorder = PictureRecorder();
     final canvas = Canvas(recorder);
     for (final (row, cells) in grid.indexed) {
@@ -24,7 +30,11 @@ class MazeScenery extends Component {
         canvas.save();
         canvas.translate((col + .5) * tileSize, (row + .5) * tileSize);
         canvas.scale(tileSize / 128);
-        _tile(canvas, type, row * 13 + col * 7);
+        if (art case final textures?) {
+          textures.tile(canvas, type, row, col);
+        } else {
+          _tile(canvas, type, row * 13 + col * 7);
+        }
         canvas.restore();
       }
     }

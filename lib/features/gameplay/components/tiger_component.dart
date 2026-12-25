@@ -23,6 +23,8 @@ class Tiger extends SpriteComponent {
     Vector2? collisionSize,
     WallMap? walls,
     this.targetHeight = 72,
+    this.walkFrames,
+    this.facesLeft = false,
     this.walkFrameDuration = 0.16,
     this.chaseFrameDuration = 0.09,
     super.anchor = Anchor.center,
@@ -57,6 +59,8 @@ class Tiger extends SpriteComponent {
   final double walkFrameDuration;
   final double chaseFrameDuration;
 
+  final List<Sprite>? walkFrames;
+  final bool facesLeft;
   final List<Sprite> _frames = [];
   int _frameIndex = 0;
   double _frameClock = 0;
@@ -75,14 +79,15 @@ class Tiger extends SpriteComponent {
   Future<void> onLoad() async {
     await super.onLoad();
     _frames.addAll(
-      await Future.wait([
-        for (final path in CharacterSprites.tigerWalk)
-          Sprite.load(
-            path,
-            srcPosition: Vector2(0, 66),
-            srcSize: Vector2(250, 168),
-          ),
-      ]),
+      walkFrames ??
+          await Future.wait([
+            for (final path in CharacterSprites.tigerWalk)
+              Sprite.load(
+                path,
+                srcPosition: Vector2(0, 66),
+                srcSize: Vector2(250, 168),
+              ),
+          ]),
     );
     final frameSize = _frames.first.srcSize;
     size = frameSize * (targetHeight / frameSize.y);
@@ -134,11 +139,10 @@ class Tiger extends SpriteComponent {
     );
     position.setValues(next.x, next.y);
 
-    // The source art faces right; flip it when the Tiger moves left.
+    // Supplied Level 1-3 art faces left; default walk sheet faces right.
     final velocity = brain.velocity;
-    if (velocity.x > 0 && isFlippedHorizontally) {
-      flipHorizontally();
-    } else if (velocity.x < 0 && !isFlippedHorizontally) {
+    final shouldFlip = (velocity.x < 0) != facesLeft;
+    if (velocity.x != 0 && shouldFlip != isFlippedHorizontally) {
       flipHorizontally();
     }
   }

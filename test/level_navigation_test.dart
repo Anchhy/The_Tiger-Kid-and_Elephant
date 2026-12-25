@@ -11,6 +11,7 @@ import 'package:tiger_kid_elephant/features/gameplay/config/maze_level_loader.da
 import 'package:tiger_kid_elephant/features/gameplay/level_game_factory.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_outcome_events.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_theme.dart';
+import 'package:tiger_kid_elephant/features/gameplay/maze_skin.dart';
 import 'package:tiger_kid_elephant/features/khmer_puzzle/khmer_puzzle.dart';
 import 'package:tiger_kid_elephant/l10n/khmer.dart';
 import 'package:tiger_kid_elephant/screens/game_screen.dart';
@@ -204,7 +205,11 @@ void main() {
         expect(game.theme, theme);
         expect(game.world.children.whereType<MazeScenery>(), hasLength(1));
         expect(
-          find.text('${levelTitleKm(number)} • ${theme.label}'),
+          find.text(
+            number == 3
+                ? MazeSkin.temple.nameKm
+                : '${levelTitleKm(number)} • ${theme.label}',
+          ),
           findsOneWidget,
         );
         expect(find.text('ជីវិត ១'), findsOneWidget);
@@ -335,9 +340,11 @@ Future<void> _showLevels(
 
 Future<VillageTrailGame> _open(WidgetTester tester, int number) async {
   final card = find.text(levelTitleKm(number));
+  await tester.ensureVisible(card);
+  await tester.pump();
   // Two taps in the same frame must push just one gameplay route.
   await tester.tap(card);
-  await tester.tap(card);
+  await tester.tap(card, warnIfMissed: false);
   await tester.pump();
   return _mountedGame(tester, levelIds[number - 1]);
 }

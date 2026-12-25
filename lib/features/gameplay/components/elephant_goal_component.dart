@@ -25,6 +25,7 @@ class ElephantGoal extends SpriteComponent {
   ElephantGoal({
     required Vector2 position,
     this.visitor,
+    super.sprite,
     void Function()? onReached,
     Vector2? goalSize,
     this.targetHeight = 110,
@@ -63,11 +64,13 @@ class ElephantGoal extends SpriteComponent {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    final art = await Sprite.load(
-      CharacterSprites.elephant,
-      srcPosition: Vector2(10, 62),
-      srcSize: Vector2(232, 172),
-    );
+    final art =
+        sprite ??
+        await Sprite.load(
+          CharacterSprites.elephant,
+          srcPosition: Vector2(10, 62),
+          srcSize: Vector2(232, 172),
+        );
     sprite = art;
     size = art.srcSize * (targetHeight / art.srcSize.y);
   }

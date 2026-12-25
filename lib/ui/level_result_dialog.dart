@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/gameplay/character_sprites.dart';
 import '../features/gameplay/level_outcome_events.dart';
+import '../features/gameplay/maze_skin.dart';
 import '../l10n/khmer.dart';
 import '../services/game_audio.dart';
 import 'feedback_pop.dart';
@@ -15,6 +16,7 @@ class LevelResultDialog extends StatefulWidget {
     required this.levelTitle,
     required this.outcome,
     required this.canLeaveLevel,
+    this.skin,
     this.score,
     this.nextUnlock,
     this.progressSaved,
@@ -22,6 +24,7 @@ class LevelResultDialog extends StatefulWidget {
   });
 
   final String levelTitle;
+  final MazeSkin? skin;
   final LevelOutcome outcome;
   final bool canLeaveLevel;
   final int? score;
@@ -50,6 +53,7 @@ class _LevelResultDialogState extends State<LevelResultDialog> {
 
   Widget _buildResult(BuildContext context, AsyncSnapshot<bool> save) {
     final won = widget.outcome == LevelOutcome.elephantReached;
+    final skin = widget.skin;
     final saving =
         _progressSaved != null && save.connectionState != ConnectionState.done;
     final saveFailed = _progressSaved != null && !saving && save.data != true;
@@ -72,29 +76,73 @@ class _LevelResultDialogState extends State<LevelResultDialog> {
         constraints: const BoxConstraints(maxWidth: 460),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: sandstoneGold, width: 2),
+          side: const BorderSide(color: sandstoneGold, width: 2.2),
         ),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (skin != null)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: mazePanel(skin, radius: 14),
+                  child: Text(
+                    '${skin.nameKm}  •  ${skin.nameEn}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: parchment,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
               FeedbackPop(
                 key: ValueKey(widget.outcome),
                 celebrate: won,
                 child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   alignment: WrapAlignment.center,
+                  spacing: 6,
                   children: [
-                    for (final sprite
-                        in won
-                            ? [
-                                CharacterSprites.kidCelebrate,
-                                CharacterSprites.elephant,
-                              ]
-                            : [CharacterSprites.kidStartled])
+                    if (skin != null && won)
                       Image.asset(
-                        CharacterSprites.asset(sprite),
-                        height: 52,
+                        '${MazeSkin.iconPrefix}star.png',
+                        height: 34,
+                        excludeFromSemantics: true,
+                      ),
+                    if (skin != null && won) ...[
+                      Image.asset(
+                        '${MazeSkin.artPrefix}kid_happy.png',
+                        height: 82,
+                        excludeFromSemantics: true,
+                      ),
+                      Image.asset(
+                        '${MazeSkin.artPrefix}elephant_happy.png',
+                        height: 84,
+                        excludeFromSemantics: true,
+                      ),
+                    ] else
+                      for (final sprite
+                          in won
+                              ? [
+                                  CharacterSprites.kidCelebrate,
+                                  CharacterSprites.elephant,
+                                ]
+                              : [CharacterSprites.kidStartled])
+                        Image.asset(
+                          CharacterSprites.asset(sprite),
+                          height: skin == null ? 52 : 76,
+                          excludeFromSemantics: true,
+                        ),
+                    if (skin != null && won)
+                      Image.asset(
+                        '${MazeSkin.iconPrefix}star.png',
+                        height: 34,
                         excludeFromSemantics: true,
                       ),
                   ],
@@ -115,16 +163,40 @@ class _LevelResultDialogState extends State<LevelResultDialog> {
                 textAlign: TextAlign.center,
               ),
               if (widget.score case final score?)
-                Text('ពិន្ទុសរុប ${khmerNumber(score)}'),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (skin != null) ...[
+                        Image.asset(
+                          '${MazeSkin.iconPrefix}star.png',
+                          height: 22,
+                          excludeFromSemantics: true,
+                        ),
+                        const SizedBox(width: 5),
+                      ],
+                      Flexible(
+                        child: Text(
+                          'ពិន្ទុសរុប ${khmerNumber(score)}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               if (won &&
                   !saving &&
                   save.data == true &&
                   widget.nextUnlock != null)
-                Text(
-                  'បានដោះសោ${levelTitleKm(widget.nextUnlock!)}',
-                  style: const TextStyle(
-                    color: jungleGreen,
-                    fontWeight: FontWeight.bold,
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'បានដោះសោ${levelTitleKm(widget.nextUnlock!)}',
+                    style: const TextStyle(
+                      color: jungleGreen,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               if (saving) const Text('កំពុងរក្សាទុកវឌ្ឍនភាព…'),

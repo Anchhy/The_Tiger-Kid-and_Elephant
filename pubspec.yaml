@@ -90,6 +90,7 @@ flutter:
     - assets/images/mockups/
     - assets/images/rewards/
     - assets/images/levels/
+    - assets/images/maze/
     - assets/images/vocabulary/
     - assets/images/vocabulary/animals/
     - assets/images/vocabulary/fruits/

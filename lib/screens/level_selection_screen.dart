@@ -6,6 +6,7 @@ import '../features/gameplay/config/level_config.dart';
 import '../features/gameplay/config/playable_maze.dart';
 import '../features/gameplay/level_game_factory.dart';
 import '../features/gameplay/level_theme.dart';
+import '../features/gameplay/maze_skin.dart';
 import '../features/khmer_puzzle/widgets/puzzle_tactile_motion.dart';
 import '../l10n/khmer.dart';
 import '../models/player_progress.dart';
@@ -143,7 +144,13 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ជ្រើសរើសកម្រិត'),
+        title: const Text(
+          'ជ្រើសរើសកម្រិត',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        centerTitle: true,
+        toolbarHeight: 48,
+        backgroundColor: const Color(0xFF0A241B),
         leading: BackButton(
           onPressed: () {
             AudioScope.play(context, GameCue.tap);
@@ -160,7 +167,7 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
             fit: BoxFit.cover,
             excludeFromSemantics: true,
           ),
-          const ColoredBox(color: Color(0xD910281D)),
+          const ColoredBox(color: Color(0xCD071E18)),
           SafeArea(
             top: false,
             child: FutureBuilder<_Selection>(
@@ -180,6 +187,14 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
                 }
                 final selection = snapshot.requireData;
                 final progress = selection.progress;
+                final viewport = MediaQuery.sizeOf(context);
+                final columns = viewport.width >= 530 ? levelIds.length : 2;
+                final available =
+                    viewport.width -
+                    MediaQuery.paddingOf(context).horizontal -
+                    24;
+                final cardWidth = ((available - (columns - 1) * 10) / columns)
+                    .clamp(88.0, 182.0);
                 final previews = levelIds.where(
                   (id) =>
                       selection.mazes.containsKey(firstLevelId) &&
@@ -188,7 +203,10 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
                 );
                 return Center(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -206,6 +224,7 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
                                 enabled: true,
                                 child: _LevelCard(
                                   number: index + 1,
+                                  width: cardWidth,
                                   bestScore:
                                       progress.bestScores[levelIds[index]],
                                   unlocked: progress.isUnlocked(
@@ -258,6 +277,7 @@ class _LevelSelectionScreenState extends State<LevelSelectionScreen> {
 class _LevelCard extends StatelessWidget {
   const _LevelCard({
     required this.number,
+    required this.width,
     required this.bestScore,
     required this.unlocked,
     required this.completed,
@@ -266,6 +286,7 @@ class _LevelCard extends StatelessWidget {
   });
 
   final int number;
+  final double width;
   final int? bestScore;
   final bool unlocked;
   final bool completed;
@@ -276,11 +297,13 @@ class _LevelCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final appearance = LevelTheme.forLevel(levelIds[number - 1]);
+    final skin = MazeSkin.forLevel(number);
     final foreground = playable ? darkJungle : parchment;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
       side: BorderSide(
-        color: unlocked ? sandstoneGold : const Color(0xFF637361),
+        color: playable ? sandstoneGold : const Color(0xFF839780),
+        width: playable ? 2 : 1,
       ),
     );
     final (icon, status) = switch ((unlocked, completed, playable)) {
@@ -298,57 +321,98 @@ class _LevelCard extends StatelessWidget {
     };
 
     return SizedBox(
-      width: 140,
+      width: width,
       child: Material(
-        color: playable ? sandstoneGold : const Color(0xFF263B30),
+        color: playable ? sandstoneGold : const Color(0xFF12342B),
         shape: shape,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           enableFeedback: false,
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, color: foreground, size: 26),
-                const SizedBox(height: 4),
-                Text(
-                  levelTitleKm(number),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: foreground,
-                    fontWeight: FontWeight.bold,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Ink(
+                height: (MediaQuery.sizeOf(context).height * .19).clamp(
+                  52.0,
+                  112.0,
+                ),
+                decoration: BoxDecoration(
+                  image: DecorationImage(
+                    image: AssetImage(sceneForLevel(number)),
+                    fit: BoxFit.cover,
+                    opacity: playable ? 1 : .72,
                   ),
                 ),
-                if (appearance != LevelTheme.classic)
-                  Text(
-                    appearance.label,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: foreground,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 5),
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xED0C2B20),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: playable ? sandstoneGold : parchment,
+                      ),
                     ),
-                  ),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 42),
-                  child: Text(
-                    status,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: foreground,
-                      height: 1.5,
+                    child: Icon(
+                      icon,
+                      color: playable ? sandstoneGold : parchment,
+                      size: 22,
                     ),
                   ),
                 ),
-                if (bestScore case final score?)
-                  Text(
-                    'ពិន្ទុខ្ពស់ ${khmerNumber(score)}',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: foreground,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 7, 4, 6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      levelTitleKm(number),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: foreground,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-              ],
-            ),
+                    Text(
+                      skin != null
+                          ? '${skin.nameKm}\n${skin.nameEn}'
+                          : switch (number) {
+                              5 => 'ដំណាក់កាលចុងក្រោយ',
+                              _ => appearance.label,
+                            },
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: foreground,
+                        height: 1.45,
+                        fontWeight: skin != null ? FontWeight.w600 : null,
+                      ),
+                    ),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 42),
+                      child: Text(
+                        status,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: foreground,
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                    if (bestScore case final score?)
+                      Text(
+                        'ពិន្ទុខ្ពស់ ${khmerNumber(score)}',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: foreground,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

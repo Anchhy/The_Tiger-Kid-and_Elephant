@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../features/gameplay/maze_skin.dart';
 import '../features/gameplay/movement/movement_state.dart';
+import '../services/game_audio.dart';
 import 'game_theme.dart';
 
 class DirectionPad extends StatefulWidget {
@@ -9,11 +11,15 @@ class DirectionPad extends StatefulWidget {
     required this.movement,
     required this.enabled,
     this.buttonSize = 56,
+    this.skin,
+    this.onWait,
   });
 
+  final MazeSkin? skin;
   final MovementState movement;
   final bool enabled;
   final double buttonSize;
+  final VoidCallback? onWait;
 
   @override
   State<DirectionPad> createState() => _DirectionPadState();
@@ -57,6 +63,7 @@ class _DirectionPadState extends State<DirectionPad> {
   }
 
   void _press(int pointer, MovementDirection direction) {
+    widget.movement.clearDrag();
     setState(() => _pointers[pointer] = direction);
     widget.movement.setTouchDirections(_pointers.values);
   }
@@ -69,6 +76,7 @@ class _DirectionPadState extends State<DirectionPad> {
 
   Widget _button(MovementDirection direction, IconData icon) {
     final held = _pointers.containsValue(direction);
+    final skin = widget.skin;
     return Semantics(
       label: switch (direction) {
         MovementDirection.up => 'ដើរឡើងលើ',
@@ -91,21 +99,94 @@ class _DirectionPadState extends State<DirectionPad> {
         onPointerCancel: (event) {
           if (_pointers.containsKey(event.pointer)) _clear();
         },
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: !widget.enabled
-                ? const Color(0xFF30463A)
-                : held
-                ? sandstoneGold
-                : jungleGreen,
-            border: Border.all(
-              color: widget.enabled ? sandstoneGold : const Color(0xFF637361),
+        child: AnimatedScale(
+          duration: const Duration(milliseconds: 80),
+          scale: held && skin != null ? .92 : 1,
+          child: DecoratedBox(
+            decoration: skin != null && !held && widget.enabled
+                ? mazePanel(skin, radius: 16)
+                : BoxDecoration(
+                    color: !widget.enabled
+                        ? const Color(0xFF30463A)
+                        : held
+                        ? sandstoneGold
+                        : jungleGreen,
+                    border: Border.all(
+                      color: widget.enabled
+                          ? sandstoneGold
+                          : const Color(0xFF637361),
+                      width: 1.4,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+            child: SizedBox.square(
+              dimension: widget.buttonSize,
+              child: Icon(
+                icon,
+                color: held ? darkJungle : parchment,
+                size: skin == null
+                    ? 32
+                    : (widget.buttonSize * .62).clamp(28, 42),
+              ),
             ),
-            borderRadius: BorderRadius.circular(16),
           ),
-          child: SizedBox.square(
-            dimension: widget.buttonSize,
-            child: Icon(icon, color: held ? darkJungle : parchment, size: 32),
+        ),
+      ),
+    );
+  }
+
+  Widget _waitButton(BuildContext context, MazeSkin skin) {
+    return Semantics(
+      label: 'ចាំ Wait',
+      button: true,
+      enabled: widget.enabled,
+      child: Container(
+        width: widget.buttonSize,
+        height: widget.buttonSize,
+        decoration: mazePanel(skin, radius: widget.buttonSize),
+        child: TextButton(
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: Size.square(widget.buttonSize),
+            foregroundColor: parchment,
+            disabledForegroundColor: parchment.withValues(alpha: .45),
+            shape: const CircleBorder(),
+          ),
+          onPressed: widget.enabled
+              ? () {
+                  AudioScope.play(context, GameCue.tap);
+                  _clear();
+                  if (widget.onWait != null) {
+                    widget.onWait!();
+                  } else {
+                    widget.movement.clear();
+                  }
+                }
+              : null,
+          child: const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Padding(
+              padding: EdgeInsets.all(4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.more_horiz_rounded,
+                    size: 14,
+                    color: sandstoneGold,
+                  ),
+                  Text(
+                    'ចាំ\nWait',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      height: 1.25,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -114,6 +195,28 @@ class _DirectionPadState extends State<DirectionPad> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.skin case final skin?) {
+      const gap = SizedBox(width: 4, height: 4);
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _button(MovementDirection.up, Icons.keyboard_arrow_up),
+          gap,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _button(MovementDirection.left, Icons.keyboard_arrow_left),
+              gap,
+              _waitButton(context, skin),
+              gap,
+              _button(MovementDirection.right, Icons.keyboard_arrow_right),
+            ],
+          ),
+          gap,
+          _button(MovementDirection.down, Icons.keyboard_arrow_down),
+        ],
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

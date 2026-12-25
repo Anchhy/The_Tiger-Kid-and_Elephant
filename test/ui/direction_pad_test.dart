@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tiger_kid_elephant/features/gameplay/maze_skin.dart';
 import 'package:tiger_kid_elephant/features/gameplay/movement/movement_state.dart';
 import 'package:tiger_kid_elephant/ui/direction_pad.dart';
 
@@ -75,5 +76,46 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     expect(movement.direction, _idle);
     await disposing.up();
+  });
+
+  testWidgets('cross-shaped skinned D-pad centers Wait and stops movement', (
+    tester,
+  ) async {
+    final movement = MovementState();
+    var waited = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: DirectionPad(
+            movement: movement,
+            enabled: true,
+            skin: MazeSkin.hall,
+            onWait: () {
+              waited++;
+              movement.clear();
+            },
+          ),
+        ),
+      ),
+    );
+
+    final up = tester.getCenter(find.byIcon(Icons.keyboard_arrow_up));
+    final down = tester.getCenter(find.byIcon(Icons.keyboard_arrow_down));
+    final left = tester.getCenter(find.byIcon(Icons.keyboard_arrow_left));
+    final right = tester.getCenter(find.byIcon(Icons.keyboard_arrow_right));
+    final wait = tester.getCenter(find.text('ចាំ\nWait'));
+
+    // Cross layout: Up above Wait above Down; Left left of Wait left of Right.
+    expect(up.dy, lessThan(wait.dy));
+    expect(wait.dy, lessThan(down.dy));
+    expect(left.dx, lessThan(wait.dx));
+    expect(wait.dx, lessThan(right.dx));
+
+    movement.setDragDelta(40, 0);
+    expect(movement.direction, (x: 1.0, y: 0.0));
+    await tester.tap(find.text('ចាំ\nWait'));
+    await tester.pump();
+    expect(waited, 1);
+    expect(movement.direction, _idle);
   });
 }

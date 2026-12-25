@@ -15,6 +15,7 @@ class PlayableMaze {
     String id,
     LevelConfig level, {
     PuzzleDifficultyService puzzles = const PuzzleDifficultyService(),
+    bool allowProfileFallback = false,
   }) {
     if (!levelIds.contains(id) ||
         levelIds.indexOf(id) + 1 != level.levelNumber) {
@@ -25,7 +26,8 @@ class PlayableMaze {
     level.validateMaze();
 
     // Village Trail uses the original category matching rounds. All other
-    // levels need an explicit assignment for every gate, even with a profile.
+    // levels need an explicit assignment for every gate, unless a direct
+    // fixture game opts into profile fallback.
     const lessons = {'G1': 'family', 'G2': 'food', 'G3': 'animals'};
     final requests = <String, PuzzleRequest>{};
     for (final gate in level.puzzleGates) {
@@ -37,7 +39,10 @@ class PlayableMaze {
               difficulty: PuzzleDifficulty.easy,
               category: lessons[key],
             )
-          : puzzles.buildRequestForCheckpoint(levelId: id, gateId: key);
+          : (puzzles.buildRequestForCheckpoint(levelId: id, gateId: key) ??
+                (allowProfileFallback
+                    ? puzzles.buildRequestForLevel(levelId: id)
+                    : null));
       if (request == null || request.levelId != id) {
         throw FormatException('Missing or mismatched puzzle for $id/$key');
       }
