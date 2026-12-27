@@ -71,10 +71,7 @@ class _Questions extends PuzzleDifficultyService {
   }
 }
 
-const _fixtureAssets = {
-  ...mazeLevelAssets,
-  fourthLevelId: 'assets/data/mazes/level_04.json',
-};
+const _fixtureAssets = mazeLevelAssets;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -73,6 +73,25 @@ void main() {
     },
   );
 
+  test(
+    'Ancient Temple gates align with curated Level 4 Khmer puzzle assignments',
+    () async {
+      final temple = testLevel(fourthLevelId);
+      final gates = temple.puzzleGates;
+      final questions = service.getAssignedQuestionsForLevel(fourthLevelId);
+      expect(questions.map((q) => q.gateId), gates.map((g) => g.gateId));
+      final g1Item = await repository.getByIdOrThrow(
+        questions.first.targetVocabularyId!,
+      );
+      expect(g1Item.khmerWord, gates.first.formedWord);
+      final g3Item = await repository.getByIdOrThrow(
+        questions.last.targetVocabularyId!,
+      );
+      expect(g3Item.khmerWord, gates.last.formedWord);
+      expect(g3Item.syllables, gates.last.targetTiles);
+    },
+  );
+
   test('each level has ordered, immutable and globally distinct targets', () {
     final seen = <String>{};
     for (final entry in expected.entries) {

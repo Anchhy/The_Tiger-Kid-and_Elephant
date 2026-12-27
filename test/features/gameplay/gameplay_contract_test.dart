@@ -25,8 +25,13 @@ void main() {
     ]);
   });
 
-  test('only Levels 1-3 ship a maze; new mazes add an entry here', () {
-    expect(mazeLevelAssets.keys, [firstLevelId, secondLevelId, thirdLevelId]);
+  test('only Levels 1-4 ship a maze; new mazes add an entry here', () {
+    expect(mazeLevelAssets.keys, [
+      firstLevelId,
+      secondLevelId,
+      thirdLevelId,
+      fourthLevelId,
+    ]);
   });
 
   test('level outcomes and session states are fixed', () {

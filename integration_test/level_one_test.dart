@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tiger_kid_elephant/features/gameplay/config/level_config.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_game_factory.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_theme.dart';
+import 'package:tiger_kid_elephant/features/gameplay/maze_skin.dart';
 import 'package:tiger_kid_elephant/features/khmer_puzzle/khmer_puzzle.dart';
 import 'package:tiger_kid_elephant/l10n/khmer.dart';
 import 'package:tiger_kid_elephant/main.dart' as app;
@@ -23,9 +24,7 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
-  testWidgets('offline cues, mute and two Level 1 theme previews', (
-    tester,
-  ) async {
+  testWidgets('offline cues, mute and Level 1 audio feedback', (tester) async {
     await SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
@@ -57,12 +56,11 @@ void main() {
     final scene = find.byType(GameWidget<FlameGame>);
     VillageTrailGame current() =>
         tester.widget<GameWidget<FlameGame>>(scene).game! as VillageTrailGame;
-    // Level 4 is the only level still shown as a theme preview (Level 3 is
-    // playable). Play it muted first, which must stay silent and ends by
-    // turning sound back on, then with sound, which must play the cues.
-    for (final (number, muted) in [(4, true), (4, false)]) {
-      final theme = LevelTheme.forLevel(levelIds[number - 1]);
-      await _tapOption(tester, '${levelTitleKm(number)} • ${theme.label}');
+    // Play Level 1 muted first, which must stay silent and ends by turning
+    // sound back on, then with sound, which must play the cues. Backing out
+    // after one gate leaves campaign progress unchanged.
+    for (final muted in [true, false]) {
+      await _tapOption(tester, levelTitleKm(1));
       await _pumpUntil(
         tester,
         () =>
@@ -70,10 +68,11 @@ void main() {
             current().kid?.isMounted == true &&
             current().tigers.single.isMounted &&
             _routeReady(tester, scene),
-        'theme preview',
+        'level 1 audio run',
       );
       final game = current();
-      expect(game.theme, theme);
+      expect(game.theme, LevelTheme.classic);
+      expect(game.skin, MazeSkin.hall);
       expect(game.levelId, firstLevelId);
       expect(find.text('ជីវិត ១'), findsOneWidget);
       expect(find.text('ពិន្ទុ ០'), findsOneWidget);
@@ -105,7 +104,7 @@ void main() {
       );
       expect(
         AngkorPuzzleTheme.of(tester.element(matching)).inkText,
-        theme.background,
+        MazeSkin.hall.dark,
       );
       final puzzle = tester.widget<WordMatchingWidget>(matching).puzzle!;
       final word = puzzle.prompt.options.first;

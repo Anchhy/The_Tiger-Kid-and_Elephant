@@ -45,10 +45,11 @@ void main() {
     () async {
       final loader = MazeLevelLoader(bundle: _DiskBundle());
       final levels = await loader.loadAll();
-      expect(levels.map((level) => level.levelNumber), [1, 2, 3]);
+      expect(levels.map((level) => level.levelNumber), [1, 2, 3, 4]);
       expect(loader.levelFor(firstLevelId).levelNameEn, 'Village Trail');
       expect(loader.levelFor(secondLevelId).levelNameEn, 'River Crossing');
       expect(loader.levelFor(thirdLevelId).levelNameEn, 'Jungle Trail');
+      expect(loader.levelFor(fourthLevelId).levelNameEn, 'Ancient Temple');
     },
   );
 

@@ -10,11 +10,12 @@ import '../../khmer_puzzle/services/puzzle_difficulty_service.dart';
 import 'level_config.dart';
 import 'playable_maze.dart';
 
-/// Shipped mazes. Level 4 follows the same naming convention once assigned.
+/// Shipped mazes. Level 5 follows the same naming convention once assigned.
 const mazeLevelAssets = {
   firstLevelId: 'assets/data/mazes/level_01.json',
   secondLevelId: 'assets/data/mazes/level_02.json',
   thirdLevelId: 'assets/data/mazes/level_03.json',
+  fourthLevelId: 'assets/data/mazes/level_04.json',
 };
 
 /// Loads, checks and caches maze levels stored as JSON assets.

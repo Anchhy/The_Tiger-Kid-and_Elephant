@@ -14,6 +14,7 @@ import 'package:tiger_kid_elephant/main.dart';
 import 'package:tiger_kid_elephant/screens/game_screen.dart';
 import 'package:tiger_kid_elephant/services/game_audio.dart';
 import 'package:tiger_kid_elephant/services/level_progress.dart';
+import 'package:tiger_kid_elephant/ui/game_theme.dart';
 import 'package:tiger_kid_elephant/ui/level_result_dialog.dart';
 
 import 'features/gameplay/maze_test_assets.dart';
@@ -59,25 +60,30 @@ void main() {
     );
   });
 
-  for (final number in [4]) {
-    testWidgets('preview $number keeps real walls and gates without saving', (
-      tester,
-    ) async {
+  testWidgets(
+    'temple theme preview keeps real walls and gates without saving',
+    (tester) async {
       final classic = await _openLevel(tester, progress);
       final walls = classic.walls.walls;
       final patrolWalls = classic.tigerWalls.walls;
-      await tester.tap(
-        find.descendant(
-          of: find.byType(GameScreen),
-          matching: find.byTooltip('ថយក្រោយ'),
+      const theme = LevelTheme.temple;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: gameTheme(),
+          locale: khmerLocale,
+          supportedLocales: const [khmerLocale],
+          localizationsDelegates: khmerLocalizationDelegates,
+          home: GameScreen(
+            levelId: firstLevelId,
+            puzzleAdapter: MazeLevelLoader.instance.adapter,
+            gameFactory: (id, launcher) => VillageTrailGame(
+              levelId: id,
+              requestPuzzle: launcher,
+              previewTheme: theme,
+            ),
+          ),
         ),
       );
-      await tester.pumpAndSettle();
-      final theme = LevelTheme.forLevel(levelIds[number - 1]);
-      final button = find.text('${levelTitleKm(number)} • ${theme.label}');
-      await tester.ensureVisible(button);
-      await tester.tap(button);
-      await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
       final game = _activeGame(tester);
@@ -93,8 +99,8 @@ void main() {
       expect(find.text('ជ័យជម្នះ'), findsOneWidget);
       expect(writes, before);
       expect(stored, isNull);
-    });
-  }
+    },
+  );
 
   testWidgets('only accepted gates and real victory play once', (tester) async {
     final effects = RecordingEffects();

@@ -17,7 +17,12 @@ void main() {
         MazeTileType.puzzleGate,
       );
       for (final cell in gate.tilesToReveal) {
-        expect(grid[cell.row][cell.col], MazeTileType.hiddenPath);
+        final expected = cell == level.elephantGoal
+            ? MazeTileType.elephantGoal
+            : cell == level.minorBranchRewardCoord
+            ? MazeTileType.minorBranchBonus
+            : MazeTileType.hiddenPath;
+        expect(grid[cell.row][cell.col], expected);
       }
     }
   });
@@ -36,10 +41,43 @@ void main() {
         MazeTileType.puzzleGate,
       );
       for (final cell in gate.tilesToReveal) {
-        expect(grid[cell.row][cell.col], MazeTileType.hiddenPath);
+        final expected = cell == level.elephantGoal
+            ? MazeTileType.elephantGoal
+            : cell == level.minorBranchRewardCoord
+            ? MazeTileType.minorBranchBonus
+            : MazeTileType.hiddenPath;
+        expect(grid[cell.row][cell.col], expected);
       }
     }
   });
+
+  test(
+    'Ancient Temple has a closed perimeter, reachable gates, and two tigers',
+    () {
+      final level = testLevel(fourthLevelId);
+      level.validateMaze();
+      final grid = level.buildTypedGrid();
+      expect(level.levelNameEn, 'Ancient Temple');
+      expect(level.tigers, hasLength(2));
+      expect(grid[1][1], MazeTileType.kidSpawn);
+      expect(grid[3][2], MazeTileType.tigerSpawn);
+      expect(grid[7][7], MazeTileType.elephantGoal);
+      for (final gate in level.puzzleGates) {
+        expect(
+          grid[gate.location.row][gate.location.col],
+          MazeTileType.puzzleGate,
+        );
+        for (final cell in gate.tilesToReveal) {
+          final expected = cell == level.elephantGoal
+              ? MazeTileType.elephantGoal
+              : cell == level.minorBranchRewardCoord
+              ? MazeTileType.minorBranchBonus
+              : MazeTileType.hiddenPath;
+          expect(grid[cell.row][cell.col], expected);
+        }
+      }
+    },
+  );
 
   group('Level 1 Config Validation', () {
     test('Builds typed grid matching 9x9 bounds', () {
