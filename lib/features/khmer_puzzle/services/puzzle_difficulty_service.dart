@@ -572,6 +572,36 @@ class PuzzleDifficultyService {
         targetVocabularyId: 'book',
       ),
     ],
+    // Elephant Sanctuary (Level 5) escalates to hard-tier multi-syllable
+    // challenges across syllable ordering, word matching, and picture matching.
+    'level_05': [
+      PuzzleAssignment(
+        levelId: 'level_05',
+        gateId: 'G1',
+        order: 1,
+        puzzleType: PuzzleType.syllableOrdering,
+        difficulty: PuzzleDifficulty.hard,
+        category: 'education',
+        targetVocabularyId: 'school',
+      ),
+      PuzzleAssignment(
+        levelId: 'level_05',
+        gateId: 'G2',
+        order: 2,
+        puzzleType: PuzzleType.wordMatching,
+        difficulty: PuzzleDifficulty.hard,
+        category: 'daily_life',
+      ),
+      PuzzleAssignment(
+        levelId: 'level_05',
+        gateId: 'G3',
+        order: 3,
+        puzzleType: PuzzleType.pictureMatching,
+        difficulty: PuzzleDifficulty.hard,
+        category: 'animals',
+        targetVocabularyId: 'butterfly',
+      ),
+    ],
   };
 
   /// Curated questions in route order, or an empty list for an unassigned level.

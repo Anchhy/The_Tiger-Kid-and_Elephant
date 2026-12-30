@@ -4,12 +4,13 @@ const firstLevelId = 'level_01';
 const secondLevelId = 'level_02';
 const thirdLevelId = 'level_03';
 const fourthLevelId = 'level_04';
+const fifthLevelId = 'level_05';
 const levelIds = [
   firstLevelId,
   secondLevelId,
   thirdLevelId,
   fourthLevelId,
-  'level_05',
+  fifthLevelId,
 ];
 
 /// Represents a discrete grid coordinate (Row, Column) on the 2D maze.

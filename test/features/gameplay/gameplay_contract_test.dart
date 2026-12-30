@@ -25,12 +25,13 @@ void main() {
     ]);
   });
 
-  test('only Levels 1-4 ship a maze; new mazes add an entry here', () {
+  test('all five campaign levels ship a maze; new mazes add an entry here', () {
     expect(mazeLevelAssets.keys, [
       firstLevelId,
       secondLevelId,
       thirdLevelId,
       fourthLevelId,
+      fifthLevelId,
     ]);
   });
 

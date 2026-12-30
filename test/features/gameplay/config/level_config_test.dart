@@ -79,6 +79,34 @@ void main() {
     },
   );
 
+  test(
+    'Elephant Sanctuary has a closed perimeter, reachable gates, and two tigers',
+    () {
+      final level = testLevel(fifthLevelId);
+      level.validateMaze();
+      final grid = level.buildTypedGrid();
+      expect(level.levelNameEn, 'Elephant Sanctuary');
+      expect(level.tigers, hasLength(2));
+      expect(grid[1][7], MazeTileType.kidSpawn);
+      expect(grid[3][6], MazeTileType.tigerSpawn);
+      expect(grid[7][7], MazeTileType.elephantGoal);
+      for (final gate in level.puzzleGates) {
+        expect(
+          grid[gate.location.row][gate.location.col],
+          MazeTileType.puzzleGate,
+        );
+        for (final cell in gate.tilesToReveal) {
+          final expected = cell == level.elephantGoal
+              ? MazeTileType.elephantGoal
+              : cell == level.minorBranchRewardCoord
+              ? MazeTileType.minorBranchBonus
+              : MazeTileType.hiddenPath;
+          expect(grid[cell.row][cell.col], expected);
+        }
+      }
+    },
+  );
+
   group('Level 1 Config Validation', () {
     test('Builds typed grid matching 9x9 bounds', () {
       final grid = villageTrailLevel.buildTypedGrid();

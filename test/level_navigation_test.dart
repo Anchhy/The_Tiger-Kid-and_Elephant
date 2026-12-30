@@ -166,7 +166,8 @@ void main() {
         bundle: bundle,
         puzzles: const _Questions(gates: 0),
         assets: {
-          ...mazeLevelAssets,
+          firstLevelId: mazeLevelAssets[firstLevelId]!,
+          secondLevelId: mazeLevelAssets[secondLevelId]!,
           thirdLevelId: 'assets/data/mazes/level_03.json',
           fourthLevelId: 'assets/data/mazes/level_04.json',
         },

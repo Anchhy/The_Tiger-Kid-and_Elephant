@@ -141,7 +141,7 @@ void main() {
     );
 
     test(
-      'Levels 1-4 checkpoints and food Word Matching do not repeat questions across levels',
+      'Levels 1-5 checkpoints and Word Matching do not repeat questions across levels',
       () async {
         final adapter = PuzzleIntegrationAdapter(
           repository: repository,
@@ -149,12 +149,13 @@ void main() {
         );
         final seenAcrossLevels = <String>{};
 
-        // Track every word served across all Level 1..4 curated checkpoints.
+        // Track every word served across all Level 1..5 curated checkpoints.
         for (final levelId in [
           'level_01',
           'level_02',
           'level_03',
           'level_04',
+          'level_05',
         ]) {
           for (final gateId in ['G1', 'G2', 'G3']) {
             final outcome = await adapter.loadPuzzleForCheckpoint(
@@ -193,7 +194,8 @@ void main() {
         // L2: monkey + star + forest = 3
         // L3: mountain + flower + rain = 3
         // L4: bicycle + 4 medium food pairs + book = 6
-        expect(seenAcrossLevels, hasLength(17));
+        // L5: school + 5 daily_life pairs + butterfly = 7
+        expect(seenAcrossLevels, hasLength(24));
       },
     );
 

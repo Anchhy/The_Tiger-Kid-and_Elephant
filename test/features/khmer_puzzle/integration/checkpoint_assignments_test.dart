@@ -19,6 +19,7 @@ void main() {
     'level_02': ['monkey', 'star', 'forest'],
     'level_03': ['mountain', 'flower', 'rain'],
     'level_04': ['bicycle', null, 'book'],
+    'level_05': ['school', null, 'butterfly'],
   };
 
   setUpAll(() async {
@@ -92,6 +93,25 @@ void main() {
     },
   );
 
+  test(
+    'Elephant Sanctuary gates align with curated Level 5 Khmer puzzle assignments',
+    () async {
+      final sanctuary = testLevel(fifthLevelId);
+      final gates = sanctuary.puzzleGates;
+      final questions = service.getAssignedQuestionsForLevel(fifthLevelId);
+      expect(questions.map((q) => q.gateId), gates.map((g) => g.gateId));
+      final g1Item = await repository.getByIdOrThrow(
+        questions.first.targetVocabularyId!,
+      );
+      expect(g1Item.khmerWord, gates.first.formedWord);
+      expect(g1Item.syllables, gates.first.targetTiles);
+      final g3Item = await repository.getByIdOrThrow(
+        questions.last.targetVocabularyId!,
+      );
+      expect(g3Item.khmerWord, gates.last.formedWord);
+    },
+  );
+
   test('each level has ordered, immutable and globally distinct targets', () {
     final seen = <String>{};
     for (final entry in expected.entries) {
@@ -105,19 +125,22 @@ void main() {
         if (question.targetVocabularyId case final targetId?) {
           expect(seen.add(targetId), isTrue);
         }
-        expect(
-          question.difficulty,
-          entry.key == 'level_01'
-              ? PuzzleDifficulty.easy
-              : PuzzleDifficulty.medium,
-        );
+        expect(question.difficulty, switch (entry.key) {
+          'level_01' => PuzzleDifficulty.easy,
+          'level_05' => PuzzleDifficulty.hard,
+          _ => PuzzleDifficulty.medium,
+        });
         final expectedType = switch ((entry.key, question.gateId)) {
           ('level_01', 'G1') ||
-          ('level_04', 'G1') => PuzzleType.pictureMatching,
-          ('level_01', 'G2') || ('level_04', 'G2') => PuzzleType.wordMatching,
+          ('level_04', 'G1') ||
+          ('level_05', 'G3') => PuzzleType.pictureMatching,
+          ('level_01', 'G2') ||
+          ('level_04', 'G2') ||
+          ('level_05', 'G2') => PuzzleType.wordMatching,
           ('level_02', 'G3') ||
           ('level_03', 'G3') ||
-          ('level_04', 'G3') => PuzzleType.syllableOrdering,
+          ('level_04', 'G3') ||
+          ('level_05', 'G1') => PuzzleType.syllableOrdering,
           _ => PuzzleType.shortWordBuilding,
         };
         expect(question.puzzleType, expectedType);
@@ -188,7 +211,11 @@ void main() {
 
           if (request.puzzleType == PuzzleType.wordMatching) {
             expect(request.configuration.targetVocabularyId, isNull);
-            final expectedPairs = levelId == 'level_01' ? 3 : 4;
+            final expectedPairs = switch (levelId) {
+              'level_01' => 3,
+              'level_05' => 5,
+              _ => 4,
+            };
             expect(prompt.options, hasLength(expectedPairs));
             expect(prompt.rightOptions, hasLength(expectedPairs));
             PuzzleSubmissionOutcome? finalOutcome;
@@ -294,10 +321,10 @@ void main() {
   test(
     'missing, conflicting or unknown checkpoint keys fail without clamping',
     () async {
-      expect(service.getAssignedQuestionsForLevel('level_05'), isEmpty);
+      expect(service.getAssignedQuestionsForLevel('level_06'), isEmpty);
       for (final (levelId, gateId, order) in <(String, String?, int?)>[
         ('', 'G1', null),
-        ('level_05', 'G1', null),
+        ('level_06', 'G1', null),
         ('oops1', 'G1', null),
         ('level_01', '', null),
         ('level_02', 'G4', null),
@@ -309,6 +336,8 @@ void main() {
         ('level_03', null, 4),
         ('level_04', 'G4', null),
         ('level_04', null, 4),
+        ('level_05', 'G4', null),
+        ('level_05', null, 4),
         ('level_01', 'G1', 2),
         ('level_02', 'bad', 1),
       ]) {
@@ -360,7 +389,11 @@ void main() {
               expect(find.byType(WordMatchingWidget), findsOneWidget);
               expect(
                 find.text(
-                  'គូដែលបានផ្គូផ្គង: ០/${levelId == 'level_01' ? '៣' : '៤'}',
+                  'គូដែលបានផ្គូផ្គង: ០/${switch (levelId) {
+                    'level_01' => '៣',
+                    'level_05' => '៥',
+                    _ => '៤',
+                  }}',
                 ),
                 findsOneWidget,
               );
