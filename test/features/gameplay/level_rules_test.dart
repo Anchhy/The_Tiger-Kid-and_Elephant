@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tiger_kid_elephant/features/gameplay/ai/tiger_brain.dart';
 import 'package:tiger_kid_elephant/features/gameplay/config/level_config.dart';
+import 'package:tiger_kid_elephant/features/gameplay/config/maze_level_loader.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_game_factory.dart';
 import 'package:tiger_kid_elephant/features/gameplay/level_outcome_events.dart';
 import 'package:tiger_kid_elephant/features/gameplay/session/gameplay_session.dart';
@@ -180,8 +181,12 @@ Future<void> _unmount(WidgetTester tester) =>
     tester.pumpWidget(const SizedBox.shrink());
 
 void main() {
+  test('the rules below cover every shipped maze', () {
+    expect(mazeLevelAssets.keys, levelIds);
+  });
+
   group('every shipped level', () {
-    for (final levelId in [firstLevelId, secondLevelId, thirdLevelId]) {
+    for (final levelId in mazeLevelAssets.keys) {
       testWidgets('$levelId: won only through every gate, then frozen', (
         tester,
       ) async {
@@ -200,37 +205,44 @@ void main() {
         await _unmount(tester);
       });
 
-      testWidgets('$levelId: caught, then retry restores a clean attempt', (
-        tester,
-      ) async {
+      testWidgets('$levelId: each Tiger catches, then retry restores a clean '
+          'attempt', (tester) async {
         final puzzles = _Puzzles();
         final game = await _mount(tester, levelId, puzzles);
         final first = game.level.puzzleGates.first;
-        await _visit(tester, game, first);
-        expect(game.clearedGates.value, 1);
-
         final kid = game.kid!;
-        kid.position.setFrom(_centre(game, first.tilesToReveal.first));
-        game.tigers.first
-          ..enabled = true
-          ..position.setFrom(kid.position);
-        await _frame(tester);
-        expect(game.outcome, LevelOutcome.tigerCaughtKid);
-        expect(game.sessionState, GameSessionState.lost);
-        expect(game.remainingLives, 0);
+        final open = _centre(game, first.tilesToReveal.first);
+        expect(game.isSafePosition(open), isFalse);
 
-        game.retry();
-        await _frame(tester);
-        expect(game.outcome, isNull);
-        expect(game.attempt, 2);
-        expect(game.remainingLives, 1);
-        expect(game.clearedGates.value, 0);
-        expect(game.puzzleScore.value, 0);
-        expect(first.tilesToReveal.every((c) => _blocked(game, c)), isTrue);
-        expect(kid.enabled, isTrue);
-        for (final tiger in game.tigers) {
-          expect(tiger.enabled, isTrue);
-          expect(tiger.state, TigerState.prowling);
+        for (final (index, catcher) in game.tigers.indexed) {
+          await _visit(tester, game, first);
+          expect(game.clearedGates.value, 1);
+
+          kid.position.setFrom(open);
+          catcher
+            ..enabled = true
+            ..position.setFrom(kid.position);
+          await _frame(tester);
+          expect(game.outcome, LevelOutcome.tigerCaughtKid);
+          expect(game.sessionState, GameSessionState.lost);
+          expect(game.remainingLives, 0);
+          expect(kid.enabled, isFalse);
+          expect(game.tigers.every((t) => !t.enabled), isTrue);
+
+          game.retry();
+          await _frame(tester);
+          expect(game.outcome, isNull);
+          expect(game.attempt, index + 2);
+          expect(game.remainingLives, 1);
+          expect(game.clearedGates.value, 0);
+          expect(game.puzzleScore.value, 0);
+          expect(first.tilesToReveal.every((c) => _blocked(game, c)), isTrue);
+          expect(kid.enabled, isTrue);
+          expect(kid.position, kid.spawnPosition);
+          for (final tiger in game.tigers) {
+            expect(tiger.enabled, isTrue);
+            expect(tiger.state, TigerState.prowling);
+          }
         }
         // The retried attempt can still be won.
         _holdTigers(game);
