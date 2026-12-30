@@ -19,22 +19,23 @@ From 2026-12-23 the core gameplay is frozen. No new mechanics and no balance cha
 
 ## Win and lose rules (verified)
 
-`test/features/gameplay/level_rules_test.dart` checks these rules for every shipped level and for a test-only Level 5-style maze with five gates and two Tigers.
+`test/features/gameplay/level_rules_test.dart` checks these rules for all five shipped levels (every entry in `mazeLevelAssets`) and for a test-only maze with five gates and two Tigers.
 
 - **Win:** the Elephant only counts after every gate is solved, in order. A win freezes the Kid and every Tiger, and a later touch changes nothing.
-- **Lose:** any Tiger's box touching the Kid's box during a frame is a catch, except while the Kid is on a safe tile.
+- **Lose:** any Tiger's box touching the Kid's box during a frame is a catch, except while the Kid is on a safe tile. On Levels 4 and 5 this is checked for each of the two Tigers.
 - **Retry:** the Kid and Tigers return to spawn, Tigers go back to prowling, gates relock, and the score and cleared gates reset to 0. The retried attempt can be won.
 - **Gates:** a wrong answer keeps the gate shut and scores nothing. No catch happens while a puzzle is opening. A puzzle finished after a retry is ignored.
 
-## Adding Levels 4 and 5
+## Levels 4 and 5 (shipped)
 
-This is data only; no engine changes are needed.
+Both were added as data only, with no engine changes, as planned: `level_04.json` and `level_05.json` are in `mazeLevelAssets`, and each gate has a curated question in `PuzzleDifficultyService`. The campaign now runs from Level 1 to Level 5. Winning Level 5 unlocks nothing further.
 
-1. M1 adds `assets/data/mazes/level_0N.json` in the frozen format, with `levelNumber` N, then adds the file to `mazeLevelAssets`.
-2. M3 may add curated gate questions to `PuzzleDifficultyService`. Until then, each gate uses the puzzle module's profile for the level: medium for Level 4, hard for Level 5.
-3. When Level 4 becomes playable, its temple preview disappears. Update the audio integration test, which uses that preview.
+To add or replace a maze, M1 edits `assets/data/mazes/level_0N.json` in the frozen format with `levelNumber` N. A level with no curated question for a gate falls back to the puzzle module's profile for that level.
+
+## Changes after the freeze date
+
+- **Swipe-to-step drag input** (Angkor UI upgrade, 2026-12-25). It only applies to skinned levels and changes input, not the rules above. Every contract and rules test still passes with it.
 
 ## Known open items (not blockers)
 
-- In `level_03.json`, safe alcove (7,1) cannot be reached. M1 should fix it.
-- Levels 4 and 5 have no mazes yet, so the campaign stops at Level 3.
+- In `level_03.json`, safe alcove (7,1) cannot be reached. It is harmless (the Tiger cannot enter it either), and M1 can remove it or open a path to it.
