@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,30 +26,32 @@ void main() {
 
   group('Khmer vocabulary dataset', () {
     test(
-      'loads Khmer words, definitions, and verified syllable segments',
+      'loads Khmer words, definitions, examples and intact stored segments',
       () async {
         final loader = KhmerVocabularyLoader();
         final items = await loader.loadVocabulary();
 
-        expect(items, isNotEmpty);
+        expect(items, hasLength(65));
 
         final ids = <String>{};
-        final latin = RegExp(r'[A-Za-z]');
+        final definitions = <String>{};
+        final khmerSentence = RegExp(r'^[\u1780-\u17FF ]+$');
+        final brokenCoeng = RegExp(r'(^| )\u17D2|\u17D2(?![\u1780-\u17A2])');
         for (final item in items) {
           expect(ids.add(item.id), isTrue, reason: 'Duplicate id: ${item.id}');
           expect(item.englishMeaning.trim(), isNotEmpty);
           expect(item.imagePath, startsWith('assets/images/vocabulary/'));
-          expect(
-            KhmerTextUtils.containsKhmer(item.khmerWord),
-            isTrue,
-            reason: '${item.id} must contain Khmer Unicode characters',
-          );
-          expect(
-            KhmerTextUtils.containsKhmer(item.definitionKm) &&
-                !latin.hasMatch(item.definitionKm),
-            isTrue,
-            reason: '${item.id} must have a Khmer definition',
-          );
+          expect(definitions.add(item.definitionKm), isTrue, reason: item.id);
+          expect(item.definitionKm, isNot(item.khmerWord));
+          for (final text in [
+            item.khmerWord,
+            item.definitionKm,
+            item.exampleKm,
+          ]) {
+            expect(text, matches(khmerSentence), reason: item.id);
+            expect(KhmerTextUtils.containsKhmer(text), isTrue, reason: item.id);
+            expect(text, isNot(matches(brokenCoeng)), reason: item.id);
+          }
           expect(
             KhmerTextUtils.hasValidSyllableSegments(
               item.khmerWord,
@@ -62,38 +65,65 @@ void main() {
       },
     );
 
-    test('includes enough items across all difficulty levels', () async {
+    test('freezes category and tier counts for all 65 records', () async {
       final loader = KhmerVocabularyLoader();
       final items = await loader.loadVocabulary();
 
-      for (final level in PuzzleDifficulty.values) {
-        expect(
-          items.where((item) => item.difficulty == level).length,
-          greaterThanOrEqualTo(20),
-          reason: 'Need at least 20 items for difficulty: ${level.name}',
-        );
+      final counts = <String, int>{};
+      final categories = <String, int>{};
+      for (final item in items) {
+        counts.update(item.difficulty.name, (n) => n + 1, ifAbsent: () => 1);
+        categories.update(item.category, (n) => n + 1, ifAbsent: () => 1);
       }
-
+      expect(counts, {'easy': 25, 'medium': 20, 'hard': 20});
+      expect(categories, {
+        'animals': 14,
+        'daily_life': 14,
+        'education': 7,
+        'family': 7,
+        'food': 12,
+        'nature': 11,
+      });
       expect(
-        items.any((item) => item.supportsSyllableOrdering),
-        isTrue,
-        reason: 'At least one multi-syllable word is required',
+        items.where((item) => item.supportsSyllableOrdering),
+        hasLength(39),
+      );
+      expect(
+        items.where(
+          (item) =>
+              item.supportsSyllableOrdering &&
+              item.verification.areSyllablesVerified,
+        ),
+        hasLength(29),
       );
     });
 
-    test('all 60 bundled vocabulary PNG image assets load cleanly', () async {
+    test('all 65 image references resolve to decodable bundled PNGs', () async {
       final loader = KhmerVocabularyLoader();
       final items = await loader.loadVocabulary();
-      expect(items.length, greaterThanOrEqualTo(60));
-
+      final paths = <String>{};
       for (final item in items) {
+        final imageId = switch (item.id) {
+          'dad' => 'father',
+          'ta' => 'grandfather',
+          _ => item.id,
+        };
+        expect(item.imagePath, 'assets/images/vocabulary/$imageId.png');
+        if (!paths.add(item.imagePath)) continue;
         final bytes = await rootBundle.load(item.imagePath);
-        expect(
-          bytes.lengthInBytes,
-          greaterThan(0),
-          reason: '${item.id} image asset ${item.imagePath} must not be empty',
-        );
+        final png = Uint8List.sublistView(bytes);
+        expect(png.take(8), [137, 80, 78, 71, 13, 10, 26, 10], reason: item.id);
+        final codec = await ui.instantiateImageCodec(png);
+        try {
+          final frame = await codec.getNextFrame();
+          final size = frame.image.width * frame.image.height;
+          frame.image.dispose();
+          expect(size, greaterThan(0), reason: item.id);
+        } finally {
+          codec.dispose();
+        }
       }
+      expect(paths, hasLength(63));
     });
 
     test(

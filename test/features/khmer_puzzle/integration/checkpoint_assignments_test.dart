@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tiger_kid_elephant/features/gameplay/config/level_config.dart';
+import 'package:tiger_kid_elephant/features/gameplay/config/maze_level_loader.dart';
 import 'package:tiger_kid_elephant/features/khmer_puzzle/khmer_puzzle.dart';
 import 'package:tiger_kid_elephant/l10n/khmer.dart';
 
@@ -112,16 +113,55 @@ void main() {
     },
   );
 
+  test(
+    'the host can prepare all five mazes using offline puzzle requests',
+    () async {
+      final loader = MazeLevelLoader();
+      expect(loader.playableLevelIds, orderedEquals(expected.keys));
+      expect(loader.hasLevel('level_06'), isFalse);
+      for (final levelId in expected.keys) {
+        final maze = await loader.loadPlayable(levelId);
+        expect(maze.requests.keys, orderedEquals(['G1', 'G2', 'G3']));
+        // PlayableMaze supplies its own introductory lessons on Village Trail.
+        if (levelId == firstLevelId) continue;
+        for (final gate in service.getAssignedQuestionsForLevel(levelId)) {
+          expect(
+            maze.requests[gate.gateId]?.toJson(),
+            gate.toRequest().toJson(),
+          );
+        }
+      }
+    },
+  );
+
   test('each level has ordered, immutable and globally distinct targets', () {
+    expect(levelIds, orderedEquals(expected.keys));
     final seen = <String>{};
     for (final entry in expected.entries) {
+      final maze = testLevel(entry.key);
+      final profile = service.getProfileForLevel(entry.key);
+      expect(maze.levelNumber, profile.levelNumber);
       final questions = service.getAssignedQuestionsForLevel(entry.key);
+      expect(
+        questions.map((q) => q.gateId),
+        orderedEquals(maze.puzzleGates.map((g) => g.gateId)),
+      );
       expect(questions.map((q) => q.targetVocabularyId), entry.value);
       expect(questions.clear, throwsUnsupportedError);
       for (final (index, question) in questions.indexed) {
         expect(question.levelId, entry.key);
         expect(question.gateId, 'G${index + 1}');
         expect(question.order, index + 1);
+        expect(question.difficulty, profile.difficulty);
+        expect(
+          service
+              .buildRequestForCheckpoint(
+                levelId: entry.key,
+                checkpointOrder: index + 1,
+              )
+              ?.toJson(),
+          question.toRequest().toJson(),
+        );
         if (question.targetVocabularyId case final targetId?) {
           expect(seen.add(targetId), isTrue);
         }
@@ -180,7 +220,7 @@ void main() {
     for (final (index, target) in entry.value.indexed) {
       final gateId = 'G${index + 1}';
       test(
-        '$levelId $gateId loads verified ${target ?? 'food pairs'} and validates cleanly',
+        '$levelId $gateId loads verified ${target ?? 'word pairs'} and validates cleanly',
         () async {
           final request = service.buildRequestForCheckpoint(
             levelId: levelId,
@@ -190,6 +230,15 @@ void main() {
           expect(request.configuration.onlyVerifiedSpelling, isTrue);
           expect(request.configuration.onlyVerifiedMeaning, isTrue);
           expect(request.configuration.requireVerifiedSyllables, isTrue);
+          final restored = PuzzleRequest.fromJson(
+            jsonDecode(jsonEncode(request)),
+          );
+          expect(
+            KhmerPuzzleScreen.fromRequest(
+              request: restored,
+            ).effectiveRequest.toJson(),
+            request.toJson(),
+          );
 
           final outcome = await adapter.loadPuzzleForCheckpoint(
             levelId: levelId,
@@ -203,8 +252,16 @@ void main() {
           );
           expect(ordered.puzzle?.type, request.puzzleType);
           final prompt = outcome.presentation!;
+          expect(prompt, same(puzzle.prompt));
+          for (final option in [...prompt.options, ...prompt.rightOptions]) {
+            expect(option.id, matches(RegExp(r'^(opt|left|right)_[0-9]+$')));
+            expect(option.imagePath, isEmpty);
+          }
           expect(prompt.type, request.puzzleType);
           expect(prompt.difficulty, request.difficulty);
+          final settings = service.getSettingsForLevel(levelId);
+          expect(prompt.maxHints, settings.maxHints);
+          expect(prompt.maxAttempts, settings.maxAttempts);
           if (target != null) {
             expect(prompt.puzzleId, isNot(contains(target)));
           }
@@ -218,8 +275,33 @@ void main() {
             };
             expect(prompt.options, hasLength(expectedPairs));
             expect(prompt.rightOptions, hasLength(expectedPairs));
+            expect(puzzle.answerKey.expectedPairs, hasLength(expectedPairs));
+            expect(
+              request.category,
+              levelId == 'level_05' ? 'daily_life' : 'food',
+            );
             PuzzleSubmissionOutcome? finalOutcome;
             for (final pair in puzzle.answerKey.expectedPairs.entries) {
+              final item = puzzle.answerKey.itemsByOptionId[pair.key]!;
+              expect(item.category, request.category);
+              expect(
+                settings.allowedVocabularyTiers,
+                contains(item.difficulty),
+              );
+              expect(item.verification.isSpellingVerified, isTrue);
+              expect(item.verification.isMeaningVerified, isTrue);
+              expect(item.verification.areSyllablesVerified, isTrue);
+              expect(
+                KhmerTextUtils.hasValidSyllableSegments(
+                  item.khmerWord,
+                  item.syllables,
+                ),
+                isTrue,
+              );
+              expect(
+                (await rootBundle.load(item.imagePath)).lengthInBytes,
+                greaterThan(0),
+              );
               finalOutcome = adapter.submitAnswer(
                 request: request,
                 puzzle: puzzle,
@@ -325,6 +407,9 @@ void main() {
       for (final (levelId, gateId, order) in <(String, String?, int?)>[
         ('', 'G1', null),
         ('level_06', 'G1', null),
+        ('level_06', 'G2', null),
+        ('level_06', 'G3', null),
+        for (var order = 1; order <= 3; order++) ('level_06', null, order),
         ('oops1', 'G1', null),
         ('level_01', '', null),
         ('level_02', 'G4', null),
@@ -341,6 +426,14 @@ void main() {
         ('level_01', 'G1', 2),
         ('level_02', 'bad', 1),
       ]) {
+        expect(
+          service.buildRequestForCheckpoint(
+            levelId: levelId,
+            gateId: gateId,
+            checkpointOrder: order,
+          ),
+          isNull,
+        );
         final outcome = await adapter.loadPuzzleForCheckpoint(
           levelId: levelId,
           gateId: gateId,

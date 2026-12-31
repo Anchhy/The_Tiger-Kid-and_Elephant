@@ -22,6 +22,10 @@ void main() {
       final report = const VocabularyValidator().validateJsonString(raw);
       expect(report.errors.map((issue) => issue.code).toSet(), isEmpty);
       expect(report.validEntries, 65);
+      expect(report.totalEntries, 65);
+      expect(report.missingFieldCount, 0);
+      expect(report.unverifiedSpellingCount, 0);
+      expect(report.unverifiedMeaningCount, 0);
       expect(report.duplicateIds, isEmpty);
       expect(report.duplicateKhmerWords, isEmpty);
       expect(report.duplicateEnglishMeanings, isEmpty);
@@ -32,9 +36,85 @@ void main() {
         'WARN_UNVERIFIED_EXAMPLE',
         'WARN_UNVERIFIED_SYLLABLES',
       });
-      expect(raw, isNot(matches(RegExp(r'[\u200B\uFEFF]'))));
+      expect(
+        raw,
+        isNot(matches(RegExp(r'[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]'))),
+      );
     },
   );
+
+  test('review flags match the teacher queue and verified pool', () async {
+    final items = await repo.getAllVocabulary();
+    const pending = {
+      'father',
+      'frog',
+      'chair',
+      'car',
+      'teacher',
+      'student',
+      'pen',
+      'bus',
+      'clock',
+      'crown',
+      'lamp',
+    };
+    for (final item in items) {
+      expect(item.verification.example, VerificationStatus.needsReview);
+      expect(
+        item.verification.syllables,
+        pending.contains(item.id)
+            ? VerificationStatus.needsReview
+            : VerificationStatus.verified,
+        reason: item.id,
+      );
+    }
+    final pool = await repo.queryVocabulary(
+      const VocabularyQuery(onlyVerifiedSyllables: true),
+    );
+    expect(
+      pool.map((item) => item.id).toSet(),
+      items.map((item) => item.id).toSet().difference(pending),
+    );
+  });
+
+  test('only family synonyms overlap and cannot compete in matching', () async {
+    final items = await repo.getAllVocabulary();
+    final owners = <String, Set<String>>{};
+    for (final item in items) {
+      expect(item.acceptedAnswers, contains(item.englishMeaning));
+      expect(
+        item.acceptedAnswers.toSet(),
+        hasLength(item.acceptedAnswers.length),
+      );
+      for (final answer in item.allAcceptedMeanings) {
+        final key = KhmerTextUtils.normalizeKhmerText(answer).toLowerCase();
+        (owners[key] ??= {}).add(item.id);
+      }
+    }
+    owners.removeWhere((_, ids) => ids.length == 1);
+    expect(owners, {
+      'father': {'father', 'dad'},
+      'dad': {'father', 'dad'},
+      'grandfather': {'grandfather', 'ta'},
+      'grandpa': {'grandfather', 'ta'},
+    });
+    final generator = WordMatchingGenerator(random: Random(122));
+    for (final ids in owners.values) {
+      for (final km in [true, false]) {
+        expect(
+          () => generator.generate(
+            vocabularyPool: items
+                .where((item) => ids.contains(item.id))
+                .toList(),
+            difficulty: PuzzleDifficulty.easy,
+            pairCountOverride: 2,
+            useKhmerDefinitions: km,
+          ),
+          throwsA(isA<PuzzleGenerationException>()),
+        );
+      }
+    }
+  });
 
   test('broken Coeng clusters fail even when concatenation matches', () {
     expect(
@@ -165,7 +245,14 @@ void main() {
         );
       }
       final tiles = item.formationTiles;
-      if (tiles.isEmpty) continue;
+      if (tiles.isEmpty) {
+        expect(item.distractorTiles, isEmpty);
+        continue;
+      }
+      expect(item.distractorTiles, hasLength(2));
+      for (final tile in item.distractorTiles) {
+        expect(tile, matches(RegExp(r'^[\u17B6-\u17C5]$')), reason: item.id);
+      }
       expect(tiles.join(), word);
       expect(KhmerTextUtils.hasValidFormationTiles(word, tiles), isTrue);
       final bank = [...tiles, ...item.distractorTiles];

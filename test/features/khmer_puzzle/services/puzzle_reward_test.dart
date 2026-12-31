@@ -161,7 +161,9 @@ void main() {
           return 42;
         },
       );
-      for (final level in ['level_01', 'level_02', 'level_03', 'level_04']) {
+      for (final profile
+          in PuzzleDifficultyService.defaultLevelProfiles.values) {
+        final level = profile.levelId;
         for (final question
             in adapter.difficultyService.getAssignedQuestionsForLevel(level)) {
           final request = question.toRequest();
@@ -270,9 +272,18 @@ void main() {
           expect(event.score, 42);
           expect(event.reward!.totalScore, 42);
           expect(event.reward!.bonusHintAwarded, isTrue);
+          expect(event.levelId, level);
+          expect(event.puzzleType, question.puzzleType);
+          expect(event.difficulty, profile.difficulty);
+          expect(
+            PuzzleCompletionEvent.fromJson(
+              jsonDecode(jsonEncode(event)),
+            ).toJson(),
+            event.toJson(),
+          );
         }
       }
-      expect(calls, 12);
+      expect(calls, 15);
     },
   );
 }

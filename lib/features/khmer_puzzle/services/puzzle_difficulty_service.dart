@@ -305,7 +305,7 @@ class PuzzleDifficultyService {
     2: LevelDifficultyProfile(
       levelNumber: 2,
       levelId: 'level_02',
-      difficulty: PuzzleDifficulty.easy,
+      difficulty: PuzzleDifficulty.medium,
       recommendedPuzzleTypes: [
         PuzzleType.wordMatching,
         PuzzleType.pictureMatching,

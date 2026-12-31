@@ -141,11 +141,68 @@ void main() {
     );
 
     test(
-      'Levels 1-5 checkpoints and Word Matching do not repeat questions across levels',
+      'Level 5 draws five verified daily life pairs on entry and retry',
       () async {
+        const ids = {'farmer', 'bridge', 'drum', 'key', 'house'};
+        final pool = await repository.queryVocabulary(
+          const VocabularyQuery(
+            category: 'daily_life',
+            onlyVerifiedMeaning: true,
+            onlyVerifiedSpelling: true,
+            onlyVerifiedSyllables: true,
+            requireImage: true,
+          ),
+        );
+        final tiers = const PuzzleDifficultyService()
+            .getSettingsForLevel('level_05')
+            .allowedVocabularyTiers;
+        expect(
+          pool
+              .where(
+                (item) =>
+                    tiers.contains(item.difficulty) && item.id != 'bicycle',
+              )
+              .map((item) => item.id),
+          unorderedEquals(ids),
+        );
+        for (var seed = 0; seed < 16; seed++) {
+          final adapter = PuzzleIntegrationAdapter(
+            repository: repository,
+            generator: PuzzleGenerator(
+              repository: repository,
+              random: Random(seed),
+            ),
+          );
+          // Standalone screen, first tracked load, then a tracked retry.
+          for (final trackHistory in [false, true, true]) {
+            final outcome = await adapter.loadPuzzleForCheckpoint(
+              levelId: 'level_05',
+              gateId: 'G2',
+              useKhmerDefinitions: seed.isEven,
+              avoidRepeats: trackHistory,
+            );
+            expect(outcome.isSuccess, isTrue, reason: outcome.error?.message);
+            final puzzle = outcome.puzzle!;
+            expect(
+              puzzle.prompt.options.map(
+                (option) => puzzle.answerKey.itemsByOptionId[option.id]!.id,
+              ),
+              unorderedEquals(ids),
+              reason: 'seed $seed',
+            );
+          }
+        }
+      },
+    );
+
+    for (final seed in [0, 4, 121, 123]) {
+      test('Levels 1-5 serve 24 distinct verified targets (seed $seed)', () async {
         final adapter = PuzzleIntegrationAdapter(
           repository: repository,
-          generator: PuzzleGenerator(repository: repository, random: Random(4)),
+          generator: PuzzleGenerator(
+            repository: repository,
+            random: Random(seed),
+          ),
         );
         final seenAcrossLevels = <String>{};
 
@@ -161,7 +218,7 @@ void main() {
             final outcome = await adapter.loadPuzzleForCheckpoint(
               levelId: levelId,
               gateId: gateId,
-              useKhmerDefinitions: true,
+              useKhmerDefinitions: seed.isEven,
               avoidRepeats: true,
             );
             expect(
@@ -173,6 +230,7 @@ void main() {
             if (puzzle.type == PuzzleType.wordMatching) {
               for (final option in puzzle.prompt.options) {
                 final item = puzzle.answerKey.itemsByOptionId[option.id]!;
+                expect(item.verification.areSyllablesVerified, isTrue);
                 expect(
                   seenAcrossLevels.add(item.id),
                   isTrue,
@@ -196,8 +254,9 @@ void main() {
         // L4: bicycle + 4 medium food pairs + book = 6
         // L5: school + 5 daily_life pairs + butterfly = 7
         expect(seenAcrossLevels, hasLength(24));
-      },
-    );
+        expect(adapter.askedVocabularyIds, seenAcrossLevels);
+      });
+    }
 
     test(
       'GameSessionManager tracks all Word Matching pair IDs across rounds without repeats',

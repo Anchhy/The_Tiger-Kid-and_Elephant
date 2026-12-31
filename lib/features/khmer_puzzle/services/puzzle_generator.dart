@@ -6,6 +6,7 @@ import '../generators/syllable_ordering_generator.dart';
 import '../generators/word_matching_generator.dart';
 import '../models/puzzle.dart';
 import '../models/puzzle_enums.dart';
+import '../models/vocabulary_item.dart';
 import '../repositories/khmer_puzzle_repository.dart';
 import 'puzzle_difficulty_service.dart';
 
@@ -15,7 +16,9 @@ class PuzzleGenerator {
     required this.repository,
     PuzzleDifficultyService? difficultyService,
     Random? random,
-  }) : _pictureMatchingGenerator = PictureMatchingGenerator(
+  }) : _difficultyService =
+           difficultyService ?? const PuzzleDifficultyService(),
+       _pictureMatchingGenerator = PictureMatchingGenerator(
          difficultyService: difficultyService,
          random: random,
        ),
@@ -33,6 +36,7 @@ class PuzzleGenerator {
        );
 
   final KhmerPuzzleRepository repository;
+  final PuzzleDifficultyService _difficultyService;
   final PictureMatchingGenerator _pictureMatchingGenerator;
   final WordMatchingGenerator _wordMatchingGenerator;
   final SyllableOrderingGenerator _syllableOrderingGenerator;
@@ -56,8 +60,13 @@ class PuzzleGenerator {
         category: category,
         onlyVerifiedSpelling: onlyVerifiedSpelling,
         onlyVerifiedMeaning: onlyVerifiedMeaning,
+        onlyVerifiedSyllables:
+            type == PuzzleType.wordMatching && requireVerifiedSyllables,
       ),
     );
+
+    final verifiedRound =
+        onlyVerifiedSpelling && onlyVerifiedMeaning && requireVerifiedSyllables;
 
     return switch (type) {
       PuzzleType.pictureMatching => _pictureMatchingGenerator.generate(
@@ -69,7 +78,9 @@ class PuzzleGenerator {
       ),
       PuzzleType.wordMatching => _wordMatchingGenerator.generate(
         targetVocabularyId: targetVocabularyId,
-        vocabularyPool: pool,
+        vocabularyPool: verifiedRound && targetVocabularyId == null
+            ? _matchingPool(pool, difficulty, category)
+            : pool,
         difficulty: difficulty,
         excludeVocabularyIds: excludeVocabularyIds,
         useKhmerDefinitions: useKhmerDefinitions,
@@ -88,5 +99,40 @@ class PuzzleGenerator {
         excludeVocabularyIds: excludeVocabularyIds,
       ),
     };
+  }
+
+  // History can wrap and screens may load with a fresh adapter. Reserve the
+  // campaign's fixed words before the matching generator applies either fallback.
+  List<VocabularyItem> _matchingPool(
+    List<VocabularyItem> pool,
+    PuzzleDifficulty difficulty,
+    String? category,
+  ) {
+    final assignments = PuzzleDifficultyService.defaultLevelProfiles.values
+        .expand(
+          (level) =>
+              _difficultyService.getAssignedQuestionsForLevel(level.levelId),
+        );
+    final assigned = assignments.any(
+      (gate) =>
+          gate.puzzleType == PuzzleType.wordMatching &&
+          gate.difficulty == difficulty &&
+          gate.category == category,
+    );
+    if (!assigned) return pool;
+
+    final reserved = assignments
+        .map((gate) => gate.targetVocabularyId)
+        .whereType<String>()
+        .toSet();
+    final tiers = _difficultyService
+        .getSettings(difficulty)
+        .allowedVocabularyTiers;
+    return pool
+        .where(
+          (item) =>
+              tiers.contains(item.difficulty) && !reserved.contains(item.id),
+        )
+        .toList(growable: false);
   }
 }

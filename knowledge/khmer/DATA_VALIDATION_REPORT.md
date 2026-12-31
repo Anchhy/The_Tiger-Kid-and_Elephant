@@ -1,50 +1,40 @@
-# Khmer Vocabulary Data Validation Report (Phase 4)
+# T122 · Runtime vocabulary validation
 
-- **Target Dataset**: [initial_vocabulary.json](file:///e:/Khmer-guessing-word/knowledge/khmer/examples/initial_vocabulary.json)
-- **Validator Implementation**: [vocabulary_validator.dart](file:///e:/Khmer-guessing-word/lib/features/khmer_puzzle/utils/vocabulary_validator.dart)
-- **Test Verification**: [vocabulary_validator_test.dart](file:///e:/Khmer-guessing-word/test/features/khmer_puzzle/vocabulary_validator_test.dart)
+The Week 7 audit covers [the game’s bundled JSON](../../assets/data/khmer_vocabulary.json) at the five-level freeze. The 50-record [research sample](examples/initial_vocabulary.json) has its own validator test and historical [teacher checklist](TEACHER_REVIEW_CHECKLIST.md). Its IDs and counts do not describe the game.
 
----
+## Results
 
-## 1. Summary Metrics
+| Check | Runtime result |
+| --- | --- |
+| Records and required fields | 65 valid, 0 errors, 0 missing fields |
+| Unique IDs, Khmer headwords, primary English labels and Khmer definitions | 65 each |
+| Stored spelling and meaning flags | 65 verified in each field |
+| Segments | 65 exact joins, 54 marked verified, 11 pending |
+| Multiple segments | 39 lists, 29 verified and eligible for ordering before category and difficulty filters |
+| Examples | 65 contain their headword, all 65 pending |
+| Warnings | 76 on 65 records, comprising 65 `WARN_UNVERIFIED_EXAMPLE` and 11 `WARN_UNVERIFIED_SYLLABLES` |
+| Progressive hints | 195 populated, three distinct clues per record |
+| Short Word Building | 21 curated banks, each with two distinct distractors and one solution |
+| Illustrations | 65 references to 63 distinct bundled PNGs, 0 missing or undecodable |
 
-| Metric | Observed Result |
-| --- | :-: |
-| **Total entries** | **50** |
-| **Valid entries (0 errors)** | **50** |
-| **Entries with errors** | **0** |
-| **Entries with warnings** | **50** (74 total warnings) |
-| **Duplicate IDs** | **0** |
-| **Duplicate Khmer words** | **0** |
-| **Duplicate English meanings** | **0** |
-| **Missing required fields** | **0** |
-| **Unverified spelling** | **2** |
-| **Unverified meanings** | **0** |
-| **Unverified syllables** | **22** |
-| **Unverified examples** | **50** |
-| **Entries requiring native-speaker review** | **50** |
+| Category | Easy | Medium | Hard | Total |
+| --- | ---: | ---: | ---: | ---: |
+| animals | 8 | 4 | 2 | 14 |
+| daily_life | 2 | 4 | 8 | 14 |
+| education | 0 | 2 | 5 | 7 |
+| family | 7 | 0 | 0 | 7 |
+| food | 5 | 5 | 2 | 12 |
+| nature | 3 | 5 | 3 | 11 |
+| **All** | **25** | **20** | **20** | **65** |
 
----
+## Reproduce the audit
 
-## 2. Detailed Breakdown of Review Items
+Run from the Flutter project root.
 
-### A. Unverified Spelling (2 entries — `WARN_UNVERIFIED_SPELLING`)
-1. `family_mother_011` (`ម្តាយ`) — Requires Chuon Nath vs. RAC dictionary confirmation for `្ត` vs. `្ដ` subscript preference.
-2. `family_kid_013` (`កូនក្មេង`) — Everyday compound; awaiting formal dictionary/textbook citation.
+```sh
+flutter test --no-pub test/features/khmer_puzzle/vocabulary_dataset_test.dart test/features/khmer_puzzle/answer_accuracy_test.dart test/features/khmer_puzzle/vocabulary_validator_test.dart
+```
 
-### B. Unverified Syllables (22 entries — `WARN_UNVERIFIED_SYLLABLES`)
-- **21 multi-syllable / compound / subscript-bridged entries** (`ដំរី`, `មេអំបៅ`, `ឪពុក`, `ម្តាយ`, `កូនក្មេង`, `ផ្លែឈើ`, `បន្លែ`, `ទឹកដោះគោ`, `ផ្លែស្វាយ`, `ដើមឈើ`, `ព្រៃឈើ`, `ទន្លេ`, `ព្រះអាទិត្យ`, `សាលារៀន`, `សៀវភៅ`, `ខ្មៅដៃ`, `ក្តារខៀន`, `គ្រូបង្រៀន`, `កៅអី`, `កសិករ`, `នាឡិកា`) require MoEYS primary-school teacher confirmation for classroom segmentation.
-- **1 entry with `verified_syllables: null`**: `nature_environment_035` (`បរិស្ថាន`) — orthographic clusters (`ប-រិ-ស្ថាន`) differ from spoken syllabification (`/paʔ.rəh.tʰaːn/`); intentionally left `null` rather than guessing.
+The validator checks schema, duplicate records, verification metadata and segmentation. The dataset tests also load each distinct image through the Flutter bundle, check its PNG signature, decode a frame and check its dimensions. `dad` shares `father.png` and `ta` shares `grandfather.png`. The illustration check verifies files and decoding only.
 
-### C. Unverified Examples, Definitions & Hints (50 entries — `WARN_UNVERIFIED_EXAMPLE`)
-- All 50 drafted `example_km`, `definition_km`, and `hints` fields are marked `"example": "needs_review"` until reviewed by a native Cambodian Khmer educator for natural child-directed grammar and age appropriateness.
-
----
-
-## 3. Readiness Assessment for M3 Development
-
-- **Structure, Unicode & Code-Safety Readiness**: **READY** — All 50 records pass structural, UTF-8 Khmer Unicode, unique ID, and non-broken syllable-join checks with **0 errors**.
-- **Production Linguistic Readiness**: **PARTIAL (Development/Testing Ready; Production Gated)** —
-  - All 28 single-syllable `spelling == "verified"` + `meaning == "verified"` words (plus dictionary-verified words in matching modes) can safely power **M3 Picture Matching & Word Matching development and testing** immediately.
-  - **Syllable Ordering** should gate on `verification.syllables == "verified"` in production, and **all 50 Khmer example sentences/definitions/hints** must pass native Khmer teacher review before final release.
-- **Starter Asset Dataset Note**: [khmer_vocabulary.json](file:///e:/Khmer-guessing-word/assets/data/khmer_vocabulary.json) (15 starter entries in `assets/data/`) remains preserved unchanged for current Flutter unit tests until the team approves promoting the reviewed Phase 3/4 schema to `assets/data/`.
+The [accuracy review](VOCABULARY_ACCURACY_REVIEW.md) records the outstanding language decisions and accepted-answer overlaps. No review flags changed during this audit. The [integration contract](M3_INTEGRATION_CONTRACT.md) explains how curated gates avoid pending segments.
