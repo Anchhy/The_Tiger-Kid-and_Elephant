@@ -419,6 +419,8 @@ class GameSessionManager extends ChangeNotifier {
       PuzzleType.wordMatching => pool.where(
         (item) =>
             item.englishMeaning.trim().isNotEmpty &&
+            (!_config.requireVerifiedSyllables ||
+                item.verification.areSyllablesVerified) &&
             allowedTiers.contains(item.difficulty),
       ),
       PuzzleType.syllableOrdering => pool.where(

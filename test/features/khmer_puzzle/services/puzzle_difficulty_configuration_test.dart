@@ -99,7 +99,7 @@ void main() {
       );
       expect(
         service.resolveDifficultyForLevel('level_02'),
-        PuzzleDifficulty.easy,
+        PuzzleDifficulty.medium,
       );
       expect(
         service.resolveDifficultyForLevel('level_03'),
@@ -200,7 +200,7 @@ void main() {
 
       const levelExpectations = {
         'level_01': PuzzleDifficulty.easy,
-        'level_02': PuzzleDifficulty.easy,
+        'level_02': PuzzleDifficulty.medium,
         'level_03': PuzzleDifficulty.medium,
         'level_04': PuzzleDifficulty.medium,
         'level_05': PuzzleDifficulty.hard,
@@ -211,6 +211,19 @@ void main() {
         final expectedDifficulty = entry.value;
         final expectedSettings = difficultyService.getSettings(
           expectedDifficulty,
+        );
+        final profile = difficultyService.getProfileForLevel(levelId);
+        expect(profile.levelId, levelId);
+        expect(profile.difficulty, expectedDifficulty);
+        expect(
+          difficultyService.buildRequestForLevel(levelId: levelId).difficulty,
+          expectedDifficulty,
+        );
+        expect(
+          difficultyService
+              .getAssignedQuestionsForLevel(levelId)
+              .map((gate) => gate.difficulty),
+          everyElement(expectedDifficulty),
         );
 
         for (final type in PuzzleType.values) {
