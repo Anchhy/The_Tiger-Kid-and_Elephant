@@ -13,6 +13,7 @@ class DirectionPad extends StatefulWidget {
     this.buttonSize = 56,
     this.skin,
     this.onWait,
+    this.onStep,
   });
 
   final MazeSkin? skin;
@@ -20,6 +21,7 @@ class DirectionPad extends StatefulWidget {
   final bool enabled;
   final double buttonSize;
   final VoidCallback? onWait;
+  final ValueChanged<MovementDirection>? onStep;
 
   @override
   State<DirectionPad> createState() => _DirectionPadState();
@@ -86,6 +88,9 @@ class _DirectionPadState extends State<DirectionPad> {
       },
       button: true,
       enabled: widget.enabled,
+      onTap: widget.enabled && widget.onStep != null
+          ? () => widget.onStep!(direction)
+          : null,
       child: Listener(
         behavior: HitTestBehavior.opaque,
         onPointerDown: widget.enabled
@@ -136,13 +141,9 @@ class _DirectionPadState extends State<DirectionPad> {
   }
 
   Widget _waitButton(BuildContext context, MazeSkin skin) {
-    return Semantics(
-      label: 'ចាំ Wait',
-      button: true,
-      enabled: widget.enabled,
-      child: Container(
-        width: widget.buttonSize,
-        height: widget.buttonSize,
+    return SizedBox.square(
+      dimension: widget.buttonSize,
+      child: DecoratedBox(
         decoration: mazePanel(skin, radius: widget.buttonSize),
         child: TextButton(
           style: TextButton.styleFrom(

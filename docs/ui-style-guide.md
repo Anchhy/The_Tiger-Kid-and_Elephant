@@ -1,26 +1,31 @@
 # Tiger, Kid, and Elephant UI style guide
 
-Use the repository’s Angkor storybook mockups and existing art. The Home and
-level selector place clear text over the existing temple backdrop. Puzzles and
-level results use parchment surfaces. The maze uses a camera that fits the full
-board between the HUD and the controls.
+Use the Angkor storybook artwork on Home and the level cards. Keep text on
+high-contrast surfaces and show a symbol or label alongside colour feedback.
 
 | Element | Style |
 | --- | --- |
 | Game background | Jungle green `#173A28` and deep jungle `#10281D` |
 | Main action | Sandstone gold `#F1CE7F` with dark jungle text |
 | Dialog and puzzle surfaces | Parchment `#FBF4E4`, sandstone borders and ink `#4A3525` |
-| Puzzle feedback | Moss `#4D7741` for matched answers and terracotta `#B94A2F` for errors, with an icon or text |
-| Typography | Platform Material text with bundled Noto Sans Khmer regular and bold as a fallback. Use the puzzle module’s Khmer line height of 1.5 for stacked marks and wrapping. |
-| Spacing | Use 8–12 dp between adjacent controls, 16–24 dp for screen padding, and at least 48 × 48 dp for direction buttons and primary actions. |
-| Icons | Use the stone stele for gates and Material icons for back, locked, directions, replay and home. Pair icons with a label or accessible name. |
+| Puzzle feedback | Moss `#4D7741` for matched answers and terracotta `#B94A2F` for errors |
+| Typography | Material text with bundled Noto Sans Khmer regular and bold. Allow 1.5 line height for stacked marks in puzzle text. |
+| Controls | Give interactive targets at least 48 × 48 logical pixels. Pair icons with a label or a Khmer accessibility name. |
 
-Android opens in landscape. Menus and results scroll at short heights, and the
-selector wraps. The direction pad is beside the Flame canvas on wide displays
-and below it on narrow displays. The puzzle route pauses the maze and clears
-held input until it closes. Victory and Game Over block gameplay actions until
-the player leaves the result or starts another attempt.
+## Layout and interaction
 
-Keep HUD counters tied to gameplay state. The current maze HUD shows the level
-number and solved gates. The shipped controls are movement, back, and the
-actions shown after an outcome. Levels 2–5 are visibly locked.
+- Support portrait and both landscape orientations. Respect system insets. Keep
+  Home, credits, the level picker, pause menu and results scrollable.
+- Fit one to five cards across the available width. Allow labels to wrap as
+  text grows. Keep the download action below the update message.
+- Fit the whole board with square tiles. Keep the direction pad below or beside
+  the board. Holding a direction moves continuously. Releasing or cancelling
+  stops touch movement. A screen-reader tap moves up to one tile.
+- Levels 1–3 use bilingual themed headers, a cross pad, Wait and Swap side.
+  Levels 4–5 use the compact HUD and four directions. Keep the pause control
+  reachable and stop movement while paused or solving a puzzle.
+- Show actual gates, score and lives. Unlock the next level after a saved win.
+  Keep the current attempt blocked while an outcome is visible.
+
+The Home information button opens [asset credits](../knowledge/khmer/ATTRIBUTION.md).
+The [Week 8 report](week8-qa.md) records device coverage and test limitations.

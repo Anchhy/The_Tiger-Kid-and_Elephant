@@ -43,3 +43,20 @@
 - **Bundled Scans**: `delaporte_1880_angkor_p014.jpg`, `delaporte_1880_angkor_p156.jpg`, `delaporte_1880_angkor_p469.jpg`.
 - **Attribution**:
   > Historical Cambodian architectural plates from *Voyage au Cambodge* (1880) by Louis Delaporte, Public Domain via Wikimedia Commons.
+
+## 2. Fonts and project assets
+
+- Noto Sans Khmer Regular and Bold are credited to Google Inc. and Google LLC.
+  The [SIL Open Font License 1.1](../../assets/fonts/OFL-NotoSansKhmer.txt)
+  ships with both fonts.
+- Project artwork includes the character sheets, maze illustrations and game
+  backgrounds. See [Khmer art assets](KHMER_ART_ASSETS.md) for the project inventory.
+- The six WAV effects in `assets/audio/game/` are project synthesised effects.
+  [Audio notes](../../docs/audio-themes-gameplay-feedback.md) describe the cues.
+- The Game-icons.net PNGs include recolouring and adaptations for the HUD.
+  The [per-icon register](../../assets/icons/game_icons/ATTRIBUTION-CC-BY-3.0.txt)
+  lists the original artists, titles and source URLs.
+
+On Home, open **ប្រភព និងអាជ្ញាបណ្ណ** using the information button. Expand
+a credit to read its bundled notice offline. The application licenses button
+opens Flutter's package notices.

@@ -471,64 +471,66 @@ class _GameScreenState extends State<GameScreen> {
               if (_userPaused && !blocked)
                 ColoredBox(
                   color: const Color(0xB4000000),
-                  child: Center(
-                    child: Container(
-                      constraints: const BoxConstraints(maxWidth: 360),
-                      decoration: mazePanel(skin, radius: 22),
-                      margin: const EdgeInsets.all(12),
-                      padding: const EdgeInsets.all(16),
-                      child: SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text(
-                              'បានផ្អាក • Paused',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: parchment,
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
+                  child: SafeArea(
+                    child: Center(
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 360),
+                        decoration: mazePanel(skin, radius: 22),
+                        margin: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(16),
+                        child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                'បានផ្អាក • Paused',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: parchment,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                            ),
-                            Text(
-                              '${skin.nameKm} • ${skin.nameEn}',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: sandstoneGold,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
+                              Text(
+                                '${skin.nameKm} • ${skin.nameEn}',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: sandstoneGold,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 12),
-                            Tooltip(
-                              message: 'បន្តលេង',
-                              child: FilledButton.icon(
-                                onPressed: _togglePause,
-                                icon: const Icon(Icons.play_arrow_rounded),
-                                label: const Text('បន្តលេង • Resume'),
+                              const SizedBox(height: 12),
+                              Tooltip(
+                                message: 'បន្តលេង',
+                                child: FilledButton.icon(
+                                  onPressed: _togglePause,
+                                  icon: const Icon(Icons.play_arrow_rounded),
+                                  label: const Text('បន្តលេង • Resume'),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            const SoundToggle(),
-                            const SizedBox(height: 4),
-                            TextButton.icon(
-                              style: TextButton.styleFrom(
-                                foregroundColor: parchment,
-                              ),
-                              onPressed: _confirmRestart,
-                              icon: const Icon(Icons.restart_alt),
-                              label: const Text('ចាប់ផ្ដើមម្ដងទៀត • Restart'),
-                            ),
-                            if (navigator.canPop())
+                              const SizedBox(height: 8),
+                              const SoundToggle(),
+                              const SizedBox(height: 4),
                               TextButton.icon(
                                 style: TextButton.styleFrom(
                                   foregroundColor: parchment,
                                 ),
-                                onPressed: leaveLevel,
-                                icon: const Icon(Icons.grid_view_rounded),
-                                label: const Text('ជ្រើសរើសកម្រិត • Levels'),
+                                onPressed: _confirmRestart,
+                                icon: const Icon(Icons.restart_alt),
+                                label: const Text('ចាប់ផ្ដើមម្ដងទៀត • Restart'),
                               ),
-                          ],
+                              if (navigator.canPop())
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: parchment,
+                                  ),
+                                  onPressed: leaveLevel,
+                                  icon: const Icon(Icons.grid_view_rounded),
+                                  label: const Text('ជ្រើសរើសកម្រិត • Levels'),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -569,13 +571,14 @@ class _GameScreenState extends State<GameScreen> {
                         builder: (context, constraints) {
                           if (game is! KidMovementGame) return playfield;
                           final landscape =
-                              MediaQuery.orientationOf(context) ==
-                              Orientation.landscape;
+                              constraints.maxWidth >= 400 &&
+                              constraints.maxWidth > constraints.maxHeight;
                           final pad = DirectionPad(
                             key: GlobalObjectKey(game),
                             movement: game.movement,
+                            onStep: maze?.stepDirection,
                             enabled: !blocked && !_userPaused,
-                            buttonSize: constraints.maxHeight >= 240 ? 58 : 48,
+                            buttonSize: constraints.maxHeight >= 300 ? 58 : 48,
                           );
                           return Flex(
                             direction: landscape
@@ -590,7 +593,10 @@ class _GameScreenState extends State<GameScreen> {
                               Padding(
                                 padding: EdgeInsets.only(
                                   right: landscape ? 8 : 0,
-                                  bottom: landscape ? 8 : 0,
+                                  bottom:
+                                      landscape && constraints.maxHeight >= 112
+                                      ? 8
+                                      : 0,
                                 ),
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
@@ -608,30 +614,46 @@ class _GameScreenState extends State<GameScreen> {
                         padding: const EdgeInsets.only(top: 6),
                         child: Semantics(
                           liveRegion: true,
-                          child: Wrap(
-                            alignment: WrapAlignment.center,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 6,
-                            children: [
-                              Icon(
-                                switch (_puzzleCorrect) {
-                                  true => Icons.check_circle_outline,
-                                  false => Icons.refresh_rounded,
-                                  null => Icons.info_outline_rounded,
-                                },
-                                size: 18,
-                                color: _puzzleCorrect == true
-                                    ? const Color(0xFFB8DB9D)
-                                    : sandstoneGold,
-                              ),
-                              Text(
-                                status,
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: parchment),
-                              ),
-                            ],
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: MediaQuery.sizeOf(context).height < 300
+                                  ? 34
+                                  : 48,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 6,
+                              children: [
+                                Icon(
+                                  switch (_puzzleCorrect) {
+                                    true => Icons.check_circle_outline,
+                                    false => Icons.refresh_rounded,
+                                    null => Icons.info_outline_rounded,
+                                  },
+                                  size: 18,
+                                  color: _puzzleCorrect == true
+                                      ? const Color(0xFFB8DB9D)
+                                      : sandstoneGold,
+                                ),
+                                Flexible(
+                                  child: LayoutBuilder(
+                                    builder: (context, space) => FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: SizedBox(
+                                        width: space.maxWidth,
+                                        child: Text(
+                                          status,
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            color: parchment,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

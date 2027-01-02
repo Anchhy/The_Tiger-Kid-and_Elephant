@@ -26,15 +26,54 @@ class VocabularyQuery {
 /// Provides cached and filtered Khmer vocabulary data to puzzle generators.
 class KhmerPuzzleRepository {
   KhmerPuzzleRepository({KhmerVocabularyLoader? loader})
-    : _loader = loader ?? KhmerVocabularyLoader();
+    : _loader = loader ?? KhmerVocabularyLoader(),
+      _seedItems = null;
+
+  /// Creates a repository backed by an in-memory [items] list (used for validation dry-runs).
+  KhmerPuzzleRepository.fromItems(List<VocabularyItem> items)
+    : _loader = KhmerVocabularyLoader(),
+      _seedItems = List<VocabularyItem>.unmodifiable(items);
 
   final KhmerVocabularyLoader _loader;
-  List<VocabularyItem>? _cachedItems;
+  final List<VocabularyItem>? _seedItems;
+  List<VocabularyItem>? _baseItems;
+  final Map<String, VocabularyItem> _customOverrides = {};
 
-  /// Returns all vocabulary items, loading from JSON once and caching in memory.
+  /// Overlays or adds custom vocabulary entries from downloaded [LevelPackage]s.
+  void upsertCustomVocabulary(Iterable<VocabularyItem> items) {
+    for (final item in items) {
+      _customOverrides[item.id] = item;
+    }
+  }
+
+  /// Removes all custom OTA vocabulary overrides, restoring bundled vocabulary only.
+  void clearCustomVocabulary() {
+    _customOverrides.clear();
+  }
+
+  /// Returns all vocabulary items, merging any active OTA overrides over bundled JSON.
   Future<List<VocabularyItem>> getAllVocabulary() async {
-    _cachedItems ??= await _loader.loadVocabulary();
-    return List<VocabularyItem>.unmodifiable(_cachedItems!);
+    _baseItems ??= _seedItems ?? await _loader.loadVocabulary();
+    if (_customOverrides.isEmpty) {
+      return List<VocabularyItem>.unmodifiable(_baseItems!);
+    }
+    final merged = <VocabularyItem>[];
+    final overridden = <String>{};
+    for (final item in _baseItems!) {
+      final replacement = _customOverrides[item.id];
+      if (replacement != null) {
+        merged.add(replacement);
+        overridden.add(item.id);
+      } else {
+        merged.add(item);
+      }
+    }
+    for (final entry in _customOverrides.entries) {
+      if (!overridden.contains(entry.key)) {
+        merged.add(entry.value);
+      }
+    }
+    return List<VocabularyItem>.unmodifiable(merged);
   }
 
   /// Returns vocabulary items matching the given [query] rules.
@@ -123,6 +162,6 @@ class KhmerPuzzleRepository {
 
   /// Clears the in-memory cache so the next query reloads from JSON.
   void clearCache() {
-    _cachedItems = null;
+    _baseItems = null;
   }
 }

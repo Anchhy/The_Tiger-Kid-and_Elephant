@@ -80,16 +80,20 @@ class _MazeLayoutState extends State<MazeLayout> {
   }
 
   Widget _buildResponsiveLayout(BuildContext context, BoxConstraints box) {
-    final wide = box.maxWidth > box.maxHeight && box.maxWidth >= 480;
+    final wide = box.maxWidth > box.maxHeight && box.maxWidth >= 400;
     final panelWidth = wide
         ? (box.maxWidth * .52).clamp(268.0, 500.0)
         : math.min(620.0, box.maxWidth);
     final compact = box.maxHeight < (wide ? 320 : 680);
-    final headerHeight = compact ? 42.0 : 60.0;
+    final headerHeight = compact ? 48.0 : 60.0;
     final statsHeight = compact ? 34.0 : 48.0;
     final gap = compact ? 3.0 : 8.0;
     final objectiveHeight = compact ? 38.0 : 54.0;
-    final remaining = box.maxHeight - headerHeight - statsHeight - gap * 2;
+    // On short landscape displays put counters above the board so the pad
+    // never has to shrink below the 48 dp Android touch target.
+    final splitHud = wide && box.maxHeight < 240;
+    final remaining =
+        box.maxHeight - headerHeight - gap - (splitHud ? 0 : statsHeight + gap);
     final preferredControlsHeight = wide
         ? remaining
         : remaining - panelWidth - objectiveHeight - 2 * gap;
@@ -160,6 +164,7 @@ class _MazeLayoutState extends State<MazeLayout> {
             enabled: widget.enabled,
             buttonSize: buttonSize,
             onWait: widget.game.stopMovement,
+            onStep: widget.game.stepDirection,
           ),
         ],
       ),
@@ -168,10 +173,10 @@ class _MazeLayoutState extends State<MazeLayout> {
     final topHud = [
       header,
       SizedBox(height: gap),
-      stats,
-      SizedBox(height: gap),
+      if (!splitHud) ...[stats, SizedBox(height: gap)],
     ];
     final playArea = [
+      if (splitHud) ...[stats, SizedBox(height: gap)],
       objective,
       SizedBox(height: gap),
       Expanded(child: widget.board),
@@ -204,7 +209,7 @@ class _MazeLayoutState extends State<MazeLayout> {
 
     final maxControlsSlot = math.min(
       controlsHeight,
-      math.max(96.0, remaining - objectiveHeight - 2 * gap - 140),
+      math.max(152.0, remaining - objectiveHeight - 2 * gap - 140),
     );
     return SizedBox(
       width: panelWidth,
@@ -305,7 +310,7 @@ class _MazeLayoutState extends State<MazeLayout> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              Flexible(
+              Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -321,7 +326,7 @@ class _MazeLayoutState extends State<MazeLayout> {
                 ),
               ),
               if (AudioScope.of(context) != null)
-                Flexible(
+                Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -411,6 +416,7 @@ class _HudStatsBar extends StatelessWidget {
       return Semantics(
         liveRegion: true,
         label: semanticLabel,
+        excludeSemantics: true,
         child: FeedbackPop(
           key: ValueKey(text),
           celebrate: celebrate,

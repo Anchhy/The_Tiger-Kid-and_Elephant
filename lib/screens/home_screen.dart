@@ -1,17 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../features/khmer_puzzle/widgets/puzzle_tactile_motion.dart';
+import '../features/level_updates/services/level_update_service.dart';
 import '../l10n/khmer.dart';
 import '../services/game_audio.dart';
 import '../services/level_progress.dart';
 import '../ui/game_theme.dart';
 import '../ui/sound_toggle.dart';
+import 'credits_screen.dart';
 import 'level_selection_screen.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.progress});
+  const HomeScreen({super.key, required this.progress, this.updateService});
 
   final LevelProgress progress;
+  final LevelUpdateService? updateService;
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +73,10 @@ class HomeScreen extends StatelessWidget {
               AudioScope.play(context, GameCue.start);
               Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => LevelSelectionScreen(progress: progress),
+                  builder: (_) => LevelSelectionScreen(
+                    progress: progress,
+                    updateService: updateService,
+                  ),
                 ),
               );
             },
@@ -79,7 +85,32 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        const SoundToggle(),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 10,
+          runSpacing: 8,
+          children: [
+            const SoundToggle(),
+            IconButton.outlined(
+              tooltip: creditsTitle,
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(48),
+                backgroundColor: darkJungle,
+                foregroundColor: parchment,
+                side: const BorderSide(color: sandstoneGold),
+              ),
+              icon: const Icon(Icons.info_outline_rounded),
+              onPressed: () {
+                AudioScope.play(context, GameCue.tap);
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CreditsScreen(),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
       ],
     );
 
