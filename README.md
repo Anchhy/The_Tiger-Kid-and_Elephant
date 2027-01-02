@@ -50,9 +50,9 @@ flutter test --no-pub test
 
 [Flutter CI](https://github.com/Anchhy/The_Tiger-Kid-and_Elephant/actions/workflows/flutter-ci.yml)
 runs these checks on pull requests to `main`, pushes to `main`, and manual runs.
-After they pass, it runs the Level 1 integration test on an Android API 34
-emulator. The test uses the direction pad to reach the first gate, exercises
-all three puzzle gates, and checks Victory, Replay, Game Over, Retry, and Home.
+After they pass, an Android API 34 emulator runs the offline Level 1 and 2
+campaign, audio checks, credits and Level 3–5 navigation tests. CI then builds
+a release APK and checks the bundled mazes and asset notices.
 
 ## Test on Android
 
@@ -80,7 +80,9 @@ debugging and authorizing the computer.
 With the emulator or phone running, run the same integration test locally.
 
 ```bash
-flutter test -d emulator-5554 integration_test
+flutter test --no-pub --dart-define=SUPABASE_URL= -d emulator-5554 integration_test
+flutter build apk --release
+python3 tool/verify_android_apk.py build/app/outputs/flutter-apk/app-release.apk
 ```
 
 ## Main dependencies
@@ -105,14 +107,14 @@ lib/
 
 ## Play Level 1
 
-1. Choose **Play Game** and **Level 1**.
+1. Choose **ចាប់ផ្ដើមលេង** and **កម្រិតទី១**.
 2. Hold a direction button to move. On a keyboard, use the arrow keys or WASD.
 3. Step onto each stone gate and match the Khmer words to their meanings. If you
    dismiss the puzzle or use all attempts, step off the marker and return.
 4. Avoid the Tiger and reach the Elephant. Replay or Retry starts a fresh
    attempt. Home returns to the title screen.
 
-Levels 2–5 are locked. The app uses local assets and vocabulary and runs
-offline. See the [UI style guide](docs/ui-style-guide.md) and
-[M4 takeover report](docs/m4-takeover-weeks1-4.md) for implementation and
-verification details.
+All five mazes and the Khmer vocabulary work offline. Finish each level to
+unlock the next. The Home information button opens the asset credits and
+license notices. See the [UI style guide](docs/ui-style-guide.md) and
+[Week 8 QA report](docs/week8-qa.md) for the checks and remaining device work.

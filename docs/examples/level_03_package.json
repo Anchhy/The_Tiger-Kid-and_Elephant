@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "levelId": "level_03",
+  "version": 2,
+  "status": "published",
+  "publishedAt": "2026-12-28T15:30:00.000Z",
+  "releaseNotes": "Opened lower safe alcove (7,2) and updated Jungle Temple nature checkpoints.",
+  "metadata": {
+    "descriptionKm": "ឆ្លងកាត់ប្រាសាទព្រៃបុរាណ ដោះស្រាយពាក្យធម្មជាតិទាំង ៣ ហើយទៅរកដំរី។",
+    "descriptionEn": "Navigate the ancient Jungle Temple, solve 3 nature word scrolls, and reach the Elephant.",
+    "difficulty": "medium",
+    "initialLives": 1,
+    "scoreSettings": {
+      "basePointsPerGate": 150,
+      "retryPenalty": 20,
+      "perfectBonus": 10
+    },
+    "visual": {
+      "skin": "temple",
+      "theme": "jungle",
+      "backgroundAsset": "assets/images/backgrounds/scene_3.webp",
+      "hintKm": "ចូលច្រកខៀវបៃតង",
+      "hintEn": "Use the teal portal.",
+      "tileAssets": {
+        "floor": "assets/images/maze/limestone.png",
+        "wallPrimary": "assets/images/maze/moss.png",
+        "wallAccent": "assets/images/maze/roots.png",
+        "cornerRelief": "assets/images/maze/guardian.png",
+        "alcoveProp": "assets/images/maze/gate_jade.png"
+      }
+    },
+    "requiredRemoteAssets": []
+  },
+  "maze": {
+    "levelNumber": 3,
+    "levelNameEn": "Jungle Temple",
+    "levelNameKm": "ប្រាសាទព្រៃ",
+    "unlockedByDefault": false,
+    "rows": 9,
+    "cols": 9,
+    "rawAsciiGrid": [
+      ["#", "#", "#", "#", "#", "#", "#", "#", "#"],
+      ["#", "K", ".", ".", ".", ".", ".", "D", "#"],
+      ["#", "#", "#", "#", "#", ".", "#", "#", "#"],
+      ["#", ".", "G1", ".", ".", ".", ".", "T", "#"],
+      ["#", ".", "#", ".", ".", ".", ".", ".", "#"],
+      ["#", ".", ".", ".", "G2", "#", "#", "#", "#"],
+      ["#", "#", "#", "#", ".", ".", "G3", "#", "#"],
+      ["#", "#", "#", "#", "#", ".", ".", "E", "#"],
+      ["#", "#", "#", "#", "#", "#", "#", "#", "#"]
+    ],
+    "kidSpawn": {"row": 1, "col": 1},
+    "elephantGoal": {"row": 7, "col": 7},
+    "tutorialSafeZone": [{"row": 1, "col": 1}, {"row": 1, "col": 2}],
+    "safeWaitingAlcoves": [{"row": 2, "col": 5}, {"row": 5, "col": 2}],
+    "minorBranchRewardCoord": {"row": 1, "col": 7},
+    "initialHintsAvailable": 2,
+    "puzzleGates": [
+      {
+        "gateId": "G1",
+        "location": {"row": 3, "col": 2},
+        "targetTiles": ["ភ្ន", "ំ"],
+        "formedWord": "ភ្នំ",
+        "transliteration": "Phnom",
+        "englishMeaning": "Mountain",
+        "visualCueAsset": "assets/images/vocabulary/mountain.png",
+        "distractorTiles": ["ា", "ោ"],
+        "tilesToReveal": [{"row": 4, "col": 1}, {"row": 5, "col": 1}]
+      },
+      {
+        "gateId": "G2",
+        "location": {"row": 5, "col": 4},
+        "targetTiles": ["ផ្ក", "ា"],
+        "formedWord": "ផ្កា",
+        "transliteration": "Pkaa",
+        "englishMeaning": "Flower",
+        "visualCueAsset": "assets/images/vocabulary/nature/flower.png",
+        "distractorTiles": ["ី", "ោ"],
+        "tilesToReveal": [{"row": 6, "col": 4}, {"row": 6, "col": 5}]
+      },
+      {
+        "gateId": "G3",
+        "location": {"row": 6, "col": 6},
+        "targetTiles": ["ភ្លៀ", "ង"],
+        "formedWord": "ភ្លៀង",
+        "transliteration": "Phlieng",
+        "englishMeaning": "Rain",
+        "visualCueAsset": "assets/images/vocabulary/nature/rain.png",
+        "distractorTiles": ["ព្រៃ", "ឈើ"],
+        "tilesToReveal": [{"row": 7, "col": 5}, {"row": 7, "col": 6}]
+      }
+    ],
+    "tigers": [
+      {
+        "tigerId": "T3_JUNGLE",
+        "spawnLocation": {"row": 3, "col": 7},
+        "patrolWaypoints": [
+          {"row": 3, "col": 7},
+          {"row": 3, "col": 3},
+          {"row": 4, "col": 3},
+          {"row": 4, "col": 7}
+        ],
+        "secondsPerTile": 0.8,
+        "chaseSecondsPerTile": 0.7,
+        "proximityAlertRadius": 3,
+        "puzzleTimeSpeedMultiplier": 0.0
+      }
+    ],
+    "onboardingSteps": []
+  },
+  "gateAssignments": [
+    {
+      "levelId": "level_03",
+      "gateId": "G1",
+      "order": 1,
+      "puzzleType": "shortWordBuilding",
+      "difficulty": "medium",
+      "category": "nature",
+      "targetVocabularyId": "mountain"
+    },
+    {
+      "levelId": "level_03",
+      "gateId": "G2",
+      "order": 2,
+      "puzzleType": "shortWordBuilding",
+      "difficulty": "medium",
+      "category": "nature",
+      "targetVocabularyId": "flower"
+    },
+    {
+      "levelId": "level_03",
+      "gateId": "G3",
+      "order": 3,
+      "puzzleType": "syllableOrdering",
+      "difficulty": "medium",
+      "category": "nature",
+      "targetVocabularyId": "rain"
+    }
+  ],
+  "customVocabulary": []
+}

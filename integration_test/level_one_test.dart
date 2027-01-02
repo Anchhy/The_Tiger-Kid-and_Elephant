@@ -10,6 +10,7 @@ import 'package:tiger_kid_elephant/features/gameplay/maze_skin.dart';
 import 'package:tiger_kid_elephant/features/khmer_puzzle/khmer_puzzle.dart';
 import 'package:tiger_kid_elephant/l10n/khmer.dart';
 import 'package:tiger_kid_elephant/main.dart' as app;
+import 'package:tiger_kid_elephant/screens/credits_screen.dart';
 import 'package:tiger_kid_elephant/screens/game_screen.dart';
 import 'package:tiger_kid_elephant/services/game_audio.dart';
 import 'package:tiger_kid_elephant/services/level_progress.dart';
@@ -99,6 +100,7 @@ void main() {
         tester,
         () =>
             matching.evaluate().isNotEmpty &&
+            _routeReady(tester, matching) &&
             tester.widget<WordMatchingWidget>(matching).puzzle != null,
         'puzzle load',
       );
@@ -239,6 +241,7 @@ void main() {
         find.text('ច្រក ${khmerNumber(count)} / ៣').evaluate().length == 1;
     bool puzzleReady() =>
         matching.evaluate().isNotEmpty &&
+        _routeReady(tester, matching) &&
         tester.widget<WordMatchingWidget>(matching).puzzle != null;
 
     Future<void> walkTo(IconData arrow, GridCoord cell) {
@@ -449,6 +452,96 @@ void main() {
     expect(find.text('បានបញ្ចប់\nលេងម្ដងទៀត'), findsWidgets);
     await _playRiverCrossing(tester, progress);
   });
+
+  testWidgets('portrait credits and Levels 3–5 navigation, pause and resume', (
+    tester,
+  ) async {
+    await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    // Exercise the final levels without changing the device's campaign record.
+    final progress = LevelProgress(
+      read: () async => (record: null, legacy: 4),
+      write: (_) async {},
+    );
+    await tester.pumpWidget(app.TigerKidElephantApp(progress: progress));
+    await tester.pumpAndSettle();
+    final credits = find.byTooltip(creditsTitle);
+    await tester.ensureVisible(credits);
+    await tester.tap(credits);
+    await tester.pumpAndSettle();
+    await _tapOption(tester, 'Game-icons.net · CC BY 3.0');
+    await _pumpUntil(
+      tester,
+      () => find.byType(SelectableText).evaluate().isNotEmpty,
+      'offline attribution',
+    );
+    expect(
+      tester.widget<SelectableText>(find.byType(SelectableText)).data,
+      contains('delapouite'),
+    );
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await _tapOption(tester, 'ចាប់ផ្ដើមលេង');
+    await tester.pumpAndSettle();
+    for (final number in [3, 4, 5]) {
+      await _tapOption(tester, levelTitleKm(number));
+      final scene = find.byType(GameWidget<FlameGame>);
+      VillageTrailGame current() =>
+          tester.widget<GameWidget<FlameGame>>(scene).game! as VillageTrailGame;
+      await _pumpUntil(
+        tester,
+        () =>
+            scene.evaluate().isNotEmpty &&
+            current().kid?.isMounted == true &&
+            _routeReady(tester, scene),
+        'level $number',
+      );
+      final game = current();
+      expect(game.levelId, levelIds[number - 1]);
+      expect(game.gateCount, 3);
+      expect(tester.getSize(scene).shortestSide, greaterThan(100));
+      await tester.tap(find.byTooltip('ផ្អាក'));
+      await tester.pump();
+      expect(game.paused, isTrue);
+      expect(
+        tester.widget<DirectionPad>(find.byType(DirectionPad)).enabled,
+        isFalse,
+      );
+      await tester.tap(find.byTooltip('បន្តលេង'));
+      await tester.pump();
+      expect(game.paused, isFalse);
+      final start = game.kid!.position.x;
+      if (number == 3) {
+        await _walk(
+          tester,
+          Icons.keyboard_arrow_right,
+          () => game.kid!.position.x > start + 32,
+          'Level 3 movement',
+        );
+      } else {
+        final puzzle = number == 4
+            ? find.byType(PictureMatchingWidget)
+            : find.byType(SyllableOrderingWidget);
+        await _walk(
+          tester,
+          number == 4 ? Icons.keyboard_arrow_right : Icons.keyboard_arrow_left,
+          () => game.paused,
+          'Level $number first gate',
+        );
+        await _pumpUntil(
+          tester,
+          () => puzzle.evaluate().isNotEmpty && _routeReady(tester, puzzle),
+          'Level $number puzzle',
+        );
+        _expectKhmerText();
+        await tester.tap(find.byTooltip('បិទ'));
+        await _pumpUntil(tester, () => !game.paused, 'Level $number resume');
+        expect(game.clearedGates.value, 0);
+      }
+      await tester.tap(find.byTooltip('ថយក្រោយ'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GameScreen), findsNothing);
+    }
+  });
 }
 
 Future<void> _playRiverCrossing(
@@ -533,6 +626,7 @@ Future<void> _playRiverCrossing(
       tester,
       () =>
           puzzleView.evaluate().isNotEmpty &&
+          _routeReady(tester, puzzleView) &&
           tester.widget<SyllableOrderingWidget>(puzzleView).puzzle != null,
       'gate $gate tiles',
     );
@@ -685,15 +779,20 @@ Future<void> _solveAndReturn(WidgetTester tester, Finder matching) async {
 
   expect(find.text('គូដែលបានផ្គូផ្គង: ៣/៣'), findsOneWidget);
   _expectKhmerText();
-  await tester.tap(find.text('ត្រឡប់ទៅផ្លូវខ្វាត់ខ្វែង'));
+  await _tapOption(tester, 'ត្រឡប់ទៅផ្លូវខ្វាត់ខ្វែង');
 }
 
 void _expectKhmerText() {
   final latin = RegExp(r'[A-Za-z]');
-  final english = find.byType(Text).evaluate().where((element) {
-    final text = element.widget as Text;
-    return latin.hasMatch(text.data ?? text.textSpan?.toPlainText() ?? '');
-  });
+  final puzzle = find.byType(KhmerPuzzleScreen);
+  expect(puzzle, findsOneWidget);
+  final english = find
+      .descendant(of: puzzle, matching: find.byType(Text))
+      .evaluate()
+      .where((element) {
+        final text = element.widget as Text;
+        return latin.hasMatch(text.data ?? text.textSpan?.toPlainText() ?? '');
+      });
   expect(english, isEmpty);
 }
 

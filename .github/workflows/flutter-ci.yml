@@ -110,4 +110,8 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: flutter test --no-pub -d "$ANDROID_SERIAL" integration_test
+          script: flutter test --no-pub --dart-define=SUPABASE_URL= -d "$ANDROID_SERIAL" integration_test
+      - name: Build release APK and verify bundled campaign assets
+        run: |
+          flutter build apk --release
+          python3 tool/verify_android_apk.py build/app/outputs/flutter-apk/app-release.apk

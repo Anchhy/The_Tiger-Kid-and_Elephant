@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/widgets.dart';
 
 import '../khmer_puzzle/integration/puzzle_completion_event.dart';
 import '../khmer_puzzle/integration/puzzle_request.dart';
+import '../level_updates/models/level_package.dart';
 import 'ai/tiger_brain.dart';
 import 'ai/tiger_difficulty.dart';
 import 'ai/tiger_navigator.dart';
@@ -23,6 +25,7 @@ import 'config/playable_maze.dart';
 import 'input/kid_input_game.dart';
 import 'level_outcome_events.dart';
 import 'level_theme.dart';
+import 'maze_brush.dart';
 import 'maze_skin.dart';
 import 'movement/movement_state.dart';
 import 'session/gameplay_session.dart';
@@ -70,11 +73,19 @@ class VillageTrailGame extends KidMovementGame
     LevelTheme? previewTheme,
   }) : levelId = maze.id,
        _level = maze.level,
+       _package = maze.package,
        _requests = maze.requests,
+       _extraLivesLeft = (maze.package?.metadata.initialLives ?? 1) - 1,
        skin = previewTheme == null
-           ? MazeSkin.forLevel(maze.level.levelNumber)
+           ? (maze.package != null
+                 ? (maze.package!.metadata.visual.resolvedSkin ??
+                       MazeSkin.forLevel(maze.level.levelNumber))
+                 : MazeSkin.forLevel(maze.level.levelNumber))
            : null,
-       theme = previewTheme ?? LevelTheme.forLevel(maze.id),
+       theme =
+           previewTheme ??
+           (maze.package?.metadata.visual.resolvedTheme ??
+               LevelTheme.forLevel(maze.id)),
        super(
          movement: MovementState(cornerAssist: _tileSize * _cornerAssist),
          camera: CameraComponent.withFixedResolution(
@@ -86,6 +97,8 @@ class VillageTrailGame extends KidMovementGame
   }
 
   final LevelConfig _level;
+  final LevelPackage? _package;
+  int _extraLivesLeft;
   static const _tileSize = 128.0;
 
   /// Up to 30% of a tile: enough to line the Kid up with a side corridor it
@@ -104,6 +117,7 @@ class VillageTrailGame extends KidMovementGame
   final _clearedGates = ValueNotifier<int>(0);
   final _puzzleScore = ValueNotifier<int>(0);
   late final Sprite _checkpointArt;
+  final _brushArt = <MazeBrushTool, Sprite>{};
   final _solidWalls = <WallRect>[];
   final _tigerOnlyWalls = <WallRect>[];
   late final _safeCells = _level.safeCells;
@@ -122,6 +136,10 @@ class VillageTrailGame extends KidMovementGame
   ValueListenable<int> get puzzleScore => _puzzleScore;
   int get gateCount => _level.puzzleGates.length;
   double get boardAspectRatio => _level.cols / _level.rows;
+
+  @override
+  int get remainingLives =>
+      sessionState == GameSessionState.lost ? 0 : 1 + _extraLivesLeft;
 
   @override
   World get gameplayScene => world;
@@ -191,6 +209,16 @@ class VillageTrailGame extends KidMovementGame
       }
     }
 
+    final images = _package?.metadata.visual.brushImages;
+    if (images != null && images.isNotEmpty) {
+      for (final entry in images.entries) {
+        _brushArt[entry.key] = Sprite(await entry.value.decode());
+      }
+      _addBrushTiles(grid);
+    }
+    final customKid = _brushArt[MazeBrushTool.kidSpawn];
+    final customTiger = _brushArt[MazeBrushTool.tigerSpawn];
+
     // Safe zones and alcoves are open to the Kid but solid to the Tigers.
     _tigerOnlyWalls.addAll(_safeCells.map(_bounds));
 
@@ -206,13 +234,22 @@ class VillageTrailGame extends KidMovementGame
       Kid(
         movement: movement,
         initialPosition: _center(_level.kidSpawn),
-        poses: art?.kidPoses(),
+        poses: customKid == null
+            ? art?.kidPoses()
+            : (
+                idle: customKid,
+                walk: [customKid],
+                run: [customKid],
+                happy: customKid,
+              ),
       ),
     );
     setElephantGoal(
       ElephantGoal(
         position: _center(_level.elephantGoal),
-        sprite: art?.sprite('elephant_idle'),
+        sprite:
+            _brushArt[MazeBrushTool.elephantGoal] ??
+            art?.sprite('elephant_idle'),
         targetHeight: art == null ? 110 : 122,
       ),
     );
@@ -222,8 +259,14 @@ class VillageTrailGame extends KidMovementGame
       addTiger(
         Tiger(
           position: _center(tiger.spawnLocation),
-          targetHeight: art == null ? 72 : 126,
-          walkFrames: art == null
+          targetHeight: customTiger != null
+              ? 116
+              : art == null
+              ? 72
+              : 126,
+          walkFrames: customTiger != null
+              ? [customTiger]
+              : art == null
               ? null
               : [art.sprite('tiger_idle'), art.sprite('tiger_step')],
           facesLeft: art != null,
@@ -271,11 +314,52 @@ class VillageTrailGame extends KidMovementGame
     }
   }
 
+  // Artwork is a separate layer. The original grid still controls collision,
+  // patrols, gate triggers, and the safe cells.
+  void _addBrushTiles(List<List<MazeTileType>> grid) {
+    void place(MazeBrushTool tool, GridCoord cell, double size) {
+      final sprite = _brushArt[tool];
+      if (sprite == null) return;
+      world.add(
+        SpriteComponent(
+          sprite: sprite,
+          position: _center(cell),
+          size: Vector2.all(size),
+          anchor: Anchor.center,
+          priority: -2,
+        ),
+      );
+    }
+
+    for (final (row, tiles) in grid.indexed) {
+      for (final (col, tile) in tiles.indexed) {
+        final cell = GridCoord(row, col);
+        place(
+          tile == MazeTileType.wall
+              ? MazeBrushTool.wall
+              : MazeBrushTool.openPath,
+          cell,
+          _tileSize,
+        );
+        if (tile == MazeTileType.minorBranchBonus) {
+          place(MazeBrushTool.bonusScroll, cell, 88);
+        }
+      }
+    }
+    for (final cell in _level.safeWaitingAlcoves) {
+      place(MazeBrushTool.safeAlcove, cell, 88);
+    }
+    for (final cell in _level.tigers.expand((t) => t.patrolWaypoints).toSet()) {
+      place(MazeBrushTool.tigerWaypoint, cell, 52);
+    }
+  }
+
   void _lockGate(KhmerPuzzleGateConfig gate) {
-    final marker = skin != null
+    final customGate = _brushArt[MazeBrushTool.puzzleGate];
+    final marker = skin != null && customGate == null
         ? ScrollMarker(_center(gate.location))
         : SpriteComponent(
-            sprite: _checkpointArt,
+            sprite: customGate ?? _checkpointArt,
             position: _center(gate.location),
             anchor: Anchor.center,
             size: Vector2(72, 93),
@@ -293,6 +377,10 @@ class VillageTrailGame extends KidMovementGame
           paint: Paint()
             ..color = skin?.dark.withValues(alpha: .58) ?? theme.locked,
         );
+        final lock = _brushArt[MazeBrushTool.gateLockedTile];
+        if (lock != null) {
+          cover.add(SpriteComponent(sprite: lock, size: cover.size.clone()));
+        }
         world.add(cover);
         return cover;
       });
@@ -302,6 +390,7 @@ class VillageTrailGame extends KidMovementGame
   @override
   void retry() {
     super.retry();
+    _extraLivesLeft = (_package?.metadata.initialLives ?? 1) - 1;
     _swipeRemainingSeconds = 0;
     _effects?.reset();
     elephantGoal?.visitor = null;
@@ -334,16 +423,25 @@ class VillageTrailGame extends KidMovementGame
         (_solved.length != gateCount || elephantGoal?.reached != true)) {
       return;
     }
+    if (outcome == LevelOutcome.tigerCaughtKid && _extraLivesLeft > 0) {
+      _extraLivesLeft--;
+      stopMovement();
+      kid?.respawn();
+      for (final tiger in tigers) {
+        tiger.respawn();
+      }
+      return;
+    }
     super.reportOutcome(outcome);
   }
 
   @override
   void onDragStart(DragStartEvent event) {
     super.onDragStart(event);
+    _swipeRemainingSeconds = 0;
     if (skin == null) return;
     _dragAccum.setZero();
     _dragHeldSeconds = 0;
-    _swipeRemainingSeconds = 0;
     movement.clearDrag();
   }
 
@@ -389,6 +487,19 @@ class VillageTrailGame extends KidMovementGame
     super.pauseEngine();
   }
 
+  /// A screen-reader activation moves one tile through the usual collision checks.
+  void stepDirection(MovementDirection direction) {
+    if (paused || _openingPuzzle || isDragged) return;
+    final (dx, dy) = switch (direction) {
+      MovementDirection.up => (0.0, -_tileSize),
+      MovementDirection.down => (0.0, _tileSize),
+      MovementDirection.left => (-_tileSize, 0.0),
+      MovementDirection.right => (_tileSize, 0.0),
+    };
+    movement.setDragDelta(dx, dy);
+    _swipeRemainingSeconds = _tileSize / movement.walkSpeed;
+  }
+
   /// Clears any active movement or swipe input (used by the Wait control).
   void stopMovement() {
     _swipeRemainingSeconds = 0;
@@ -398,7 +509,7 @@ class VillageTrailGame extends KidMovementGame
   @override
   void update(double dt) {
     if (paused || _openingPuzzle) return;
-    if (skin != null) {
+    if (skin != null || _swipeRemainingSeconds > 0) {
       if (isDragged && movement.hasDrag) {
         _dragHeldSeconds += dt;
       } else if (_swipeRemainingSeconds > 0) {
@@ -474,7 +585,15 @@ class VillageTrailGame extends KidMovementGame
       if (_solved.length == gateCount) {
         elephantGoal!.visitor = kid;
       }
-      if (result.score case final score?) {
+      final customScoring = _package?.metadata.scoreSettings;
+      if (customScoring != null) {
+        final base = customScoring.basePointsPerGate;
+        final penalty = (result.attempts - 1) * customScoring.retryPenalty;
+        final bonus = result.attempts == 1 && result.hintsUsed == 0
+            ? customScoring.perfectBonus
+            : 0;
+        _puzzleScore.value += math.max(0, base - penalty) + bonus;
+      } else if (result.score case final score?) {
         _puzzleScore.value += score;
       }
       _clearedGates.value = _solved.length;
@@ -486,6 +605,10 @@ class VillageTrailGame extends KidMovementGame
   @override
   void onDispose() {
     _scenery?.release();
+    for (final sprite in _brushArt.values) {
+      sprite.image.dispose();
+    }
+    _brushArt.clear();
     _clearedGates.dispose();
     _puzzleScore.dispose();
     super.onDispose();

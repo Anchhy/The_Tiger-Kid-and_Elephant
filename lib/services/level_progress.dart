@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../features/gameplay/config/level_config.dart';
 import '../models/player_progress.dart';
 
 /// Reads and updates the device's campaign record through one save queue.
@@ -31,20 +32,36 @@ class LevelProgress {
   final Future<void> Function(String record) _write;
   Future<void>? _pending;
 
-  Future<PlayerProgress> loadProgress() async {
+  Future<PlayerProgress> loadProgress({
+    List<String> campaignIds = levelIds,
+  }) async {
     await _pending;
-    return _readProgress();
+    return _readProgress(campaignIds: campaignIds);
   }
 
-  Future<void> recordPlayed(String levelId) =>
-      _update((progress) => progress.playLevel(levelId));
+  Future<void> recordPlayed(
+    String levelId, {
+    List<String> campaignIds = levelIds,
+  }) => _update(
+    (progress) => progress.playLevel(levelId),
+    campaignIds: campaignIds,
+  );
 
-  Future<void> recordVictory(String levelId, {int? score}) =>
-      _update((progress) => progress.completeLevel(levelId, score: score));
+  Future<void> recordVictory(
+    String levelId, {
+    int? score,
+    List<String> campaignIds = levelIds,
+  }) => _update(
+    (progress) => progress.completeLevel(levelId, score: score),
+    campaignIds: campaignIds,
+  );
 
-  Future<void> _update(PlayerProgress Function(PlayerProgress) change) {
+  Future<void> _update(
+    PlayerProgress Function(PlayerProgress) change, {
+    List<String> campaignIds = levelIds,
+  }) {
     final save = (_pending ?? Future<void>.value()).then((_) async {
-      final previous = await _readProgress();
+      final previous = await _readProgress(campaignIds: campaignIds);
       final next = change(previous);
       if (identical(next, previous)) return;
       await _write(next.encode());
@@ -54,8 +71,14 @@ class LevelProgress {
     return save;
   }
 
-  Future<PlayerProgress> _readProgress() async {
+  Future<PlayerProgress> _readProgress({
+    List<String> campaignIds = levelIds,
+  }) async {
     final saved = await _read();
-    return PlayerProgress.fromStorage(saved.record, saved.legacy);
+    return PlayerProgress.fromStorage(
+      saved.record,
+      saved.legacy,
+      campaignIds: campaignIds,
+    );
   }
 }
